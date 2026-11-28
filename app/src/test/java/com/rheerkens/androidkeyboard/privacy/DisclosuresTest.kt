@@ -42,7 +42,7 @@ class DisclosuresTest {
         val prompt = File("src/main/java/com/rheerkens/androidkeyboard/ai/AiPromptActivity.kt").readText()
         // Both sends stop at the notice until Continue.
         assertEquals(2, Regex("""if \(!sendNoticeAccepted\(\)\)""").findAll(prompt).count())
-        assertTrue(prompt.contains("onCancel = { pendingSend = null; refocus++ }"))
+        assertTrue(prompt.contains("onCancel = { imeSeen = false; pendingSend = null; refocus++ }"))
         // The notice hides the keyboard; that must not close the window and drop the request.
         assertTrue(prompt.contains("imeSeen && pendingSend == null && hasWindowFocus()"))
     }

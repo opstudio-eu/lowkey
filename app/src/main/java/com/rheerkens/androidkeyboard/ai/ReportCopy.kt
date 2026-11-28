@@ -24,7 +24,7 @@ object ReportCopy {
 
     /** The result screen, from the report's place in the queue ([report] null: deleted meanwhile). */
     fun state(report: ContentReport?): State = when {
-        report == null -> State("Report removed", "You deleted this report from this phone, so Lowkey stops trying to send it.")
+        report == null -> State("Report removed", "You deleted this report from this phone.")
         report.status == ReportStatus.SENT -> State("Report sent", "Thank you. Op Studio received your report.")
         report.status == ReportStatus.REJECTED ->
             State("Report not accepted", "Op Studio's server turned this report down. You can delete it under Settings › Experimental.")

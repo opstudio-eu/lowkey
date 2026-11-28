@@ -207,8 +207,9 @@ class AiPromptActivity : ComponentActivity() {
                         AiSendNoticeCard(
                             notice,
                             onContinue = { acceptSendNotice(host) },
-                            // The prompt's text field comes back: give it the keyboard again.
-                            onCancel = { pendingSend = null; refocus++ },
+                            // The prompt's text field comes back: give it the keyboard again. Until the
+                            // keyboard shows, a hidden one mustn't close the window (as after the picker).
+                            onCancel = { imeSeen = false; pendingSend = null; refocus++ },
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         )
                     } else AiPromptCard(ai, prompt, { next ->
@@ -290,6 +291,7 @@ class AiPromptActivity : ComponentActivity() {
         val key = AiDisclosure.acceptanceKey(settings.aiService, settings.aiServerUrl)
         AppGraph.settings.update { it.copy(aiSendNotice = key) }
         val pending = pendingSend
+        imeSeen = false
         pendingSend = null
         refocus++
         when (pending) {
