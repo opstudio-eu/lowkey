@@ -38,21 +38,24 @@ internal fun AiSafetySettings(s: Settings) {
     val update: ((Settings) -> Settings) -> Unit = { AppGraph.settings.update(it) }
     val accepted = AiDisclosure.accepted(s.aiSendNotice, s.aiService, s.aiServerUrl)
     SettingsGroup("Safety") {
-        if (ContentSafetyPolicy.allowsRelaxing()) {
-            SwitchRow(
-                "Stricter safety checks",
-                s.aiSafetyStrict,
-                { value -> update { it.copy(aiSafetyStrict = value) } },
-                subtitle = "Also blocks other content the provider's safety check flags, such as graphic violence, hate and adult sexual content. " +
-                    "Sexual content involving a child is always blocked.",
-            )
-        } else {
-            GroupText(
-                "Safety checks stay on. This Play Store build doesn't offer a way to turn them down. " +
-                    "Sexual content involving a child is always blocked.",
-            )
+        // With AI off, only the reports keep this group on screen; the rest is about the hidden service.
+        if (s.aiKeyboard) {
+            if (ContentSafetyPolicy.allowsRelaxing()) {
+                SwitchRow(
+                    "Stricter safety checks",
+                    s.aiSafetyStrict,
+                    { value -> update { it.copy(aiSafetyStrict = value) } },
+                    subtitle = "Also blocks other content the provider's safety check flags, such as graphic violence, hate and adult sexual content. " +
+                        "Sexual content involving a child is always blocked.",
+                )
+            } else {
+                GroupText(
+                    "Safety checks stay on. This Play Store build doesn't offer a way to turn them down. " +
+                        "Sexual content involving a child is always blocked.",
+                )
+            }
+            SendNoticeRow(s, accepted)
         }
-        SendNoticeRow(s, accepted)
         Text(
             "Content reports",
             style = MaterialTheme.typography.titleSmall,
@@ -121,7 +124,7 @@ private fun ReportRow(report: ContentReport) {
             text = {
                 Text(
                     when (report.status) {
-                        ReportStatus.QUEUED -> "It hasn't been sent yet. Deleting it here means it won't be sent."
+                        ReportStatus.QUEUED -> "It hasn't been sent yet. Deleting it here means it won't be sent, unless it is being sent right now."
                         ReportStatus.SENT -> "Op Studio already has it. This only clears it from this phone."
                         ReportStatus.REJECTED -> "Op Studio's server didn't accept it. This only clears it from this phone."
                     },

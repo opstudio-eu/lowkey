@@ -130,9 +130,11 @@ class ContentReportUploader(
         scope.launch(Dispatchers.IO) {
             if (onlyId != null) try { store.makeDue(onlyId) } catch (_: IOException) { }
             flush()
-            val wait = (nextDueMs() ?: return@launch) - clock()
             synchronized(lock) {
                 retry?.cancel()
+                retry = null
+                // Read under the lock, so an older, later timer can't replace a newer one.
+                val wait = (nextDueMs() ?: return@launch) - clock()
                 retry = scope.launch {
                     delay(wait.coerceAtLeast(MIN_RETRY_MS))
                     schedule(scope, null, fromTimer = true)

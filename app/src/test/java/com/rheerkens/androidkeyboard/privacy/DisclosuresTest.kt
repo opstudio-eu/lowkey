@@ -45,12 +45,18 @@ class DisclosuresTest {
         assertTrue(prompt.contains("onCancel = { pendingSend = null }"))
     }
 
-    @Test fun anImproveFirstNoticeAlsoCoversWhatCreateSends() {
-        // One Continue covers every later send to the service, Create included.
-        val lines = AiDisclosure.notice(AiSendKind.IMPROVE, 0, AiService.OPENAI, "").lines.joinToString(" ")
-        assertTrue(lines.contains("Continuing also covers Create, which sends the prompt and the pictures you attach"))
-        assertTrue(lines.contains("Lowkey downloads that follow-up link"))
-        assertTrue(lines.contains("IP address"))
+    @Test fun everyFirstNoticeCoversWhatLaterRequestsSend() {
+        // One Continue covers every later send to the service, so a text-only first request still says
+        // that pictures attached later are sent.
+        for (kind in AiSendKind.entries) for (count in listOf(0, 2)) {
+            val lines = AiDisclosure.notice(kind, count, AiService.OPENAI, "").lines.joinToString(" ")
+            assertTrue("$kind $count", lines.contains("Create sends the prompt and any pictures you attach"))
+            assertTrue("$kind $count", lines.contains("Improve sends the prompt and how many pictures are attached"))
+            assertTrue("$kind $count", lines.contains("Lowkey downloads that follow-up link"))
+            assertTrue("$kind $count", lines.contains("IP address"))
+        }
+        val textOnly = AiDisclosure.notice(AiSendKind.CREATE, 0, AiService.OPENAI, "").lines
+        assertTrue(textOnly.contains("No pictures are attached to this request."))
     }
 
     @Test fun privacyTextSaysWhenAScreenshotIsUploaded() {
@@ -67,7 +73,7 @@ class DisclosuresTest {
         assertFalse(play.contains("check for a newer version"))
         assertTrue(play.contains("Google Play"))
         val github = Disclosures.aboutPrivacy(selfUpdate = true)
-        assertTrue(github.contains("check GitHub for a newer version"))
+        assertTrue(github.contains("checks GitHub for a newer version"))
         assertFalse(github.contains("Google Play"))
         listOf(play, github).forEach {
             assertTrue(it.contains("experimental"))

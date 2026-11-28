@@ -54,6 +54,8 @@ fun ExperimentalScreen(modifier: Modifier) {
     val saved by AppGraph.secrets.saved.collectAsStateWithLifecycle()
     val refused by AppGraph.secrets.refused.collectAsStateWithLifecycle()
     val reports by AppGraph.reports.reports.collectAsStateWithLifecycle()
+    // Opening this page also retries reports that are waiting (the route changes without onResume).
+    androidx.compose.runtime.LaunchedEffect(Unit) { AppGraph.reportUploads.schedule(AppGraph.appScope) }
     val update: ((Settings) -> Settings) -> Unit = { AppGraph.settings.update(it) }
     // A search result for a row below the fold scrolls it into view.
     val list = androidx.compose.foundation.lazy.rememberLazyListState()

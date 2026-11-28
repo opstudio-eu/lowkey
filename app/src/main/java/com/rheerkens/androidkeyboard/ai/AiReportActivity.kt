@@ -260,7 +260,10 @@ private fun ReportForm(launch: ReportLaunch, onClose: () -> Unit) {
                             if (key == null || discard == null) missing = true
                             else leftover = discard.invoke(key)
                         }
-                        ReportKind.IMPROVED_PROMPT -> AiReportLink.discardImproved?.invoke(launch.session)
+                        ReportKind.IMPROVED_PROMPT -> {
+                            val discard = AiReportLink.discardImproved
+                            if (discard == null) missing = true else discard.invoke(launch.session)
+                        }
                     }
                     AppGraph.reportUploads.schedule(AppGraph.appScope, onlyId = saved.id)
                     omitted = saved.imageOmitted
@@ -305,7 +308,8 @@ private fun ReportResult(
     }
     if (missing) {
         Text(
-            "Lowkey couldn't remove it from the keyboard. Clear the clipboard history if it is still there.",
+            if (kind == ReportKind.IMAGE) "Lowkey couldn't remove it from the keyboard. Clear the clipboard history if it is still there."
+            else "Lowkey couldn't put your own words back in the prompt box.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.tertiary,
         )
