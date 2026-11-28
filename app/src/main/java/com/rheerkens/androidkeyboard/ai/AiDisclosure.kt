@@ -30,10 +30,12 @@ object AiDisclosure {
             count == 1 -> "1 picture is attached. Improve sends that count, not the picture."
             else -> "$count pictures are attached. Improve sends that count, not the pictures."
         }
-        val link = if (kind == AiSendKind.CREATE) {
-            "If the service answers with a link to the image instead of the image, Lowkey downloads that follow-up link."
+        val link = "If the service answers with a link to the image instead of the image, Lowkey downloads that follow-up link."
+        // Continuing covers every later send to this service, so an Improve notice also says what Create sends.
+        val create = if (kind == AiSendKind.IMPROVE) {
+            "Continuing also covers Create, which sends the prompt and the pictures you attach. $link"
         } else {
-            "Improve does not download a follow-up image link."
+            link
         }
         val safety = if (service == AiService.OPENAI) {
             "With OpenAI, the prompt and a finished image also go to OpenAI's safety check, using your API key."
@@ -46,7 +48,7 @@ object AiDisclosure {
                 "AI on the keyboard is experimental.",
                 "The prompt is sent.",
                 pictures,
-                link,
+                create,
                 "Your IP address is sent with the request. The service can see it.",
                 safety,
             ),

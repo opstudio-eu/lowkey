@@ -43,6 +43,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Opening Settings also retries content reports that are waiting; cheap when none are.
+        AppGraph.reportUploads.schedule(AppGraph.appScope)
         // Opening the app also checks when the daily background check hasn't run lately; the
         // result shows on Home, so no notification.
         if (acceptsReleaseUpdates(packageName) && AppGraph.settings.current.checkForUpdates && AppGraph.updates.checkDue(Updates.APP_OPEN_CHECK_AFTER_MILLIS)) {

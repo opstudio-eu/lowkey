@@ -45,6 +45,22 @@ class DisclosuresTest {
         assertTrue(prompt.contains("onCancel = { pendingSend = null }"))
     }
 
+    @Test fun anImproveFirstNoticeAlsoCoversWhatCreateSends() {
+        // One Continue covers every later send to the service, Create included.
+        val lines = AiDisclosure.notice(AiSendKind.IMPROVE, 0, AiService.OPENAI, "").lines.joinToString(" ")
+        assertTrue(lines.contains("Continuing also covers Create, which sends the prompt and the pictures you attach"))
+        assertTrue(lines.contains("Lowkey downloads that follow-up link"))
+        assertTrue(lines.contains("IP address"))
+    }
+
+    @Test fun privacyTextSaysWhenAScreenshotIsUploaded() {
+        listOf(true, false).forEach { selfUpdate ->
+            val text = Disclosures.aboutPrivacy(selfUpdate)
+            assertFalse(text.contains("and not uploaded"))
+            assertTrue(text.contains("uploaded only if you attach it to an AI prompt"))
+        }
+    }
+
     @Test fun playPrivacyTextDoesNotClaimGitHubUpdates() {
         val play = Disclosures.aboutPrivacy(selfUpdate = false)
         assertFalse(play.contains("GitHub"))

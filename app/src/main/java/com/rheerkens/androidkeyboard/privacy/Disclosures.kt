@@ -13,7 +13,7 @@ object Disclosures {
     val MICROPHONE = Disclosure(
         title = "Microphone for voice typing",
         body = "Lowkey uses the microphone only while you dictate, to turn your speech into text. " +
-            "The audio is processed on this phone by the speech model you downloaded. It is not saved and not uploaded. " +
+            "The audio is processed on this phone by a speech model stored on it. It is not saved and not uploaded. " +
             "Next, Android asks whether to allow the microphone. Typing works without it.",
         accept = "Continue",
         decline = "Not now",
@@ -36,7 +36,7 @@ object Disclosures {
      */
     fun aboutPrivacy(selfUpdate: Boolean): String = buildString {
         append("Typed text, audio, dictation and your dictionary stay on your phone. Audio is processed on your phone, ")
-        append("only while you dictate, and is not saved or uploaded. Lowkey goes online only to download the speech ")
+        append("only while you dictate, and is not saved or uploaded. For typing and dictation, Lowkey goes online only to download the speech ")
         append("models and keyboard languages you choose")
         if (selfUpdate) {
             append(", to check GitHub for a newer version about once a day (unless you turn it off above), and to ")
@@ -44,7 +44,8 @@ object Disclosures {
         }
         append(". ")
         if (!selfUpdate) append("Updates come through Google Play. ")
-        append("Recent screenshots, if you allow photo access, are read on your phone and not uploaded.\n\n")
+        append("Recent screenshots, if you allow photo access, are read on your phone. One is uploaded only if you attach it ")
+        append("to an AI prompt and send it.\n\n")
         append("AI on the keyboard (Settings › Experimental) is experimental and off until you set it up. When you use it, ")
         append("Lowkey sends your prompt, the pictures you attach, their number, and your IP address to the AI service ")
         append("you chose: OpenAI with your own key, or your own server. Lowkey asks before the first request. ")

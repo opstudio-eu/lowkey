@@ -10,7 +10,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +37,6 @@ internal fun AiSafetySettings(s: Settings) {
     val reports by AppGraph.reports.reports.collectAsStateWithLifecycle()
     val update: ((Settings) -> Settings) -> Unit = { AppGraph.settings.update(it) }
     val accepted = AiDisclosure.accepted(s.aiSendNotice, s.aiService, s.aiServerUrl)
-    // Opening the page also retries reports that are waiting.
-    LaunchedEffect(Unit) { AppGraph.reportUploads.schedule(AppGraph.appScope) }
     SettingsGroup("Safety") {
         if (ContentSafetyPolicy.allowsRelaxing()) {
             SwitchRow(
@@ -123,8 +120,11 @@ private fun ReportRow(report: ContentReport) {
             title = { Text(if (queued) "Delete this report?" else "Remove from the list?") },
             text = {
                 Text(
-                    if (queued) "It hasn't been sent yet. Deleting it here means it won't be sent."
-                    else "Op Studio already has it. This only clears it from this phone.",
+                    when (report.status) {
+                        ReportStatus.QUEUED -> "It hasn't been sent yet. Deleting it here means it won't be sent."
+                        ReportStatus.SENT -> "Op Studio already has it. This only clears it from this phone."
+                        ReportStatus.REJECTED -> "Op Studio's server didn't accept it. This only clears it from this phone."
+                    },
                 )
             },
             confirmButton = {

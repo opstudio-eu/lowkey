@@ -63,7 +63,7 @@ class ContentReportUploader(
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val lock = Any()
-    private var retry: Job? = null
+    @Volatile private var retry: Job? = null
 
     /** Sends every queued report that is due, oldest first. */
     fun flush(): Map<String, SendOutcome> = synchronized(lock) {
@@ -71,7 +71,14 @@ class ContentReportUploader(
         val due = store.reports.value
             .filter { it.status == ReportStatus.QUEUED && it.nextAttemptMs <= now }
             .sortedBy { it.createdAtMs }
-        due.associate { report -> report.id to send(report) }
+            .map { it.id }
+        buildMap {
+            for (id in due) {
+                // Read it again right before sending: the user may have deleted it while an earlier one was sent.
+                val report = store.find(id)?.takeIf { it.status == ReportStatus.QUEUED } ?: continue
+                put(id, send(report))
+            }
+        }
     }
 
     private fun send(report: ContentReport): SendOutcome {
@@ -114,9 +121,12 @@ class ContentReportUploader(
      * Flushes in [scope] when something is due (and [onlyId] now, waiting or not), then sets one timer for the next
      * retry. Cheap when nothing waits, so the keyboard can call it whenever it starts.
      */
-    fun schedule(scope: CoroutineScope, onlyId: String? = null) {
+    fun schedule(scope: CoroutineScope, onlyId: String? = null) = schedule(scope, onlyId, fromTimer = false)
+
+    private fun schedule(scope: CoroutineScope, onlyId: String?, fromTimer: Boolean) {
         val next = nextDueMs() ?: return
-        if (onlyId == null && next > clock() && retry?.isActive == true) return
+        // The timer itself is still active when it calls in, so it must not stop its own successor.
+        if (!fromTimer && onlyId == null && next > clock() && retry?.isActive == true) return
         scope.launch(Dispatchers.IO) {
             if (onlyId != null) try { store.makeDue(onlyId) } catch (_: IOException) { }
             flush()
@@ -125,7 +135,7 @@ class ContentReportUploader(
                 retry?.cancel()
                 retry = scope.launch {
                     delay(wait.coerceAtLeast(MIN_RETRY_MS))
-                    schedule(scope)
+                    schedule(scope, null, fromTimer = true)
                 }
             }
         }

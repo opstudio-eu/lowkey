@@ -288,12 +288,14 @@ private fun ReportResult(
     val state = ReportCopy.state(report)
     Text(state.title, style = MaterialTheme.typography.headlineSmall)
     Text(state.body, style = MaterialTheme.typography.bodyLarge)
-    Text(
-        if (kind == ReportKind.IMAGE) "The image was removed from the keyboard and its clipboard history."
-        else "The improved prompt was removed and your own words are back.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    if (!missing) {
+        Text(
+            if (kind == ReportKind.IMAGE) "The image was removed from the keyboard and its clipboard history."
+            else "The improved prompt was removed and your own words are back.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
     if (leftover) {
         Text(
             "A copy in Pictures/Lowkey may still be there.",

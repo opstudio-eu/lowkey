@@ -133,6 +133,21 @@ class ContentReportUploaderTest {
         assertEquals(mapOf("r5" to SendOutcome.SENT), uploader.flush())
     }
 
+    @Test fun aReportDeletedDuringARetryIsNotSent() {
+        answer = { throw IOException("offline") }
+        file(include = true, id = "first")
+        now += 1
+        file(include = true, id = "second")
+        uploader.flush()
+        sent.clear()
+        now += ContentReports.MAX_BACKOFF_MS
+        // While the first one is on its way, the user deletes the second.
+        answer = { store.delete("second"); 201 }
+        assertEquals(mapOf("first" to SendOutcome.SENT), uploader.flush())
+        assertEquals(listOf("first"), sent.map { it.first })
+        assertNull(store.find("second"))
+    }
+
     @Test fun aRejectedReportIsNotRetried() {
         answer = { 413 }
         file(include = true, id = "r6")
