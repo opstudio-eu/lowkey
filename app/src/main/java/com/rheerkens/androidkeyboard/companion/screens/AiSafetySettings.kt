@@ -124,7 +124,7 @@ private fun ReportRow(report: ContentReport) {
             text = {
                 Text(
                     when (report.status) {
-                        ReportStatus.QUEUED -> "It hasn't been sent yet. Deleting it here means it won't be sent, unless it is being sent right now."
+                        ReportStatus.QUEUED -> "Lowkey stops trying to send it and deletes it from this phone. An attempt that is under way or didn't get an answer may still have reached Op Studio."
                         ReportStatus.SENT -> "Op Studio already has it. This only clears it from this phone."
                         ReportStatus.REJECTED -> "Op Studio's server didn't accept it. This only clears it from this phone."
                     },
