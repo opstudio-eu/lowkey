@@ -46,7 +46,7 @@ class ContentReportUploaderTest {
     )
 
     @Test fun endpointIsOneHttpsPlaceholderWithoutCredentials() {
-        assertEquals("https://opstudio.eu/lowkey/report", ContentReports.ENDPOINT)
+        assertEquals("https://lowkey.opstudio.eu/report", ContentReports.ENDPOINT)
         assertFalse(ContentReports.ENDPOINT.contains("@"))
         assertFalse(ContentReports.ENDPOINT.contains("?"))
     }
@@ -199,7 +199,7 @@ class ContentReportUploaderTest {
     @Test fun httpTransportPostsJsonOverHttpsOnly() {
         val connection = FakeConnection(204)
         val http = HttpReportTransport("1.2.3") { connection }
-        assertEquals(204, http.post("https://opstudio.eu/lowkey/report", "id-1", "{}".toByteArray()))
+        assertEquals(204, http.post("https://lowkey.opstudio.eu/report", "id-1", "{}".toByteArray()))
         assertEquals("POST", connection.requestMethod)
         assertFalse(connection.instanceFollowRedirects)
         assertEquals("application/json; charset=utf-8", connection.headers["Content-Type"])
@@ -209,7 +209,7 @@ class ContentReportUploaderTest {
         assertEquals("{}", connection.body.toString(Charsets.UTF_8.name()))
         assertTrue(connection.disconnected)
         try {
-            http.post("http://opstudio.eu/lowkey/report", "id-2", "{}".toByteArray())
+            http.post("http://lowkey.opstudio.eu/report", "id-2", "{}".toByteArray())
             throw AssertionError("plain HTTP must not be used")
         } catch (_: IOException) {
         }
@@ -233,7 +233,7 @@ class ContentReportUploaderTest {
         }
     }
 
-    private class FakeConnection(private val code: Int) : HttpURLConnection(URL("https://opstudio.eu/lowkey/report")) {
+    private class FakeConnection(private val code: Int) : HttpURLConnection(URL("https://lowkey.opstudio.eu/report")) {
         val headers = linkedMapOf<String, String>()
         val body = ByteArrayOutputStream()
         var disconnected = false

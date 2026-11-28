@@ -79,10 +79,10 @@ enum class SendOutcome { SENT, RETRY, REJECTED }
  */
 object ContentReports {
     /**
-     * The one place the report address is set. A placeholder until Op Studio runs the service;
-     * until then sends fail and reports wait in the queue.
+     * The one place the report address is set, on Lowkey's own subdomain. The service is not live
+     * yet: until Op Studio runs it, sends fail and reports wait in the queue.
      */
-    const val ENDPOINT = "https://opstudio.eu/lowkey/report"
+    const val ENDPOINT = "https://lowkey.opstudio.eu/report"
     const val MAX_NOTE = 500
     const val MAX_REPORTS = 10
     const val MAX_ATTACHED_IMAGE_BYTES = 8 * 1024 * 1024
