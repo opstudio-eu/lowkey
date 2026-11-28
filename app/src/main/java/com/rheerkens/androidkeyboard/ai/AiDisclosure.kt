@@ -24,17 +24,16 @@ object AiDisclosure {
     fun notice(kind: AiSendKind, pictureCount: Int, service: AiService, serverHost: String): AiSendNotice {
         val count = pictureCount.coerceAtLeast(0)
         val pictures = when {
-            count == 0 -> "No pictures are attached."
+            count == 0 -> "No pictures are attached to this request."
             kind == AiSendKind.CREATE && count == 1 -> "1 attached picture is sent with the prompt."
             kind == AiSendKind.CREATE -> "$count attached pictures are sent with the prompt."
             count == 1 -> "1 picture is attached. Improve sends that count, not the picture."
             else -> "$count pictures are attached. Improve sends that count, not the pictures."
         }
-        val link = if (kind == AiSendKind.CREATE) {
-            "If the service answers with a link to the image instead of the image, Lowkey downloads that follow-up link."
-        } else {
-            "Improve does not download a follow-up image link."
-        }
+        val link = "If the service answers with a link to the image instead of the image, Lowkey downloads that follow-up link."
+        // Continuing covers every later send to this service, whatever the first one was.
+        val later = "Continuing also covers later requests to this service: Create sends the prompt and any pictures " +
+            "you attach, and Improve sends the prompt and how many pictures are attached."
         val safety = if (service == AiService.OPENAI) {
             "With OpenAI, the prompt and a finished image also go to OpenAI's safety check, using your API key."
         } else {
@@ -42,7 +41,15 @@ object AiDisclosure {
         }
         return AiSendNotice(
             provider = providerLine(service, serverHost),
-            lines = listOf("The prompt is sent.", pictures, link, "Your IP address is sent with the request. The service can see it.", safety),
+            lines = listOf(
+                "AI on the keyboard is experimental.",
+                "The prompt is sent.",
+                pictures,
+                later,
+                link,
+                "Your IP address is sent with the request. The service can see it.",
+                safety,
+            ),
         )
     }
 
