@@ -6,6 +6,8 @@ import android.os.SystemClock;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.ExtractedText;
+import android.view.inputmethod.ExtractedTextRequest;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputConnectionWrapper;
 import android.view.inputmethod.InputMethodManager;
@@ -18,15 +20,18 @@ import java.util.ArrayList;
 /** Separate-process editor with a repeatable cost for synchronous IME reads. */
 public final class LatencyFixtureActivity extends Activity {
     private int reads;
+    private boolean moveOnNextSelectionRead;
     private final ArrayList<Long> changes = new ArrayList<>();
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         int delay = getIntent().getIntExtra("readDelayMs", 5);
+        boolean voiceFixture = getIntent().getBooleanExtra("voiceFixture", false);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         EditText editor = new EditText(this) {
             @Override public InputConnection onCreateInputConnection(EditorInfo info) {
                 InputConnection base = super.onCreateInputConnection(info);
+                EditText host = this;
                 return new InputConnectionWrapper(base, false) {
                     private void read() { reads++; SystemClock.sleep(delay); }
                     @Override public CharSequence getTextBeforeCursor(int n, int flags) {
@@ -34,6 +39,13 @@ public final class LatencyFixtureActivity extends Activity {
                     }
                     @Override public int getCursorCapsMode(int modes) {
                         read(); return super.getCursorCapsMode(modes);
+                    }
+                    @Override public ExtractedText getExtractedText(ExtractedTextRequest request, int flags) {
+                        if (moveOnNextSelectionRead) {
+                            moveOnNextSelectionRead = false;
+                            host.setSelection(0);
+                        }
+                        return super.getExtractedText(request, flags);
                     }
                 };
             }
@@ -63,6 +75,20 @@ public final class LatencyFixtureActivity extends Activity {
         root.addView(stats);
         root.addView(reset);
         root.addView(report);
+        if (voiceFixture) {
+            Button restart = new Button(this);
+            restart.setAllCaps(false);
+            restart.setText("Restart input connection");
+            restart.setFocusable(false);
+            restart.setOnClickListener(v -> getSystemService(InputMethodManager.class).restartInput(editor));
+            root.addView(restart);
+            Button move = new Button(this);
+            move.setAllCaps(false);
+            move.setText("Move cursor on final check");
+            move.setFocusable(false);
+            move.setOnClickListener(v -> moveOnNextSelectionRead = true);
+            root.addView(move);
+        }
         root.addView(editor, new LinearLayout.LayoutParams(-1, 180));
         setContentView(root);
         editor.requestFocus();

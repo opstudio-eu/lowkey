@@ -30,10 +30,10 @@ class WordContextModel(private val maxEntries: Int = MAX_ENTRIES) {
     @get:Synchronized
     val isEmpty: Boolean get() = entries == 0 && rejected.isEmpty()
 
-    /** Learns that [word] followed [previous] (the words before it in its sentence, nearest last). */
+    /** Learns that [word] followed [previous] (nearest last); returns false if nothing was learned. */
     @Synchronized
-    fun learn(previous: List<String>, word: String) {
-        if (previous.isEmpty() || !looksLikeWord(word)) return
+    fun learn(previous: List<String>, word: String): Boolean {
+        if (previous.isEmpty() || !looksLikeWord(word)) return false
         for (context in keys(previous)) {
             val next = contexts.getOrPut(context) { LinkedHashMap() }
             val entry = next[word.lowercase()]
@@ -46,11 +46,13 @@ class WordContextModel(private val maxEntries: Int = MAX_ENTRIES) {
             }
         }
         if (entries > maxEntries) fade()
+        return true
     }
 
     /** Takes back one [learn] of [word] after [previous] (an autocorrection the user undid). */
     @Synchronized
     fun unlearn(previous: List<String>, word: String) {
+        if (previous.isEmpty()) return
         for (context in keys(previous)) {
             val next = contexts[context] ?: continue
             val entry = next[word.lowercase()] ?: continue

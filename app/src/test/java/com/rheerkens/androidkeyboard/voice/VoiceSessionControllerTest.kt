@@ -93,6 +93,55 @@ class VoiceSessionControllerTest {
     }
 
     @Test
+    fun stoppedDictationSurvivesEditorLossWithoutWritingUntilExplicitRecovery() = runTest {
+        val (h, engine) = manual()
+        h.controller.start(); runCurrent()
+        val id = h.controller.currentSessionId!!
+        h.controller.stop()
+        h.controller.editorInterrupted(CancelReason.CURSOR_MOVED)
+        engine.emit(SpeechEvent.Final(id, "finished text")); runCurrent()
+        assertTrue(h.sink.commits.isEmpty())
+        assertTrue(h.controller.canRecover.value)
+        assertFalse(h.controller.recover { false })
+        assertTrue(h.controller.recover { text -> h.sink.commitFinal(text) })
+        assertEquals(listOf("finished text"), h.sink.commits)
+        assertFalse(h.controller.recover { error("already consumed") })
+    }
+
+    @Test
+    fun refusedFinalExpiresAndExplicitCancelNeverRecoversLateText() = runTest {
+        val (h, engine) = manual()
+        h.sink.accept = false
+        h.controller.start(); runCurrent()
+        h.controller.stop()
+        engine.emit(SpeechEvent.Final(h.controller.currentSessionId!!, "refused")); runCurrent()
+        assertTrue(h.controller.canRecover.value)
+        advanceTimeBy(60_001); runCurrent()
+        assertFalse(h.controller.canRecover.value)
+
+        h.controller.start(); runCurrent()
+        val id = h.controller.currentSessionId!!
+        h.controller.stop()
+        h.controller.editorInterrupted(CancelReason.EDITOR_CHANGED)
+        h.controller.cancel(CancelReason.SWITCHED_TO_KEYS)
+        engine.emit(SpeechEvent.Final(id, "cancelled")); runCurrent()
+        assertFalse(h.controller.canRecover.value)
+    }
+
+    @Test
+    fun dismissingARecoveryDiscardsTheTextWithoutInsertingIt() = runTest {
+        val (h, engine) = manual()
+        h.sink.accept = false
+        h.controller.start(); runCurrent()
+        h.controller.stop()
+        engine.emit(SpeechEvent.Final(h.controller.currentSessionId!!, "refused")); runCurrent()
+        assertTrue(h.controller.canRecover.value)
+        h.controller.dismissRecovery()
+        assertFalse(h.controller.canRecover.value)
+        assertFalse(h.controller.recover { error("text was dismissed") })
+    }
+
+    @Test
     fun completionWaitsForFinalTextAndFiresOnceAfterInsertion() = runTest {
         val (h, engine) = manual()
         h.controller.start(); runCurrent()
@@ -156,7 +205,7 @@ class VoiceSessionControllerTest {
     }
 
     @Test
-    fun rejectedCommitIsRecordedAsCursorMovedCancel() = runTest {
+    fun rejectedCommitIsRecordedAsRecoverable() = runTest {
         val (h, engine) = manual()
         h.controller.start()
         runCurrent()
@@ -168,10 +217,10 @@ class VoiceSessionControllerTest {
         runCurrent()
         assertTrue(h.sink.commits.isEmpty())
         assertEquals(
-            VoiceState.Idle(VoiceOutcome.Cancelled(CancelReason.CURSOR_MOVED, VoicePhase.FINALIZING, 3)),
+            VoiceState.Idle(VoiceOutcome.Recoverable(3)),
             h.controller.state.value,
         )
-        assertEquals("cancelled (cursor moved)", h.records.single().transitions.last())
+        assertEquals("ready for manual insertion", h.records.single().transitions.last())
     }
 
     @Test

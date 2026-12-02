@@ -40,6 +40,7 @@ fun ModelsScreen(modifier: Modifier, navigate: (Destination) -> Unit, tryKeyboar
     val activity = LocalActivity.current
     val store = AppGraph.models
     val state by store.state.collectAsStateWithLifecycle()
+    val settings by AppGraph.settings.settings.collectAsStateWithLifecycle()
     var hasMic by remember { mutableStateOf(AppGraph.hasMicPermission(context)) }
     var deniedForever by rememberSaveable { mutableStateOf(false) }
     var denied by rememberSaveable { mutableStateOf(false) }
@@ -126,6 +127,9 @@ fun ModelsScreen(modifier: Modifier, navigate: (Destination) -> Unit, tryKeyboar
                     }
                 }
             }
+        }
+        item {
+            VoiceLanguage(settings, setup.activeModel ?: model) { AppGraph.settings.update(it) }
         }
         item {
             VoiceSetupStep(3, "Ready to dictate", step == 3, step == 3) {

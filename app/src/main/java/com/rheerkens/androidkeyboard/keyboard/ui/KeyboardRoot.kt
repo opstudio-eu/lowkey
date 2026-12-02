@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -96,6 +97,7 @@ data class KeyboardUiState(
     val keyboards: List<com.rheerkens.androidkeyboard.keyboard.TypingKeyboard> = emptyList(),
     /** ✨ and the AI cards above the strip (Settings › Experimental). */
     val ai: AiUi = AiUi(),
+    val canRecoverDictation: Boolean = false,
 ) {
     /** Keep panel height stable when switching to the existing four-row symbol layouts. */
     val keyRows: Int get() = if (numberRow) 5 else 4
@@ -158,7 +160,9 @@ internal fun KeyboardContent(
                                 Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp))
                         } else Row(Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp), verticalAlignment = Alignment.CenterVertically) {
                             VoiceEntryButton(state.voice, actions, talk, more, moreLabel)
-                            SuggestionStrip(state.strip, state.clipHistory, state.inputSession, actions, undoClear = state.fan.undoClear)
+                            if (state.canRecoverDictation) {
+                                RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
+                            } else SuggestionStrip(state.strip, state.clipHistory, state.inputSession, actions, undoClear = state.fan.undoClear)
                             if (state.ai.available) {
                                 AiButton(state.ai.tasks.size, actions)
                                 // In line with the cards' buttons above it, not on the screen's edge.
@@ -195,7 +199,7 @@ internal fun KeyboardContent(
                     Row(Modifier.fillMaxWidth().height(VOICE_ROW_DP.dp), verticalAlignment = Alignment.CenterVertically) {
                         VoiceRow(state.voice, state.models, state.pickerOpen, clock, actions,
                             widthDp = state.contentWidthDp, fan = state.fan, onMore = more,
-                            moreLabel = moreLabel)
+                            moreLabel = moreLabel, canRecoverDictation = state.canRecoverDictation)
                     }
                 }
             }
@@ -221,7 +225,9 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
         Row(Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp), verticalAlignment = Alignment.CenterVertically) {
             VoiceEntryButton(state.voice, actions, talk, more, moreLabel)
             val note = state.strip.note
-            if (note != null) {
+            if (state.canRecoverDictation) {
+                RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
+            } else if (note != null) {
                 Text(note.text, color = if (note.warn) c.amber else c.muted,
                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
@@ -242,6 +248,23 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
                 }
             }
         }
+    }
+}
+
+@Composable
+internal fun RecoverDictationButton(actions: KeyboardActions, modifier: Modifier) {
+    val colors = LocalKeyboardColors.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        PressTarget("Insert recovered dictation", Modifier.weight(1f).fillMaxHeight(),
+            onTap = actions::onRecoverDictation) { pressed ->
+            Box(Modifier.fillMaxSize().background(if (pressed) colors.keyPressed else colors.popup),
+                contentAlignment = Alignment.Center) {
+                Text("Insert recovered dictation", color = colors.keyText, fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        StripIconButton(com.rheerkens.androidkeyboard.ui.SlimIcons.Close, "Discard recovered dictation",
+            onTap = actions::onDismissRecoveredDictation)
     }
 }
 

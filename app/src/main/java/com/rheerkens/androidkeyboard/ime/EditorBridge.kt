@@ -213,6 +213,7 @@ class EditorBridge(private val connection: () -> InputConnection?) {
     }
 
     fun textBeforeCursor(n: Int): String = ic?.getTextBeforeCursor(n, 0)?.toString().orEmpty()
+    fun textAfterCursor(n: Int): String = ic?.getTextAfterCursor(n, 0)?.toString().orEmpty()
 
     fun readContext(): EditorContext = EditorContext(textBeforeCursor(EditorContext.LIMIT))
 
@@ -246,14 +247,23 @@ class EditorBridge(private val connection: () -> InputConnection?) {
         c.endBatchEdit()
     }
 
-    /** Replaces the partial word before the cursor with [replacement]. */
-    fun replaceCurrentWord(replacement: String) {
-        val c = ic ?: return
-        val word = currentWordBeforeCursor()
+    /** Applies a suggestion without overwriting punctuation, spaces or text outside the word. */
+    fun applySuggestion(replacement: String, phraseLength: Int = 0): Boolean? {
+        val c = ic ?: return null
+        val selected = !c.getSelectedText(0).isNullOrEmpty()
+        val limit = maxOf(MAX_WORD, phraseLength) + 1
+        val left = c.getTextBeforeCursor(limit, 0)?.toString() ?: return null
+        val right = c.getTextAfterCursor(limit, 0)?.toString() ?: return null
+        val edit = SuggestionEdit.plan(left, right, selected, replacement, phraseLength) ?: return null
+        // A truncated word is not a safe replacement target.
+        if (!edit.fits(left.length, limit) || ic !== c) return null
         c.beginBatchEdit()
-        if (word.isNotEmpty()) c.deleteSurroundingText(word.length, 0)
-        c.commitText(replacement, 1)
-        c.endBatchEdit()
+        return try {
+            if ((edit.before != 0 || edit.after != 0) && !c.deleteSurroundingText(edit.before, edit.after)) null
+            else if (c.commitText(edit.text, 1)) edit.text.endsWith(' ') else null
+        } finally {
+            c.endBatchEdit()
+        }
     }
 
     /**
@@ -293,6 +303,17 @@ class EditorBridge(private val connection: () -> InputConnection?) {
                 InputType.TYPE_TEXT_VARIATION_FILTER,
             )
         }
+
+    val allowsSuggestions: Boolean
+        get() = allowsTextShortcuts &&
+            (editorInfo?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS == 0
+
+    /** Skip auto-replacement over a selection or when splitting a word. */
+    fun canCorrectAtCursor(): Boolean {
+        val c = ic ?: return false
+        return c.getSelectedText(0).isNullOrEmpty() &&
+            c.getTextAfterCursor(1, 0)?.let { it.isEmpty() || !isWordChar(it[0]) } == true
+    }
 
     /** The number pad of a number, phone or date field, which the keyboard opens on; null for text. */
     val numberPad: NumberPad?
