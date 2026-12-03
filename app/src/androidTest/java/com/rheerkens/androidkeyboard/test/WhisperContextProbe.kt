@@ -7,9 +7,35 @@ import com.rheerkens.androidkeyboard.models.ModelCatalog
 import com.rheerkens.androidkeyboard.speech.ClipAudioSource
 import com.rheerkens.androidkeyboard.speech.SAMPLE_RATE
 import com.rheerkens.androidkeyboard.speech.SherpaRecognizers
+import java.io.File
+import java.util.Locale
 
 /** Compares separate decoding against a revisable window, using the app's actual native model. */
 object WhisperContextProbe {
+    /** Feed a caller-provided 16 kHz PCM16 mono clip saying "Bonjour, je parle français et je teste la dictée." */
+    @JvmStatic fun runFrench(context: Context): String {
+        AppGraph.init(context)
+        val model = checkNotNull(ModelCatalog.byId("whisper-base"))
+        val dir = checkNotNull(AppGraph.models.modelDir(model.id)) { "Install multilingual Whisper base first" }
+        val clip = File(context.cacheDir, "french-dictation-probe.wav")
+        check(clip.isFile) { "Stage french-dictation-probe.wav in the preview's cache directory" }
+        val samples = clip.inputStream().use(ClipAudioSource::decodeWav)
+        val recognizer = SherpaRecognizers.load(model, dir, "fr")
+        return try {
+            var text = ""
+            recognizer.start({ _, line -> text = line }, { throw it })
+            recognizer.addAudio(samples)
+            recognizer.finish()
+            val words = Regex("\\p{L}+").findAll(text.lowercase(Locale.ROOT)).map { it.value }.toList()
+            check(words.firstOrNull() == "bonjour" && "français" in words && "dictée" in words) {
+                "Unexpected French transcription: $text"
+            }
+            "probe=whisper-french PASS: $text\n"
+        } finally {
+            recognizer.close()
+        }
+    }
+
     @JvmStatic fun run(context: Context): String {
         AppGraph.init(context)
         val model = checkNotNull(ModelCatalog.byId("whisper-tiny.en"))

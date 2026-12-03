@@ -1,6 +1,6 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
-import androidx.compose.foundation.Image
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,12 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -41,16 +37,7 @@ import com.rheerkens.androidkeyboard.ui.SlimIcons
 @Composable
 internal fun HomeHeader(setup: KeyboardSetupState) {
     val dark = MaterialTheme.colorScheme.isDark
-    Box(Modifier.fillMaxWidth().heightIn(min = 156.dp), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.welcome_sky), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop,
-            colorFilter = if (dark) ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
-                .30f, 0f, 0f, 0f, 0f, 0f, .39f, 0f, 0f, 0f,
-                0f, 0f, .56f, 0f, 0f, 0f, 0f, 0f, 1f, 0f,
-            ))) else null)
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            if (dark) listOf(Color(0xCC06163A), Color(0x730A2250))
-            else listOf(Color(0x1A052746), Color(0x8C052746)),
-        )))
+    Box(Modifier.fillMaxWidth().heightIn(min = 156.dp).blueprintBackground(), contentAlignment = Alignment.Center) {
         FlowRow(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = 2) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -69,9 +56,9 @@ internal fun HomeHeader(setup: KeyboardSetupState) {
                             if (dark) Color(0xFF5CD193) else Color(0xFF1E8A55)
                         } else MaterialTheme.colorScheme.primary)
                     Text(when (setup) {
-                        KeyboardSetupState.READY -> "Keyboard on"
-                        KeyboardSetupState.NOT_ENABLED -> "Not enabled"
-                        KeyboardSetupState.NOT_SELECTED -> "Choose Lowkey"
+                        KeyboardSetupState.READY -> stringResource(R.string.keyboard_status_on)
+                        KeyboardSetupState.NOT_ENABLED -> stringResource(R.string.keyboard_status_disabled)
+                        KeyboardSetupState.NOT_SELECTED -> stringResource(R.string.keyboard_status_select)
                     }, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }
             }

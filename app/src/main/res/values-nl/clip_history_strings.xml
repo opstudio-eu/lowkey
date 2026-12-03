@@ -1,0 +1,10 @@
+<resources>
+    <string name="clip_paste_text">Gekopieerde tekst plakken: %1$s</string>
+    <string name="clip_paste_image">Gekopieerde afbeelding plakken</string>
+    <string name="clip_paste_screenshot">Schermafbeelding plakken</string>
+    <string name="clip_image_unsupported">Gekopieerde afbeelding. Dit veld aanvaardt geen afbeeldingen</string>
+    <string name="clip_screenshot_unsupported">Schermafbeelding. Dit veld aanvaardt geen afbeeldingen</string>
+    <string name="clip_preview">Voorbeeld</string>
+    <string name="clip_release_edit">Laat los om te bewerken</string>
+    <string name="clip_slide_edit">↑ Schuif omhoog om te bewerken</string>
+</resources>

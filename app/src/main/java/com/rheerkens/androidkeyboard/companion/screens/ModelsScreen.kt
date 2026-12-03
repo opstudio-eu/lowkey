@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -70,59 +72,59 @@ fun ModelsScreen(modifier: Modifier, navigate: (Destination) -> Unit, tryKeyboar
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
-            Text(if (step == 3) "Voice is ready" else "Set up voice",
+            Text(if (step == 3) stringResource(R.string.voice_ready) else stringResource(R.string.voice_setup),
                 style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 28.sp),
                 modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
         }
         item {
-            VoiceSetupStep(1, if (hasMic) "Microphone" else "Allow microphone", hasMic, step == 1,
-                if (hasMic) "Allowed" else null) {
+            VoiceSetupStep(1, if (hasMic) stringResource(R.string.voice_mic) else stringResource(R.string.voice_allow_mic), hasMic, step == 1,
+                if (hasMic) stringResource(R.string.voice_mic_allowed) else null) {
                 Text(when {
-                    deniedForever -> "Microphone is off. Turn it on in Android settings."
-                    denied -> "Microphone is off. You can try again."
-                    else -> "Used only while you dictate."
+                    deniedForever -> stringResource(R.string.voice_mic_off_settings)
+                    denied -> stringResource(R.string.voice_mic_off_retry)
+                    else -> stringResource(R.string.voice_mic_privacy)
                 }, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = {
                     if (deniedForever) context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.fromParts("package", context.packageName, null)))
                     else permission.launch(Manifest.permission.RECORD_AUDIO)
                 }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text(when { deniedForever -> "Open settings"; denied -> "Try again"; else -> "Allow microphone" })
+                    Text(when { deniedForever -> stringResource(R.string.voice_open_settings); denied -> stringResource(R.string.voice_try_again); else -> stringResource(R.string.voice_allow_mic) })
                 }
             }
         }
         item {
-            VoiceSetupStep(2, if (modelReady) "Speech model" else "Download speech model", modelReady,
+            VoiceSetupStep(2, if (modelReady) stringResource(R.string.voice_model) else stringResource(R.string.voice_download_model), modelReady,
                 step == 2 || progress != null,
-                setup.activeModel?.let { "${it.name} active" }) {
+                setup.activeModel?.let { stringResource(R.string.voice_model_active, it.name) }) {
                 Text(model.name + if (installed) "" else " \u00b7 ${model.sizeShort}", fontWeight = FontWeight.Medium,
                     style = MaterialTheme.typography.bodyMedium)
                 if (progress != null) {
                     LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("${(model.installedBytes * progress / 1_000_000).toInt()} MB of ${model.sizeShort}",
+                        Text(stringResource(R.string.voice_download_progress, (model.installedBytes * progress / 1_000_000).toInt(), model.sizeShort),
                             modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
                         Text("${(progress * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                     }
-                    TextButton(onClick = { store.cancelDownload(model.id) }) { Text("Cancel") }
+                    TextButton(onClick = { store.cancelDownload(model.id) }) { Text(stringResource(R.string.voice_cancel)) }
                 } else {
-                    Text(if (installed) "Downloaded on this phone." else "Works offline after download.",
+                    Text(if (installed) stringResource(R.string.voice_downloaded) else stringResource(R.string.voice_works_offline),
                         color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                     state.errors[model.id]?.let {
-                        Text("Download failed: $it", color = colors.error, style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.voice_download_failed, it), color = colors.error, style = MaterialTheme.typography.bodyMedium)
                     }
                     Button(onClick = {
                         if (installed) store.setActive(model.id) else store.download(model.id)
                     }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
                         Text(when {
-                            installed -> "Use this model"
-                            model.id in state.errors -> "Retry \u00b7 ${model.sizeShort}"
-                            else -> "Download \u00b7 ${model.sizeShort}"
+                            installed -> stringResource(R.string.voice_use_model)
+                            model.id in state.errors -> stringResource(R.string.voice_download_retry_size, model.sizeShort)
+                            else -> stringResource(R.string.voice_download_size, model.sizeShort)
                         })
                     }
                     TextButton(onClick = { navigate(Destination.SPEECH_MODELS) },
                         modifier = Modifier.heightIn(min = 48.dp)) {
-                        Text("Choose another model")
+                        Text(stringResource(R.string.voice_other_model))
                         Icon(SlimIcons.ChevronRight, null, Modifier.padding(start = 4.dp).size(18.dp))
                     }
                 }
@@ -132,22 +134,22 @@ fun ModelsScreen(modifier: Modifier, navigate: (Destination) -> Unit, tryKeyboar
             VoiceLanguage(settings, setup.activeModel ?: model) { AppGraph.settings.update(it) }
         }
         item {
-            VoiceSetupStep(3, "Ready to dictate", step == 3, step == 3) {
-                Text("Tap the mic on the keyboard.", color = colors.onSurfaceVariant,
+            VoiceSetupStep(3, stringResource(R.string.voice_ready_step), step == 3, step == 3) {
+                Text(stringResource(R.string.voice_mic_hint), color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = tryKeyboard, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
-                    Text("Try the keyboard")
+                    Text(stringResource(R.string.voice_try_keyboard))
                 }
             }
         }
         if (showModelManagement) {
             item(key = "speech-models") {
-                LinkRow("Speech models", listOfNotNull(setup.activeModel?.let { "${it.name} active" },
-                    "${state.installed.size} on this phone", "${state.usedMb} MB").joinToString(" \u00b7 ")) { navigate(Destination.SPEECH_MODELS) }
+                LinkRow(stringResource(R.string.voice_models), listOfNotNull(setup.activeModel?.let { stringResource(R.string.voice_model_active, it.name) },
+                    stringResource(R.string.voice_models_on_device, state.installed.size), "${state.usedMb} MB").joinToString(" \u00b7 ")) { navigate(Destination.SPEECH_MODELS) }
             }
-            item { LinkRow("Dictation settings", "Language, starting, stopping and model memory") { navigate(Destination.SETTINGS_VOICE) } }
+            item { LinkRow(stringResource(R.string.voice_settings), stringResource(R.string.voice_settings_summary)) { navigate(Destination.SETTINGS_VOICE) } }
         } else item {
-            Text("Typing works without voice.", color = colors.onSurfaceVariant,
+            Text(stringResource(R.string.voice_typing_without), color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 24.dp, bottom = 16.dp))
         }
     }
@@ -157,10 +159,11 @@ fun ModelsScreen(modifier: Modifier, navigate: (Destination) -> Unit, tryKeyboar
 private fun VoiceSetupStep(number: Int, title: String, complete: Boolean, current: Boolean,
     status: String? = null, content: @Composable ColumnScope.() -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val description = stringResource(when { complete -> R.string.setup_done; current -> R.string.setup_current; else -> R.string.setup_not_started })
     val success = if (colors.isDark) Color(0xFF5CD193) else Color(0xFF1E7A4C)
     Row(Modifier.fillMaxWidth().background(if (current) colors.surfaceContainerLow else Color.Transparent,
         RoundedCornerShape(20.dp)).padding(16.dp).semantics {
-            stateDescription = when { complete -> "Done"; current -> "Current step"; else -> "Not started" }
+            stateDescription = description
         }, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Box(Modifier.size(28.dp).background(when { complete -> success; current -> colors.primary; else -> colors.surfaceContainer }, CircleShape),
             contentAlignment = Alignment.Center) {

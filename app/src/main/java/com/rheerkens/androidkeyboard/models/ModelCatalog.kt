@@ -213,3 +213,8 @@ fun ModelInfo.resolveLanguage(preferred: String): SpeechLanguage? {
         ?: languages.firstOrNull { it.code == "en" }
         ?: languages.first()
 }
+
+/** Fixed language of the transcript, or null when the recognizer detects it per clip. */
+fun ModelInfo.fixedTranscriptLanguage(preferred: String): String? =
+    if ((engine as? EngineSpec.SherpaWhisper)?.englishOnly == true) "en"
+    else resolveLanguage(preferred)?.code?.takeUnless { it == SpeechLanguage.AUTO.code }

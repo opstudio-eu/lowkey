@@ -11,6 +11,9 @@ import android.view.KeyEvent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -90,6 +93,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -155,16 +159,16 @@ class ImageEditorActivity : ComponentActivity() {
 
     private fun onAttach(saved: Uri?, caption: String) {
         if (saved == null) {
-            Toast.makeText(this, "Couldn't save the edited image", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.image_save_failed), Toast.LENGTH_SHORT).show()
             return
         }
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newUri(contentResolver, "Edited image", saved))
+            .setPrimaryClip(ClipData.newUri(contentResolver, getString(R.string.image_edited_clip), saved))
         val source = PendingAttachment.sourceEditor
         if (source != null) {
             PendingAttachment.offer(Attachment(saved.toString(), "image/png", caption, source, System.currentTimeMillis()))
         } else {
-            Toast.makeText(this, "Copied. Tap it in the keyboard to paste.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.image_copied), Toast.LENGTH_SHORT).show()
         }
         finishAndRemoveTask()
     }
@@ -198,16 +202,16 @@ private class EditorKeys {
 private data class EditState(val marks: List<Mark>, val crop: Rect)
 
 /** Editor tools; shapes show as icon chips. Rectangle sits next to Pen: it's the main way to mark a section. */
-private enum class Tool(val label: String, val shape: ShapeKind? = null, val icon: ImageVector? = null) {
-    CROP("Crop"),
-    PEN("Pen", icon = SlimIcons.Pencil),
-    RECTANGLE("Rectangle", ShapeKind.RECTANGLE, SlimIcons.Rectangle),
-    OVAL("Circle", ShapeKind.OVAL, SlimIcons.Oval),
-    ARROW("Arrow", ShapeKind.ARROW, SlimIcons.Arrow),
-    LINE("Line", ShapeKind.LINE, SlimIcons.Line),
-    HIGHLIGHT("Highlight"),
-    ERASER("Eraser", icon = SlimIcons.Eraser),
-    TEXT("Text"),
+private enum class Tool(@StringRes val label: Int, val shape: ShapeKind? = null, val icon: ImageVector? = null) {
+    CROP(R.string.image_crop),
+    PEN(R.string.image_pen, icon = SlimIcons.Pencil),
+    RECTANGLE(R.string.image_rectangle, ShapeKind.RECTANGLE, SlimIcons.Rectangle),
+    OVAL(R.string.image_circle, ShapeKind.OVAL, SlimIcons.Oval),
+    ARROW(R.string.image_arrow, ShapeKind.ARROW, SlimIcons.Arrow),
+    LINE(R.string.image_line, ShapeKind.LINE, SlimIcons.Line),
+    HIGHLIGHT(R.string.image_highlight),
+    ERASER(R.string.image_eraser, icon = SlimIcons.Eraser),
+    TEXT(R.string.image_text),
 }
 
 private val PALETTE = listOf(0xFFE53935, 0xFFFDD835, 0xFF1E88E5, 0xFF43A047, 0xFF000000, 0xFFFFFFFF).map { it.toInt() }
@@ -409,8 +413,8 @@ private fun ImageEditor(uri: Uri, keys: EditorKeys, onCancel: () -> Unit, onAtta
             when {
                 image == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 bitmap == null -> Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
-                    Text("This image can't be opened anymore.", style = MaterialTheme.typography.bodyLarge)
-                    TextButton(onClick = onCancel) { Text("Close") }
+                    Text(stringResource(R.string.image_unavailable), style = MaterialTheme.typography.bodyLarge)
+                    TextButton(onClick = onCancel) { Text(stringResource(R.string.about_close)) }
                 }
                 else -> EditorBody(bitmap, keys, onCancel, onAttach)
             }
@@ -540,14 +544,15 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     fun currentStroke(points: List<Pair<Float, Float>>) =
         Mark.Stroke(points, color, lineWidth(), if (tool == Tool.HIGHLIGHT && color != BLUR) 110 else 255)
 
+    val imageDescription = stringResource(R.string.image_canvas)
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onCancel) { Icon(SlimIcons.Close, "Cancel") }
-        Text("Edit image", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (viewZoom.zoom > 1f) TextButton(onClick = { viewZoom = ViewZoom() }) { Text("Fit") }
+        IconButton(onClick = onCancel) { Icon(SlimIcons.Close, stringResource(R.string.ui_cancel)) }
+        Text(stringResource(R.string.image_edit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        if (viewZoom.zoom > 1f) TextButton(onClick = { viewZoom = ViewZoom() }) { Text(stringResource(R.string.image_fit)) }
         // Read the marks and crop so the buttons update with every change.
         marks.size; crop
-        IconButton(enabled = history.canUndo, onClick = ::undo) { Icon(SlimIcons.Undo, "Undo") }
-        IconButton(enabled = history.canRedo, onClick = ::redo) { Icon(SlimIcons.Redo, "Redo") }
+        IconButton(enabled = history.canUndo, onClick = ::undo) { Icon(SlimIcons.Undo, stringResource(R.string.image_undo)) }
+        IconButton(enabled = history.canRedo, onClick = ::redo) { Icon(SlimIcons.Redo, stringResource(R.string.image_redo)) }
     }
 
     Box(
@@ -562,7 +567,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         Canvas(
             Modifier
                 .fillMaxSize()
-                .semantics { contentDescription = "Image being edited" }
+                .semantics { contentDescription = imageDescription }
                 // Watch the finger without consuming anything, so the loupe follows every tool's gesture.
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -864,8 +869,8 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         val chosen = selected?.takeIf { tool.shape != null }?.let { marks.getOrNull(it) as? Mark.Shape }
         if (!shapeHintSeen && chosen != null && shapeEdit == null && shapeDraft == null && touch == null) {
             Text(
-                if (chosen.kind.fillable) "Drag to move · corners resize · knob turns · tap outside to draw"
-                else "Drag to move · drag an end to resize · tap outside to draw",
+                if (chosen.kind.fillable) stringResource(R.string.image_shape_closed_hint)
+                else stringResource(R.string.image_shape_open_hint),
                 Modifier
                     .align(Alignment.BottomCenter)
                     .padding(10.dp)
@@ -906,20 +911,21 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
             val spot = spots.firstOrNull { room(it) >= clear } ?: spots.maxBy(::room)
             val x = spot.x - half
             val y = spot.y - half
+            val deleteShape = stringResource(R.string.image_shape_delete)
             Box(
                 Modifier
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
                     .size(DELETE_BUTTON)
                     .clip(CircleShape)
                     .background(Color(0xE6202428))
-                    .clickable(role = Role.Button, onClickLabel = "Delete") {
+                    .clickable(role = Role.Button, onClickLabel = deleteShape) {
                         val i = selected ?: return@clickable
                         if (marks.getOrNull(i) is Mark.Shape) {
                             selected = null
                             change { marks.removeAt(i) }
                         }
                     }
-                    .semantics { contentDescription = "Delete shape" },
+                    .semantics { contentDescription = deleteShape },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(SlimIcons.Trash, null, Modifier.size(20.dp), tint = Color.White)
@@ -940,21 +946,18 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                     selected = null
                 },
                 label = {
-                    if (t.icon != null) Icon(t.icon, t.label, Modifier.size(20.dp)) else Text(t.label)
+                    val label = stringResource(t.label)
+                    if (t.icon != null) Icon(t.icon, label, Modifier.size(20.dp)) else Text(label)
                 },
             )
         }
         Spacer(Modifier.width(8.dp))
-        if (tool == Tool.CROP) {
-            TextButton(enabled = crop != full, onClick = { change { crop = full } }) { Text("Reset crop") }
-        } else {
-            if (tool == Tool.TEXT) {
-                Text(
-                    "Tap to add a note · drag a note to move it · tap it to edit",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        if (tool == Tool.TEXT) {
+            Text(
+                stringResource(R.string.image_note_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
     // One row of options under the tools, always [OPTION_ROW] tall so the image never jumps.
@@ -966,10 +969,15 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     }
     val optionRow = Modifier.fillMaxWidth().height(OPTION_ROW).padding(start = 16.dp, end = 12.dp)
     when (tool) {
-        Tool.CROP -> {}
+        // Reset belongs to the crop tool, within reach without scrolling past unrelated tools.
+        Tool.CROP -> Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            TextButton(enabled = crop != full, onClick = { change { crop = full } }) {
+                Text(stringResource(R.string.image_crop_reset))
+            }
+        }
         // The eraser has no colour or thickness; its hint takes the same space.
         Tool.ERASER -> Row(optionRow, verticalAlignment = Alignment.CenterVertically) {
-            Hint("Drag over a drawing to remove it · Undo brings it back")
+            Hint(stringResource(R.string.image_eraser_hint))
         }
         // Colors and blur, the fill switch for rectangles and circles, then one compact size
         // stepper: line thickness (wider with blur), or note size in Text mode, in pixels on the
@@ -987,14 +995,14 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val picked = if (isText) solidColor else styled?.color ?: color
                 PALETTE.forEach { c ->
-                    Swatch(c, c == picked, "Color") {
+                    Swatch(c, c == picked, stringResource(R.string.image_color)) {
                         color = c
                         solidColor = c
                         if (styled != null) restyle { it.inColor(c) }
                     }
                 }
                 // Notes can't blur.
-                if (!isText) Swatch(BLUR, picked == BLUR, "Blur") {
+                if (!isText) Swatch(BLUR, picked == BLUR, stringResource(R.string.image_blur)) {
                     color = BLUR
                     if (styled != null) restyle { it.inColor(BLUR) }
                 }
@@ -1035,7 +1043,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     ) {
         OutlinedTextField(
             caption, { caption = it }, Modifier.weight(1f),
-            placeholder = { Text("Add a caption…") },
+            placeholder = { Text(stringResource(R.string.image_caption)) },
             maxLines = 4,
         )
         Spacer(Modifier.width(10.dp))
@@ -1055,7 +1063,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         ) {
             Icon(SlimIcons.Send, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Attach")
+            Text(stringResource(R.string.image_attach))
         }
     }
 
@@ -1066,11 +1074,11 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         fun close() { labelDraft = null }
         AlertDialog(
             onDismissRequest = ::close,
-            title = { Text(if (existing == null) "Add a note" else "Edit note") },
+            title = { Text(if (existing == null) stringResource(R.string.image_note_add_title) else stringResource(R.string.image_note_edit)) },
             text = {
                 OutlinedTextField(
                     text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    placeholder = { Text("Note on the image") }, maxLines = 5,
+                    placeholder = { Text(stringResource(R.string.image_note)) }, maxLines = 5,
                 )
                 LaunchedEffect(Unit) { focus.requestFocus() }
             },
@@ -1085,7 +1093,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                         }
                     }
                     close()
-                }) { Text(if (existing == null) "Add" else "Save") }
+                }) { Text(if (existing == null) stringResource(R.string.image_note_add) else stringResource(R.string.ui_save)) }
             },
             dismissButton = {
                 Row {
@@ -1093,9 +1101,9 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                         TextButton(onClick = {
                             draft.index?.let { i -> change { marks.removeAt(i) } }
                             close()
-                        }) { Text("Delete") }
+                        }) { Text(stringResource(R.string.ui_delete)) }
                     }
-                    TextButton(onClick = ::close) { Text("Cancel") }
+                    TextButton(onClick = ::close) { Text(stringResource(R.string.ui_cancel)) }
                 }
             },
         )
@@ -1266,7 +1274,7 @@ private fun Swatch(color: Int, selected: Boolean, name: String, onClick: () -> U
             .padding(4.dp)
             .clip(CircleShape)
             .clickable(onClick = onClick)
-            .semantics { contentDescription = if (selected) "Selected ${name.lowercase()}" else name },
+            .semantics { contentDescription = name; this.selected = selected },
     ) {
         Canvas(Modifier.fillMaxSize()) { if (color == BLUR) drawBlurSwatch() else drawRect(Color(color)) }
     }
@@ -1291,12 +1299,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBlurSwatch() {
 @Composable
 private fun FillSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val tint = MaterialTheme.colorScheme.onSurface
+    val fillLabel = stringResource(R.string.image_filled)
     val dot by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, label = "fill")
     Canvas(
         Modifier
             .size(32.dp)
             .toggleable(on, role = Role.Switch, onValueChange = onChange)
-            .semantics { contentDescription = "Fill" }
+            .semantics { contentDescription = fillLabel }
             .padding(6.dp),
     ) {
         val r = size.minDimension / 2
@@ -1307,17 +1316,18 @@ private fun FillSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun SizeStepper(level: Int, px: Int, isText: Boolean, setLevel: (Int) -> Unit) {
-    SizeStep(SlimIcons.Minus, if (isText) "Smaller text" else "Thinner", enabled = level > 1) { setLevel(level - 1) }
+    val sizeDescription = stringResource(if (isText) R.string.image_text_size else R.string.image_thickness, px)
+    SizeStep(SlimIcons.Minus, if (isText) stringResource(R.string.image_text_smaller) else stringResource(R.string.image_thinner), enabled = level > 1) { setLevel(level - 1) }
     Text(
         "$px px",
         style = MaterialTheme.typography.labelMedium,
         textAlign = TextAlign.Center,
         maxLines = 1,
         modifier = Modifier.width(44.dp).semantics {
-            contentDescription = if (isText) "Text size $px pixels" else "Thickness $px pixels"
+            contentDescription = sizeDescription
         },
     )
-    SizeStep(SlimIcons.Plus, if (isText) "Larger text" else "Thicker", enabled = level < MarkScale.MAX_LEVEL) { setLevel(level + 1) }
+    SizeStep(SlimIcons.Plus, if (isText) stringResource(R.string.image_text_larger) else stringResource(R.string.image_thicker), enabled = level < MarkScale.MAX_LEVEL) { setLevel(level + 1) }
 }
 
 /** A small round − or + button for the size stepper. */

@@ -295,8 +295,10 @@ object AppGraph {
                 com.rheerkens.androidkeyboard.backup.BackupFile.write(it,
                     com.rheerkens.androidkeyboard.backup.BackupContents(d.terms, d.rules, settings.exportValues()), System.currentTimeMillis())
             }
-            "Saved ${count(d.terms.size, "word")}, ${count(d.rules.size, "speech rule")} and your settings."
-        }.getOrElse { "Couldn't save the backup: ${it.message}" }
+            context.getString(R.string.backup_saved,
+                context.resources.getQuantityString(R.plurals.dictionary_words, d.terms.size, d.terms.size),
+                context.resources.getQuantityString(R.plurals.backup_speech_rules, d.rules.size, d.rules.size))
+        }.getOrElse { context.getString(R.string.backup_save_failed) }
     }
 
     /**
@@ -310,13 +312,14 @@ object AppGraph {
             val (terms, rules) = dictionary.import(contents.terms, contents.rules)
             if (contents.settings.isNotEmpty()) settings.importValues(contents.settings)
             val missing = settings.current.enabledKeyboards.mapNotNull { languages[it.substringBefore(':')] }
-                .filter { !languagePacks.isInstalled(it) }.distinct().map { it.englishName }
-            "Added ${count(terms, "word")} and ${count(rules, "speech rule")}" + (if (contents.settings.isNotEmpty()) "; settings restored." else ".") +
-                if (missing.isEmpty()) "" else " Download ${missing.joinToString(", ")} again under Languages & layouts."
-        }.getOrElse { it.message ?: "Couldn't read this file" }
+                .filter { !languagePacks.isInstalled(it) }.distinct().map { it.name }
+            context.getString(
+                if (contents.settings.isNotEmpty()) R.string.backup_restored else R.string.backup_added,
+                context.resources.getQuantityString(R.plurals.dictionary_words, terms, terms),
+                context.resources.getQuantityString(R.plurals.backup_speech_rules, rules, rules),
+            ) + if (missing.isEmpty()) "" else " " + context.getString(R.string.backup_redownload, missing.joinToString(", "))
+        }.getOrElse { context.getString(R.string.backup_read_failed) }
     }
-
-    private fun count(n: Int, thing: String) = if (n == 1) "1 $thing" else "$n ${thing}s"
 
     /**
      * Builds [language]'s full list on the loader thread, or null if it can't be read: from its

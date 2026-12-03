@@ -1,0 +1,10 @@
+<resources>
+    <string name="clip_paste_text">Paste copied text: %1$s</string>
+    <string name="clip_paste_image">Paste copied image</string>
+    <string name="clip_paste_screenshot">Paste screenshot</string>
+    <string name="clip_image_unsupported">Copied image. This field doesn\'t accept images</string>
+    <string name="clip_screenshot_unsupported">Screenshot. This field doesn\'t accept images</string>
+    <string name="clip_preview">Preview</string>
+    <string name="clip_release_edit">Release to edit</string>
+    <string name="clip_slide_edit">↑ Slide up to edit</string>
+</resources>

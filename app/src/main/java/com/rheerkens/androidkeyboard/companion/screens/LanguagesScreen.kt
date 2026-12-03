@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.settings.BottomKey
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -32,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -48,6 +52,7 @@ import com.rheerkens.androidkeyboard.dictionary.LanguagePackState
 import com.rheerkens.androidkeyboard.keyboard.TypingKeyboard
 import com.rheerkens.androidkeyboard.settings.KeyArrangement
 import com.rheerkens.androidkeyboard.ui.SlimIcons
+import java.util.Locale
 
 /**
  * Your languages first: use, turn on or off, or remove them here, and pick the letter layouts of
@@ -70,34 +75,35 @@ fun LanguagesScreen(modifier: Modifier) {
     // Downloads in progress or failed show even with the catalog closed.
     val active = available.filter { it.id in packs.downloads || it.id in packs.errors }
 
+    val cancel = stringResource(R.string.ui_cancel)
     removing?.let { language ->
         AlertDialog(
             onDismissRequest = { removing = null },
-            title = { Text("Remove ${language.name}?") },
-            text = { Text("This removes its word list and turns off its layouts. You can download it again later.") },
+            title = { Text(stringResource(R.string.languages_remove_title, language.name)) },
+            text = { Text(stringResource(R.string.languages_remove_info)) },
             confirmButton = {
                 TextButton(onClick = { AppGraph.deleteLanguage(language.id); removing = null }) {
-                    Text("Remove", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.languages_remove), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { removing = null }) { Text(cancel) } },
         )
     }
 
     val list = rememberLazyListState()
     RevealSettingHighlight(list)
     LazyColumn(modifier.fillMaxWidth(), state = list) {
-        item(key = "summary") { PageSummary("Typing in ${current.fullLabel}.") }
+        item(key = "summary") { PageSummary(stringResource(R.string.languages_typing_in, current.fullLabel)) }
         item(key = "yours") {
             val anyLast = onPhone.any { language -> isLastLanguage(language, installed, s.enabledKeyboards) }
             val layoutsOn = usableIds.count { it in s.enabledKeyboards }
             val hints = listOfNotNull(
-                "Tap a language to use it.".takeIf { onPhone.size > 1 },
-                "Keep at least one language on.".takeIf { anyLast },
-                "Layouts change only the letter keys; suggestions and autocorrect follow the language.",
-                switchHint(s.bottomKey).takeIf { layoutsOn > 1 },
+                stringResource(R.string.languages_tap).takeIf { onPhone.size > 1 },
+                stringResource(R.string.languages_keep_one).takeIf { anyLast },
+                stringResource(R.string.languages_layout_info),
+                stringResource(if (s.bottomKey == BottomKey.EMOJI) R.string.languages_switch_emoji else R.string.languages_switch_globe).takeIf { layoutsOn > 1 },
             )
-            SettingsGroup("Your languages", footer = hints.joinToString(" ")) {
+            SettingsGroup(stringResource(R.string.languages_yours), footer = hints.joinToString(" ")) {
                 onPhone.forEachIndexed { index, language ->
                     val options = installed.filter { it.language.id == language.id }
                     val enabled = options.any { it.id in s.enabledKeyboards }
@@ -131,42 +137,39 @@ fun LanguagesScreen(modifier: Modifier) {
         }
         if (active.isNotEmpty() && !catalogOpen) {
             item(key = "active") {
-                SettingsGroup("Downloads") { active.forEach { DownloadRow(it, packs) } }
+                SettingsGroup(stringResource(R.string.languages_downloads)) { active.forEach { DownloadRow(it, packs) } }
             }
         }
         if (available.isNotEmpty()) {
             if (!catalogOpen) {
                 item(key = "add") {
-                    MainAction("Add a language", { catalogOpen = true }, icon = SlimIcons.Plus)
+                    MainAction(stringResource(R.string.languages_add), { catalogOpen = true }, icon = SlimIcons.Plus)
                 }
             } else {
                 item(key = "catalog") {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        GroupTitle("Add a language", Modifier.weight(1f))
+                        GroupTitle(stringResource(R.string.languages_add), Modifier.weight(1f))
                         TextButton(
                             onClick = { catalogOpen = false },
                             modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
-                        ) { Text("Done") }
+                        ) { Text(stringResource(R.string.ui_done)) }
                     }
                     SettingsGroup {
                         available.forEach { DownloadRow(it, packs) }
                         TextButton(
                             onClick = { catalogOpen = false },
                             modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
-                        ) { Text("Done") }
+                        ) { Text(stringResource(R.string.ui_done)) }
                     }
                 }
             }
         }
         item(key = "about") {
             SettingsGroup {
-                DisclosureRow("About word lists", aboutOpen, { aboutOpen = !aboutOpen })
+                DisclosureRow(stringResource(R.string.languages_about), aboutOpen, { aboutOpen = !aboutOpen })
                 if (aboutOpen) {
                     GroupText(
-                        "Word lists come from the Android Open Source Project keyboard (Apache 2.0). English (US) is " +
-                            "built in and can be turned off. The others download from android.googlesource.com at a pinned " +
-                            "version, are checked against their SHA-256, and are converted on the phone. Nothing you type is " +
-                            "sent anywhere.",
+                        stringResource(R.string.languages_about_info),
                     )
                 }
             }
@@ -212,6 +215,7 @@ private fun LayoutChips(
                     row.forEach { keyboard ->
                         val on = keyboard.id in enabledKeyboards
                         val required = on && onlyOneOn
+                        val requiredLabel = stringResource(R.string.languages_last_layout)
                         FilterChip(
                             selected = on,
                             onClick = { onTap(keyboard) },
@@ -221,7 +225,7 @@ private fun LayoutChips(
                             leadingIcon = if (on) ({ Icon(SlimIcons.Check, null, Modifier.size(FilterChipDefaults.IconSize)) }) else null,
                             modifier = Modifier.weight(1f).semantics {
                                 contentDescription = "${language.name}, ${keyboard.layoutLabel}"
-                                if (required) stateDescription = "On, required: the last layout that's on"
+                                if (required) stateDescription = requiredLabel
                             },
                         )
                     }
@@ -244,20 +248,26 @@ private fun InstalledLanguageRow(
     onRemove: () -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val name = language.localizedName()
+    val lastLabel = stringResource(R.string.languages_last_language)
+    val inUseLabel = stringResource(R.string.languages_in_use)
+    val onLabel = stringResource(R.string.languages_on)
+    val offLabel = stringResource(R.string.languages_off)
+    val enabledLabel = stringResource(R.string.languages_enabled, name)
     val status = listOfNotNull(
-        language.englishName.takeIf { it != language.name },
+        language.localizedName().takeIf { !it.equals(language.name, ignoreCase = true) },
         when {
-            inUse -> "In use · $layoutLabel"
-            enabled -> "On"
-            else -> "Off"
+            inUse -> stringResource(R.string.languages_in_use_layout, layoutLabel)
+            enabled -> onLabel
+            else -> offLabel
         },
-        "Built in".takeIf { language.bundled },
+        stringResource(R.string.languages_built_in).takeIf { language.bundled },
     ).joinToString(" · ")
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(
             Modifier.weight(1f)
-                .clickable(enabled = !inUse, role = Role.Button, onClickLabel = "Use ${language.englishName}", onClick = onUse)
-                .semantics { stateDescription = if (inUse) "In use" else if (enabled) "On" else "Off" }
+                .clickable(enabled = !inUse, role = Role.Button, onClickLabel = stringResource(R.string.languages_use, name), onClick = onUse)
+                .semantics { stateDescription = if (inUse) inUseLabel else if (enabled) onLabel else offLabel }
                 .padding(vertical = 14.dp),
         ) {
             Text(language.name, style = MaterialTheme.typography.bodyLarge, fontWeight = if (inUse) FontWeight.SemiBold else null)
@@ -267,7 +277,7 @@ private fun InstalledLanguageRow(
             IconButton(onClick = onRemove, enabled = !last) {
                 Icon(
                     SlimIcons.Trash,
-                    contentDescription = "Remove ${language.englishName}",
+                    contentDescription = stringResource(R.string.languages_remove_name, name),
                     tint = muted.copy(alpha = if (last) 0.38f else 1f),
                 )
             }
@@ -277,8 +287,8 @@ private fun InstalledLanguageRow(
             onCheckedChange = onEnabled,
             enabled = !last,
             modifier = Modifier.padding(start = 4.dp, end = 8.dp).semantics {
-                contentDescription = "${language.englishName} enabled"
-                if (last) stateDescription = "On, required: the last language that's on"
+                contentDescription = enabledLabel
+                if (last) stateDescription = lastLabel
             },
         )
     }
@@ -286,13 +296,16 @@ private fun InstalledLanguageRow(
 
 @Composable
 private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
+    val name = language.localizedName()
+    val cancel = stringResource(R.string.ui_cancel)
+    val cancelLabel = stringResource(R.string.languages_cancel_download, name)
     val progress = packs.downloads[language.id]
     val error = packs.errors[language.id]
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth()
-                .clickable(enabled = progress == null, role = Role.Button, onClickLabel = "Download ${language.englishName}") {
+                .clickable(enabled = progress == null, role = Role.Button, onClickLabel = stringResource(R.string.languages_download, name)) {
                     AppGraph.languagePacks.download(language.id)
                 }
                 .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp)
@@ -302,7 +315,7 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text(language.name, style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    listOfNotNull(language.englishName.takeIf { it != language.name }, downloadSize(language))
+                    listOfNotNull(language.localizedName().takeIf { !it.equals(language.name, ignoreCase = true) }, downloadSize(language))
                         .joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
@@ -311,13 +324,13 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
             if (progress != null) {
                 TextButton(
                     onClick = { AppGraph.cancelDownload(language.id) },
-                    modifier = Modifier.semantics { contentDescription = "Cancel download of ${language.englishName}" },
-                ) { Text("Cancel") }
+                    modifier = Modifier.semantics { contentDescription = cancelLabel },
+                ) { Text(cancel) }
             } else {
                 IconButton(onClick = { AppGraph.languagePacks.download(language.id) }) {
                     Icon(
                         SlimIcons.Download,
-                        contentDescription = (if (error != null) "Retry download of " else "Download ") + language.englishName,
+                        contentDescription = stringResource(if (error != null) R.string.languages_retry_download else R.string.languages_download, name),
                         tint = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -325,7 +338,7 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
         }
         error?.let {
             Text(
-                "Download failed: $it",
+                stringResource(R.string.voice_download_failed, it),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
@@ -349,7 +362,16 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
 }
 
 /** What a download transfers: the pinned file as base64 text, a third larger. */
+@Composable
 internal fun downloadSize(language: KeyboardLanguage): String {
-    val mb = language.sourceBytes * 4 / 3 / 100_000 / 10.0
-    return "%.1f MB download".format(java.util.Locale.ROOT, mb)
+    return stringResource(R.string.languages_size, downloadMegabytes(language))
+}
+
+internal fun downloadMegabytes(language: KeyboardLanguage): Double =
+    language.sourceBytes * 4 / 3 / 100_000 / 10.0
+
+@Composable
+private fun KeyboardLanguage.localizedName(): String {
+    val displayLocale = LocalConfiguration.current.locales[0]
+    return Locale.forLanguageTag(id.replace('_', '-')).getDisplayName(displayLocale)
 }

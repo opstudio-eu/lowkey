@@ -1,5 +1,11 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import com.rheerkens.androidkeyboard.keyboard.ui.ColorRole
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +26,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.ImeAction
 import com.rheerkens.androidkeyboard.companion.SettingEntry
 import com.rheerkens.androidkeyboard.companion.searchSettings
+import com.rheerkens.androidkeyboard.companion.settingKeywordResources
+import com.rheerkens.androidkeyboard.companion.settingLabelResources
+import com.rheerkens.androidkeyboard.companion.titleResource
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +53,7 @@ import com.rheerkens.androidkeyboard.clipboard.PhotoAccess
 import com.rheerkens.androidkeyboard.companion.Destination
 import com.rheerkens.androidkeyboard.models.ModelStoreState
 import com.rheerkens.androidkeyboard.models.SpeechLanguage
+import com.rheerkens.androidkeyboard.models.fixedTranscriptLanguage
 import com.rheerkens.androidkeyboard.models.resolveLanguage
 import com.rheerkens.androidkeyboard.models.speechLanguageCode
 import com.rheerkens.androidkeyboard.settings.AutoStop
@@ -56,6 +66,7 @@ import com.rheerkens.androidkeyboard.settings.StickSpeed
 import com.rheerkens.androidkeyboard.settings.ThemeMode
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import com.rheerkens.androidkeyboard.updates.acceptsReleaseUpdates
+import java.util.Locale
 
 /** Which settings page to show. Each value is its own page; none of them scrolls to an index. */
 enum class SettingsFocus { TOP, VOICE, KEYBOARD, CLIPBOARD, APPEARANCE }
@@ -90,21 +101,33 @@ fun SettingsScreen(
             SettingsFocus.VOICE -> voicePage(s, models, update, navigate)
             SettingsFocus.CLIPBOARD -> {
                 item {
-                    SettingsGroup("Clipboard") {
+                    val expires = ClipExpiry.entries.associateWith {
+                        stringResource(when (it) {
+                            ClipExpiry.TEN_MINUTES -> R.string.settings_clip_expire_ten
+                            ClipExpiry.ONE_HOUR -> R.string.settings_clip_expire_hour
+                            ClipExpiry.ONE_DAY -> R.string.settings_clip_expire_day
+                            ClipExpiry.UNTIL_RESTART -> R.string.settings_clip_expire_restart
+                        })
+                    }
+                    val kept = stringResource(R.string.settings_clip_expire_restart_info)
+                    val forgotten = stringResource(R.string.settings_clip_expire_info)
+                    SettingsGroup(stringResource(R.string.settings_clipboard_group)) {
                         ChoiceDialogRow(
-                            "Keep copied clips", ClipExpiry.entries, s.clipExpiry, { it.label },
+                            stringResource(R.string.settings_keep_clips), ClipExpiry.entries, s.clipExpiry, expires::getValue,
                             { v -> update { it.copy(clipExpiry = v) } },
-                            subtitle = "Since copied or last pasted. Nothing copied in password or private fields is kept.",
-                            detail = { if (it.millis == null) "Kept until Android stops the keyboard" else "Then forgotten, images included" },
+                            subtitle = stringResource(R.string.settings_keep_clips_info),
+                            detail = { if (it.millis == null) kept else forgotten },
+                            highlightTitle = "Keep copied clips",
                         )
                         SwitchRow(
-                            "Recent screenshots", s.recentScreenshots && photosGranted,
+                            stringResource(R.string.settings_screenshots), s.recentScreenshots && photosGranted,
                             { v ->
                                 if (v && !photosGranted) photos.request()
                                 else update { it.copy(recentScreenshots = v) }
                             },
-                            subtitle = "Show screenshots from the last day beside copied clips" +
-                                if (photosGranted) "" else ". Needs access to all photos.",
+                            subtitle = stringResource(R.string.settings_screenshots_info) +
+                                if (photosGranted) "" else " " + stringResource(R.string.settings_screenshots_permission),
+                            highlightTitle = "Recent screenshots",
                         )
                     }
                 }
@@ -115,29 +138,51 @@ fun SettingsScreen(
                     )
                 }
                 item {
-                    SettingsGroup("Image editor") {
+                    val labels = mapOf(
+                        LoupeCorners.TOP to stringResource(R.string.settings_magnifier_top),
+                        LoupeCorners.LEFT to stringResource(R.string.settings_magnifier_left),
+                        LoupeCorners.RIGHT to stringResource(R.string.settings_magnifier_right),
+                    )
+                    val details = mapOf(
+                        LoupeCorners.TOP to stringResource(R.string.settings_magnifier_top_info),
+                        LoupeCorners.LEFT to stringResource(R.string.settings_magnifier_left_info),
+                        LoupeCorners.RIGHT to stringResource(R.string.settings_magnifier_right_info),
+                    )
+                    SettingsGroup(stringResource(R.string.settings_image_editor)) {
                         ChoiceDialogRow(
-                            "Magnifier position", LoupeCorners.entries, s.loupeCorners, { it.label },
+                            stringResource(R.string.settings_magnifier), LoupeCorners.entries, s.loupeCorners, labels::getValue,
                             { v -> update { it.copy(loupeCorners = v) } },
-                            subtitle = "Where the magnifier sits while you draw",
-                            detail = { loupeDetail(it) },
+                            subtitle = stringResource(R.string.settings_magnifier_info),
+                            detail = details::getValue,
+                            highlightTitle = "Magnifier position",
                         )
                     }
                 }
             }
             SettingsFocus.APPEARANCE -> item {
                 SettingsGroup {
-                    ChoiceDialogRow(
-                        "Theme", ThemeMode.entries, s.theme, { it.label }, { v -> update { it.copy(theme = v) } },
-                        subtitle = "For the app and the keyboard",
-                        detail = { if (it == ThemeMode.SYSTEM) "Follows your phone's dark theme" else null },
+                    val modes = mapOf(
+                        ThemeMode.SYSTEM to stringResource(R.string.settings_theme_system),
+                        ThemeMode.LIGHT to stringResource(R.string.settings_theme_light),
+                        ThemeMode.DARK to stringResource(R.string.settings_theme_dark),
                     )
-                    LinkRow("Keyboard theme", keyboardThemeSummary(keyboardTheme.enabled)) {
+                    val systemDetail = stringResource(R.string.settings_theme_system_info)
+                    ChoiceDialogRow(
+                        stringResource(R.string.settings_theme), ThemeMode.entries, s.theme, modes::getValue, { v -> update { it.copy(theme = v) } },
+                        subtitle = stringResource(R.string.settings_theme_info),
+                        detail = { if (it == ThemeMode.SYSTEM) systemDetail else null },
+                        highlightTitle = "Theme",
+                    )
+                    LinkRow(
+                        stringResource(R.string.page_keyboard_theme),
+                        stringResource(if (keyboardTheme.enabled) R.string.settings_theme_custom_info else R.string.settings_theme_standard_info),
+                    ) {
                         navigate(Destination.KEYBOARD_THEME)
                     }
                     SwitchRow(
-                        "Shaded number row", s.shadeNumberRow, { value -> update { it.copy(shadeNumberRow = value) } },
-                        numberRowShadeSummary(keyboardTheme.enabled),
+                        stringResource(R.string.settings_number_shaded), s.shadeNumberRow, { value -> update { it.copy(shadeNumberRow = value) } },
+                        stringResource(if (keyboardTheme.enabled) R.string.settings_number_shaded_custom else R.string.settings_number_shaded_standard),
+                        highlightTitle = "Shaded number row",
                     )
                 }
             }
@@ -152,13 +197,16 @@ class SettingsSearch(val query: String, val onQueryChange: (String) -> Unit, val
 private fun LazyListScope.searchField(search: SettingsSearch) {
     item(key = "search") {
         val keyboard = LocalSoftwareKeyboardController.current
+        val searchLabel = stringResource(R.string.settings_search)
         OutlinedTextField(
             value = search.query,
             onValueChange = search.onQueryChange,
-            placeholder = { Text("Search settings") },
+            placeholder = { Text(searchLabel) },
             leadingIcon = { Icon(SlimIcons.Search, null) },
             trailingIcon = if (search.query.isNotEmpty()) ({
-                IconButton(onClick = { search.onQueryChange("") }) { Icon(SlimIcons.Close, "Clear search") }
+                IconButton(onClick = { search.onQueryChange("") }) {
+                    Icon(SlimIcons.Close, stringResource(R.string.settings_search_clear))
+                }
             }) else null,
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
@@ -166,26 +214,55 @@ private fun LazyListScope.searchField(search: SettingsSearch) {
             keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             // The placeholder goes once there's a query; TalkBack keeps naming the field.
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
-                .semantics { contentDescription = "Search settings" },
+                .semantics { contentDescription = searchLabel },
         )
     }
 }
 
 private fun LazyListScope.searchResults(search: SettingsSearch) {
-    val results = searchSettings(search.query)
     item(key = "results") {
-        if (results.isEmpty()) {
+        val resources = LocalResources.current
+        // The resource instance can stay the same when its locale changes.
+        val locale = LocalConfiguration.current.locales
+        val matches = androidx.compose.runtime.remember(resources, locale, search.query) {
+            fun label(entry: SettingEntry): String {
+                val resource = settingLabelResources[entry.title] ?: if (entry.title == entry.destination.title) {
+                    entry.destination.titleResource()
+                } else null
+                return resource?.let(resources::getString) ?: entry.title
+            }
+            fun location(entry: SettingEntry) = entry.locationWith(
+                sectionOf = { section -> settingLabelResources[section]?.let(resources::getString) ?: section },
+                titleOf = { resources.getString(it.titleResource()) },
+            )
+            searchSettings(search.query, labelOf = ::label, locationOf = ::location, extraKeywordsOf = { entry ->
+                val aliases = settingKeywordResources[entry.title]
+                    ?.let(resources::getString)?.split(',').orEmpty()
+                val roleLabels = if (entry.destination == Destination.KEYBOARD_THEME) {
+                    when (entry.title) {
+                        "Colors" -> ColorRole.entries.filter { it.seed != null }
+                        "Advanced colors" -> ColorRole.overridable
+                        else -> emptyList()
+                    }.map { resources.getString(it.labelResource) }
+                } else emptyList()
+                aliases + roleLabels
+            }).map { Triple(it, label(it), location(it)) }
+        }
+        if (matches.isEmpty()) {
             EmptyState(
-                "No settings found",
-                "Nothing matches “${search.query.trim()}”. Try another word, such as dark, vibration or language.",
+                stringResource(R.string.settings_search_empty),
+                stringResource(R.string.settings_search_no_match, search.query.trim()),
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
         } else {
             Column {
                 // Announced as the count changes while typing.
-                GroupTitle(countLabel(results.size, "result", "results"), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                GroupTitle(
+                    pluralStringResource(R.plurals.settings_result_count, matches.size, matches.size),
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
                 SettingsGroup {
-                    results.forEach { entry -> LinkRow(entry.title, entry.location) { search.onOpen(entry) } }
+                    matches.forEach { (entry, label, location) -> LinkRow(label, location) { search.onOpen(entry) } }
                 }
             }
         }
@@ -200,35 +277,57 @@ private fun LazyListScope.topPage(
     navigate: (Destination) -> Unit,
 ) {
     item(key = "keyboard") {
-        SettingsGroup("Keyboard") {
-            LinkRow("Keyboard", "Typing, keys, size and position") { navigate(Destination.SETTINGS_KEYBOARD) }
-            LinkRow("Languages & layouts", AppGraph.currentKeyboard(s).fullLabel) { navigate(Destination.LANGUAGES) }
-            val keyboard = if (customKeyboardTheme) " · custom keyboard colors" else ""
-            LinkRow("Appearance", "Theme: ${s.theme.label}$keyboard") { navigate(Destination.SETTINGS_APPEARANCE) }
-            LinkRow("Clipboard & images", "Recent screenshots ${onOff(s.recentScreenshots && photosGranted)}") {
+        SettingsGroup(stringResource(R.string.page_settings_keyboard)) {
+            LinkRow(stringResource(R.string.page_settings_keyboard), stringResource(R.string.settings_keyboard_summary)) {
+                navigate(Destination.SETTINGS_KEYBOARD)
+            }
+            LinkRow(stringResource(R.string.home_languages), AppGraph.currentKeyboard(s).fullLabel) { navigate(Destination.LANGUAGES) }
+            val themeName = stringResource(when (s.theme) {
+                ThemeMode.SYSTEM -> R.string.settings_theme_system
+                ThemeMode.LIGHT -> R.string.settings_theme_light
+                ThemeMode.DARK -> R.string.settings_theme_dark
+            })
+            LinkRow(
+                stringResource(R.string.page_settings_appearance),
+                stringResource(if (customKeyboardTheme) R.string.settings_theme_custom_summary else R.string.settings_theme_summary, themeName),
+            ) { navigate(Destination.SETTINGS_APPEARANCE) }
+            LinkRow(
+                stringResource(R.string.page_settings_clipboard),
+                stringResource(if (s.recentScreenshots && photosGranted) R.string.settings_screenshots_on else R.string.settings_screenshots_off),
+            ) {
                 navigate(Destination.SETTINGS_CLIPBOARD)
             }
         }
     }
     item(key = "voice") {
-        SettingsGroup("Voice") {
-            LinkRow("Voice typing", models.activeModel?.name ?: "Not set up") { navigate(Destination.MODELS) }
+        SettingsGroup(stringResource(R.string.tab_voice)) {
+            LinkRow(stringResource(R.string.tab_voice), models.activeModel?.name ?: stringResource(R.string.voice_setup)) {
+                navigate(Destination.MODELS)
+            }
         }
     }
     item(key = "experimental") {
-        SettingsGroup("Experimental") {
-            LinkRow("Experimental", experimentalSummary(s)) { navigate(Destination.SETTINGS_EXPERIMENTAL) }
+        val label = stringResource(R.string.page_settings_experimental)
+        SettingsGroup(label) {
+            val summary = if (s.aiKeyboard) stringResource(R.string.settings_ai_on, s.aiService.label)
+                else stringResource(R.string.settings_ai_off)
+            LinkRow(label, summary) { navigate(Destination.SETTINGS_EXPERIMENTAL) }
         }
     }
     item(key = "backup") { BackupSettings() }
     item(key = "app") {
-        SettingsGroup("App") {
-            LinkRow("Try it", "Test typing and dictation") { navigate(Destination.TRY_IT) }
+        SettingsGroup(stringResource(R.string.settings_app)) {
+            LinkRow(stringResource(R.string.page_try_it), stringResource(R.string.settings_try_hint)) {
+                navigate(Destination.TRY_IT)
+            }
+            val summaryRes = when {
+                !acceptsReleaseUpdates(BuildConfig.APPLICATION_ID) -> R.string.settings_update_summary_preview
+                s.checkForUpdates -> R.string.settings_update_summary_on
+                else -> R.string.settings_update_summary_off
+            }
             LinkRow(
-                "About & updates",
-                "Version ${BuildConfig.VERSION_NAME} · " +
-                    if (acceptsReleaseUpdates(BuildConfig.APPLICATION_ID)) "automatic update checks ${onOff(s.checkForUpdates)}"
-                    else "preview build",
+                stringResource(R.string.page_about),
+                stringResource(summaryRes, BuildConfig.VERSION_NAME),
             ) { navigate(Destination.ABOUT) }
         }
     }
@@ -238,79 +337,110 @@ private fun LazyListScope.topPage(
 /** Everything about typing on the keys, on one page: what you change most comes first. */
 private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (Destination) -> Unit, resizeKeyboard: () -> Unit) {
     item {
-        SettingsGroup("Typing") {
+        SettingsGroup(stringResource(R.string.settings_typing)) {
             SwitchRow(
-                "Auto-capitalize", s.autoCapitalize, { v -> update { it.copy(autoCapitalize = v) } },
-                subtitle = "Capitals at the start of sentences and dictated text",
+                stringResource(R.string.settings_capitalization), s.autoCapitalize, { v -> update { it.copy(autoCapitalize = v) } },
+                subtitle = stringResource(R.string.settings_capitalization_hint),
+                highlightTitle = "Auto-capitalize",
             )
             SwitchRow(
-                "Autocorrect", s.autocorrect, { v -> update { it.copy(autocorrect = v) } },
-                subtitle = "When you press space, fix common typos and restore the spelling of your saved words",
+                stringResource(R.string.settings_autocorrect), s.autocorrect, { v -> update { it.copy(autocorrect = v) } },
+                subtitle = stringResource(R.string.settings_autocorrect_hint),
+                highlightTitle = "Autocorrect",
             )
             SwitchRow(
-                "Suggestion strip", s.suggestionStrip, { v -> update { it.copy(suggestionStrip = v) } },
-                subtitle = "Word suggestions above the keys",
+                stringResource(R.string.settings_suggestions), s.suggestionStrip, { v -> update { it.copy(suggestionStrip = v) } },
+                subtitle = stringResource(R.string.settings_suggestions_hint),
+                highlightTitle = "Suggestion strip",
             )
-            LinkRow("My words", "Words that keep their exact spelling") { navigate(Destination.DICTIONARY) }
+            LinkRow(stringResource(R.string.settings_my_words), stringResource(R.string.settings_my_words_hint)) {
+                navigate(Destination.DICTIONARY)
+            }
         }
     }
     item { LearningSettings(s, update) }
     item {
-        SettingsGroup("Keys") {
-            SwitchRow("Number row", s.numberRow, { value -> update { it.copy(numberRow = value) } }, "A 1–0 row above the letters")
+        SettingsGroup(stringResource(R.string.settings_keys)) {
             SwitchRow(
-                "Pointing stick", s.pointingStick, { v -> update { it.copy(pointingStick = v) } },
-                subtitle = "A red dot on G's corner (on most layouts): slide from it to move the cursor",
+                stringResource(R.string.settings_number_row), s.numberRow, { value -> update { it.copy(numberRow = value) } },
+                subtitle = stringResource(R.string.settings_number_row_hint),
+                highlightTitle = "Number row",
+            )
+            SwitchRow(
+                stringResource(R.string.settings_pointing_stick), s.pointingStick, { v -> update { it.copy(pointingStick = v) } },
+                subtitle = stringResource(R.string.settings_pointing_stick_hint),
+                highlightTitle = "Pointing stick",
+            )
+            val slowStickHint = stringResource(R.string.settings_pointing_slow)
+            val speeds = mapOf(
+                StickSpeed.SLOW to stringResource(R.string.settings_speed_slow),
+                StickSpeed.NORMAL to stringResource(R.string.settings_speed_normal),
+                StickSpeed.FAST to stringResource(R.string.settings_speed_fast),
+                StickSpeed.FASTEST to stringResource(R.string.settings_speed_fastest),
             )
             ChoiceDialogRow(
-                "Pointing stick speed", StickSpeed.entries, s.stickSpeed, { it.label },
+                stringResource(R.string.settings_pointing_speed), StickSpeed.entries, s.stickSpeed, speeds::getValue,
                 { v -> update { it.copy(stickSpeed = v) } },
-                subtitle = "How far the cursor moves as you slide",
-                detail = { if (it == StickSpeed.SLOW) "One character per quarter key, for exact placing" else null },
+                subtitle = stringResource(R.string.settings_pointing_speed_hint),
+                detail = { if (it == StickSpeed.SLOW) slowStickHint else null },
                 enabled = s.pointingStick,
+                highlightTitle = "Pointing stick speed",
             )
+            val bottomKeyLabels = mapOf(
+                BottomKey.EMOJI to stringResource(R.string.settings_space_emoji),
+                BottomKey.LANGUAGE to stringResource(R.string.settings_space_language),
+            )
+            val emojiHint = stringResource(R.string.settings_space_emoji_hint)
+            val languageHint = stringResource(R.string.settings_space_language_hint)
             ChoiceDialogRow(
-                "Key beside Space", BottomKey.entries, s.bottomKey, { it.label },
+                stringResource(R.string.settings_space_neighbor), BottomKey.entries, s.bottomKey, bottomKeyLabels::getValue,
                 { value -> update { it.copy(bottomKey = value) } },
-                detail = { bottomKeyDetail(it) },
+                detail = { if (it == BottomKey.EMOJI) emojiHint else languageHint },
+                highlightTitle = "Key beside Space",
             )
             SwitchRow(
-                "Vibrate on key press", s.vibrateOnKeyPress, { v -> update { it.copy(vibrateOnKeyPress = v) } },
-                subtitle = "A short vibration for each key you tap",
+                stringResource(R.string.settings_vibrate), s.vibrateOnKeyPress, { v -> update { it.copy(vibrateOnKeyPress = v) } },
+                subtitle = stringResource(R.string.settings_vibrate_hint),
+                highlightTitle = "Vibrate on key press",
             )
         }
     }
     item {
         var confirmReset by rememberSaveable { mutableStateOf(false) }
-        SettingsGroup("Size and position") {
-            LinkRow("Resize and move", "Adjust it directly on the keyboard", resizeKeyboard)
-            SwitchRow(
-                "Split on large screens", s.placement.automaticSplit,
-                { value -> update { it.copy(placement = it.placement.withAutomaticSplit(value)) } },
-                "Your manual choice is remembered",
+        SettingsGroup(stringResource(R.string.settings_geometry)) {
+            LinkRow(
+                stringResource(R.string.settings_resize), stringResource(R.string.settings_resize_hint),
+                highlightTitle = "Resize and move", onClick = resizeKeyboard,
             )
-            ActionRow("Reset size and position") { confirmReset = true }
+            SwitchRow(
+                stringResource(R.string.settings_split), s.placement.automaticSplit,
+                { value -> update { it.copy(placement = it.placement.withAutomaticSplit(value)) } },
+                subtitle = stringResource(R.string.settings_split_hint),
+                highlightTitle = "Split on large screens",
+            )
+            ActionRow(stringResource(R.string.settings_geometry_reset), highlightTitle = "Reset size and position") { confirmReset = true }
         }
         if (confirmReset) {
             AlertDialog(
                 onDismissRequest = { confirmReset = false },
-                title = { Text("Reset size and position?") },
-                text = { Text("The keyboard returns to its default sizes and positions. Your keyboard modes stay.") },
+                title = { Text(stringResource(R.string.settings_geometry_confirm)) },
+                text = { Text(stringResource(R.string.settings_geometry_confirm_hint)) },
                 confirmButton = {
                     TextButton(onClick = {
                         update { it.copy(placement = it.placement.resetGeometry()) }
                         confirmReset = false
-                    }) { Text("Reset") }
+                    }) { Text(stringResource(R.string.settings_reset)) }
                 },
-                dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
+                dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.voice_cancel)) } },
             )
         }
     }
     item {
-        SettingsGroup("Physical keyboard") {
+        SettingsGroup(stringResource(R.string.settings_physical)) {
             SwitchRow(
-                "Show with a physical keyboard", s.showWithPhysicalKeyboard, { v -> update { it.copy(showWithPhysicalKeyboard = v) } },
-                subtitle = "Stays on screen, minimized, so voice input remains at hand. Tap the keyboard button to expand it.",
+                stringResource(R.string.settings_show_physical), s.showWithPhysicalKeyboard, { v -> update { it.copy(showWithPhysicalKeyboard = v) } },
+                subtitle = stringResource(R.string.settings_show_physical_hint),
+                highlightTitle = "Show with a physical keyboard",
             )
         }
     }
@@ -320,21 +450,23 @@ private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (D
 @Composable
 private fun LearningSettings(s: Settings, update: Update) {
     var confirm by rememberSaveable { mutableStateOf(false) }
-    SettingsGroup("Learning") {
+    SettingsGroup(stringResource(R.string.settings_learning_group)) {
         SwitchRow(
-            "Learn from my typing", s.learnFromTyping, { v -> update { it.copy(learnFromTyping = v) } },
-            subtitle = "Suggests the words you usually type next and remembers corrections you undo. " +
-                "Stays on this phone and is never backed up. Nothing is learned in password, private, email or web address fields.",
+            stringResource(R.string.settings_learning), s.learnFromTyping, { v -> update { it.copy(learnFromTyping = v) } },
+            subtitle = stringResource(R.string.settings_learning_hint),
+            highlightTitle = "Learn from my typing",
         )
-        ActionRow("Forget what Lowkey learned") { confirm = true }
+        ActionRow(stringResource(R.string.settings_forget_learning), highlightTitle = "Forget what Lowkey learned") { confirm = true }
     }
     if (confirm) {
         AlertDialog(
             onDismissRequest = { confirm = false },
-            title = { Text("Forget what Lowkey learned?") },
-            text = { Text("This removes the words Lowkey learned from your typing and the corrections you undid. Your saved words stay.") },
-            confirmButton = { TextButton(onClick = { AppGraph.personalModel.forget(); confirm = false }) { Text("Forget") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.settings_forget_learning_confirm)) },
+            text = { Text(stringResource(R.string.settings_forget_learning_hint)) },
+            confirmButton = {
+                TextButton(onClick = { AppGraph.personalModel.forget(); confirm = false }) { Text(stringResource(R.string.settings_forget)) }
+            },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.voice_cancel)) } },
         )
     }
 }
@@ -343,51 +475,64 @@ private fun LazyListScope.voicePage(s: Settings, models: ModelStoreState, update
     val keysFirst = s.keyboardFirstDictation
     item {
         SettingsGroup(
-            "Starting",
+            stringResource(R.string.voice_starting),
             // The settings of the separate voice mode show only once it is in use.
-            footer = if (keysFirst) "Turn this off for a separate voice mode, with its own settings for starting and continuing." else null,
+            footer = if (keysFirst) stringResource(R.string.voice_separate_footer) else null,
         ) {
             SwitchRow(
-                "Dictate from the keys", keysFirst, { v -> update { it.copy(keyboardFirstDictation = v) } },
-                subtitle = if (keysFirst) "The mic records right on the keyboard; the keys return when the text is in"
-                else "The mic opens a separate voice mode",
+                stringResource(R.string.voice_from_keys), keysFirst, { v -> update { it.copy(keyboardFirstDictation = v) } },
+                subtitle = if (keysFirst) stringResource(R.string.voice_keys_return)
+                else stringResource(R.string.voice_mic_opens),
+                highlightTitle = "Dictate from the keys",
             )
         }
     }
     if (!keysFirst) item {
-        SettingsGroup("Separate voice mode") {
+        SettingsGroup(stringResource(R.string.voice_separate_mode)) {
             SwitchRow(
-                "Start recording right away", s.autoStartVoice, { v -> update { it.copy(autoStartVoice = v) } },
-                subtitle = "Listen as soon as voice mode opens",
+                stringResource(R.string.voice_start_immediately), s.autoStartVoice, { v -> update { it.copy(autoStartVoice = v) } },
+                subtitle = stringResource(R.string.voice_start_immediately_hint),
+                highlightTitle = "Start recording right away",
             )
             SwitchRow(
-                "Remember keys or voice", s.rememberLastMode, { v -> update { it.copy(rememberLastMode = v) } },
-                subtitle = "Reopen in the mode you used last",
+                stringResource(R.string.voice_remember_mode), s.rememberLastMode, { v -> update { it.copy(rememberLastMode = v) } },
+                subtitle = stringResource(R.string.voice_reopen_mode),
+                highlightTitle = "Remember keys or voice",
             )
             SwitchRow(
-                "Keep dictating", s.continuousDictation, { v -> update { it.copy(continuousDictation = v) } },
-                subtitle = "Start a new recording after each insert",
+                stringResource(R.string.voice_continue), s.continuousDictation, { v -> update { it.copy(continuousDictation = v) } },
+                subtitle = stringResource(R.string.voice_continue_hint),
+                highlightTitle = "Keep dictating",
             )
         }
     }
     item {
-        SettingsGroup("While you speak") {
+        SettingsGroup(stringResource(R.string.voice_while_speaking)) {
             SwitchRow(
-                "Show words as you speak", s.liveTextInEditor, { v -> update { it.copy(liveTextInEditor = v) } },
-                subtitle = "At each pause, what you said appears underlined until the final text replaces it",
+                stringResource(R.string.voice_live_text), s.liveTextInEditor, { v -> update { it.copy(liveTextInEditor = v) } },
+                subtitle = stringResource(R.string.voice_live_text_hint),
+                highlightTitle = "Show words as you speak",
             )
+            val manualStop = stringResource(R.string.voice_stop_manual)
+            val timedStop = stringResource(R.string.voice_stop_timing)
+            val stopLabels = AutoStop.entries.associateWith {
+                if (it == AutoStop.OFF) stringResource(R.string.voice_stop_off)
+                else stringResource(R.string.voice_stop_after_seconds, (it.millis / 1000).toInt())
+            }
             ChoiceDialogRow(
-                "Stop after silence", AutoStop.entries, s.autoStop, { it.label }, { v -> update { it.copy(autoStop = v) } },
-                detail = { if (it == AutoStop.OFF) "You stop recording yourself" else "Stops by itself after this much silence" },
+                stringResource(R.string.voice_stop_silence), AutoStop.entries, s.autoStop, stopLabels::getValue,
+                { v -> update { it.copy(autoStop = v) } },
+                detail = { if (it == AutoStop.OFF) manualStop else timedStop },
+                highlightTitle = "Stop after silence",
             )
         }
     }
-    item { SettingsGroup("Language") { VoiceLanguage(s, models.activeModel, update) } }
+    item { SettingsGroup(stringResource(R.string.voice_language_group)) { VoiceLanguage(s, models.activeModel, update) } }
     item { ModelMemory(s, update) }
     item {
-        SettingsGroup("Related") {
-            LinkRow("Speech models", "Choose, download or delete models") { navigate(Destination.SPEECH_MODELS) }
-            LinkRow("Dictionary", "Speech rules and the spelling of your words") { navigate(Destination.DICTIONARY) }
+        SettingsGroup(stringResource(R.string.voice_related)) {
+            LinkRow(stringResource(R.string.voice_models), stringResource(R.string.voice_models_manage)) { navigate(Destination.SPEECH_MODELS) }
+            LinkRow(stringResource(R.string.tab_dictionary), stringResource(R.string.voice_dictionary_hint)) { navigate(Destination.DICTIONARY) }
         }
     }
 }
@@ -396,19 +541,26 @@ private fun LazyListScope.voicePage(s: Settings, models: ModelStoreState, update
 @Composable
 private fun ModelMemory(s: Settings, update: Update) {
     var details by rememberSaveable { mutableStateOf(false) }
-    SettingsGroup("Model memory") {
+    SettingsGroup(stringResource(R.string.voice_memory)) {
+        val retentionLabels = ModelRetention.entries.associateWith { retention ->
+            val seconds = retention.millis?.let { (it / 1000).toInt() }
+            when {
+                seconds == null -> stringResource(R.string.voice_memory_until_closed)
+                seconds == 0 -> stringResource(R.string.voice_memory_release)
+                seconds < 60 -> pluralStringResource(R.plurals.voice_memory_seconds, seconds, seconds)
+                else -> pluralStringResource(R.plurals.voice_memory_minutes, seconds / 60, seconds / 60)
+            }
+        }
         ChoiceDialogRow(
-            "Keep model loaded", ModelRetention.entries, s.modelRetention, { it.label },
+            stringResource(R.string.voice_memory_keep), ModelRetention.entries, s.modelRetention, retentionLabels::getValue,
             { v -> update { it.copy(modelRetention = v) } },
-            subtitle = "Longer starts faster but uses more memory",
+            subtitle = stringResource(R.string.voice_memory_hint),
+            highlightTitle = "Keep model loaded",
         )
         ModelMemoryCard(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp))
-        DisclosureRow("How this works", details, { details = !details })
+        DisclosureRow(stringResource(R.string.voice_memory_details), details, { details = !details })
         if (details) {
-            GroupText(
-                "The time counts from the end of a dictation, even with the keys open. Android may release " +
-                    "the model sooner when memory runs low, and closing the app always releases it.",
-            )
+            GroupText(stringResource(R.string.voice_memory_details_body))
         }
     }
 }
@@ -418,24 +570,39 @@ internal fun VoiceLanguage(
     s: Settings, active: com.rheerkens.androidkeyboard.models.ModelInfo?, update: ((Settings) -> Settings) -> Unit,
 ) {
     val chosen = active?.resolveLanguage(AppGraph.speechLanguage(s))
+    val locale = LocalConfiguration.current.locales[0]
+    val languageLabels = mapOf(
+        SpeechLanguage.AUTO.code to stringResource(R.string.voice_auto),
+        "en" to stringResource(R.string.voice_english),
+        "nl" to stringResource(R.string.voice_dutch),
+        "fr" to stringResource(R.string.voice_french),
+    )
+    fun languageName(code: String, fallback: String) = languageLabels[code]
+        ?: Locale.forLanguageTag(code).getDisplayLanguage(locale).takeUnless { it.isBlank() || it == code } ?: fallback
     if (active != null && chosen != null) {
+        fun label(language: SpeechLanguage) = languageName(language.code, language.label)
         val keyboardLanguage = AppGraph.currentLanguage(s)
-        val follow = SpeechLanguage(Settings.FOLLOW_KEYBOARD, "Same as keyboard")
+        val follow = SpeechLanguage(Settings.FOLLOW_KEYBOARD, stringResource(R.string.voice_language_follow))
         // What following the keyboard gives with this model now, e.g. "German".
         val followed = active.resolveLanguage(speechLanguageCode(Settings.FOLLOW_KEYBOARD, keyboardLanguage))
         ChoiceDialogRow(
-            "Voice language", listOf(follow) + active.languages,
+            stringResource(R.string.voice_language_label), listOf(follow) + active.languages,
             if (s.speechLanguage == Settings.FOLLOW_KEYBOARD) follow else chosen,
-            { if (it == follow) "${it.label} (${followed?.label ?: chosen.label})" else it.label },
+            { if (it == follow) "${it.label} (${label(followed ?: chosen)})" else label(it) },
             { v -> update { it.copy(speechLanguage = v.code) } },
-            subtitle = "For ${active.name}. Same as keyboard follows the language you type in; switching reloads the model.",
+            subtitle = stringResource(R.string.voice_language_explain, active.name),
+            highlightTitle = "Voice language",
+            changeLabel = stringResource(R.string.voice_language_change),
         )
     } else {
         Column(settingHighlight("Voice language").fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Text("Voice language", style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.voice_language_label), style = MaterialTheme.typography.bodyLarge)
             Text(
-                if (active == null) "Set by the speech model. Choose one under Voice › Speech models."
-                else "${active.language}, set by the model. Multilingual models let you choose here.",
+                if (active == null) stringResource(R.string.voice_language_no_model)
+                else {
+                    val code = active.fixedTranscriptLanguage(AppGraph.speechLanguage(s))
+                    stringResource(R.string.voice_language_fixed, code?.let { languageName(it, active.language) } ?: active.language)
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -458,12 +625,11 @@ private fun BackupSettings() {
     val import = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri -> if (uri != null) scope.launch { message = AppGraph.importBackup(context, uri) } }
-    SettingsGroup("Backup") {
-        ActionRow("Export words and settings") { export.launch(com.rheerkens.androidkeyboard.backup.BackupFile.NAME) }
-        ActionRow("Import words and settings") { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+    SettingsGroup(stringResource(R.string.settings_backup)) {
+        ActionRow(stringResource(R.string.settings_export), highlightTitle = "Export words and settings") { export.launch(com.rheerkens.androidkeyboard.backup.BackupFile.NAME) }
+        ActionRow(stringResource(R.string.settings_import), highlightTitle = "Import words and settings") { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
         Text(
-            message ?: "Your saved words, speech rules and settings, in one file you keep where you like. " +
-                "Word lists and speech models download again.",
+            message ?: stringResource(R.string.settings_backup_info),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -473,46 +639,15 @@ private fun BackupSettings() {
 
 /** A row that runs a command (it doesn't open a page), so it has no chevron. */
 @Composable
-private fun ActionRow(title: String, onClick: () -> Unit) {
+private fun ActionRow(title: String, highlightTitle: String = title, onClick: () -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.primary,
-        modifier = settingHighlight(title)
+        modifier = settingHighlight(highlightTitle)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     )
-}
-
-internal fun onOff(on: Boolean): String = if (on) "on" else "off"
-
-/** What Shaded number row does; with custom colors, where its color is set. */
-internal fun numberRowShadeSummary(customTheme: Boolean): String =
-    if (customTheme) "Sets the 1–0 row apart from the letters, in the Number row color of Advanced colors"
-    else "Gives the 1–0 row the function-key color, to set it apart from the letters"
-
-/** The Keyboard theme link's summary on the Appearance page. */
-internal fun keyboardThemeSummary(custom: Boolean): String =
-    if (custom) "Custom colors" else "Standard colors, following the app theme"
-
-/**
- * How to switch keyboard languages while typing, for the key beside Space: holding the emoji key
- * opens the language menu; the language-switch (globe) key moves to the next one on a tap.
- */
-internal fun switchHint(bottomKey: BottomKey): String = when (bottomKey) {
-    BottomKey.EMOJI -> "While typing, hold the emoji key to switch between the layouts that are on."
-    BottomKey.LANGUAGE -> "While typing, tap the globe key to switch between the layouts that are on."
-}
-
-private fun bottomKeyDetail(key: BottomKey): String = when (key) {
-    BottomKey.EMOJI -> "Tap for emoji; hold to switch language"
-    BottomKey.LANGUAGE -> "A globe key; tap to switch language"
-}
-
-private fun loupeDetail(corners: LoupeCorners): String = when (corners) {
-    LoupeCorners.TOP -> "Clear of either hand"
-    LoupeCorners.LEFT -> "For drawing with your right hand"
-    LoupeCorners.RIGHT -> "For drawing with your left hand"
 }

@@ -19,6 +19,10 @@ class EmojiCatalog(val entries: List<EmojiItem>, val annotations: Map<String, Em
     val search: EmojiSearch by lazy { EmojiSearch(this) }
     /** One-word CLDR names in each language other than English, as keywords for suggestions. */
     private val singleWordNames = HashMap<String, Map<String, EmojiItem>>()
+    /** CLDR spoken name in the UI language, with Unicode as a fallback. */
+    fun displayName(item: EmojiItem, language: String): String =
+        annotations[language]?.names?.get(item.value) ?: item.name
+
     fun find(value: String): EmojiItem? = byValue[value]
     fun suffixOf(text: String): String? = longestFirst.firstOrNull { text.endsWith(it) }
 

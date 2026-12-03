@@ -1,9 +1,13 @@
 package com.rheerkens.androidkeyboard.ime
 
+import com.rheerkens.androidkeyboard.R
+
+import android.app.LocaleManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.RectF
@@ -11,6 +15,7 @@ import android.graphics.Rect
 import android.view.WindowManager
 import android.os.Handler
 import android.os.Looper
+import android.os.LocaleList
 import android.provider.MediaStore
 import android.inputmethodservice.InputMethodService
 import android.net.Uri
@@ -26,6 +31,7 @@ import android.view.inputmethod.InputMethodManager
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,6 +39,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalResources
 import com.rheerkens.androidkeyboard.AppGraph
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import com.rheerkens.androidkeyboard.clipboard.ClipboardContent
@@ -84,6 +91,7 @@ import com.rheerkens.androidkeyboard.settings.InputMode
 import com.rheerkens.androidkeyboard.settings.Settings
 import com.rheerkens.androidkeyboard.voice.CancelReason
 import com.rheerkens.androidkeyboard.voice.VoiceConfig
+import com.rheerkens.androidkeyboard.models.fixedTranscriptLanguage
 import com.rheerkens.androidkeyboard.voice.VoiceNotes
 import com.rheerkens.androidkeyboard.voice.VoiceOutcome
 import com.rheerkens.androidkeyboard.voice.VoiceReadiness
@@ -186,6 +194,23 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private var selStart = -1
     private var selEnd = -1
     private var composeView: View? = null
+    // The IME window can carry the editor's system configuration even when Lowkey's
+    // companion uses an explicit Android app language. Override text only, not density.
+    private val appLanguageResources = MutableStateFlow<Resources?>(null)
+    private var appliedAppLocales: LocaleList? = null
+    private val textResources: Resources get() = appLanguageResources.value ?: resources
+
+    private fun updateAppLanguage(force: Boolean = false) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val locales = getSystemService(LocaleManager::class.java).applicationLocales
+        if (!force && appliedAppLocales == locales) return
+        appliedAppLocales = locales
+        appLanguageResources.value = if (locales.isEmpty) null else
+            createConfigurationContext(Configuration().apply { setLocales(locales) }).resources
+    }
+
+    private fun keyboardString(id: Int, vararg args: Any): String =
+        if (args.isEmpty()) textResources.getString(id) else textResources.getString(id, *args)
     private var placementBounds: Rect? = null
     private var floatingPlacement = false
     private var layoutBackHandler: (() -> Boolean)? = null
@@ -463,6 +488,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
 
     override fun onCreateInputView(): View {
+        updateAppLanguage()
         window.window?.decorView?.let(owner::attachTo)
         return ComposeView(this).also { view ->
             owner.attachTo(view)
@@ -529,55 +555,55 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 // Keyed on the style, not on light or dark: a custom background can change either way,
                 // and a floating keyboard leaves the bar transparent.
                 LaunchedEffect(navStyle) { styleNavigationBar(navStyle) }
-                KeyboardRoot(
-                    KeyboardUiState(
-                        mode = m,
-                        keyboard = kb,
-                        layout = layout,
-                        strip = st.copy(enabled = s.suggestionStrip && !sensitive),
-                        voice = vs,
-                        canRecoverDictation = canRecoverDictation && canInsertRecovery && !inPrompt,
-                        models = models,
-                        pickerOpen = picker && m == InputMode.VOICE,
-                        // In the image prompt window, Enter is its Create button.
-                        enterKind = if (inPrompt) promptEnterKind(aiSetup(s, savedSecrets, refused), promptEmpty, promptImproving) else ek,
-                        rowHeightDp = s.keyboardHeight.rowHeightDp,
-                        colors = colors,
-                        background = background,
-                        numberRow = s.numberRow,
-                        pointingStick = s.pointingStick,
-                        stickSpeed = s.stickSpeed.scale,
-                        emojiOpen = emoji && m == InputMode.KEYS,
-                        emojiCatalog = catalog,
-                        emojiSearch = search.takeIf { emoji && m == InputMode.KEYS },
-                        recentEmoji = if (sensitive) emptyList() else s.recentEmoji,
-                        placement = placement,
-                        profile = profile,
-                        viewportWidthDp = viewportWidth,
-                        viewportHeightDp = viewportHeight,
-                        resizeOnOpen = resizeOnOpen,
-                        // Never hide a running dictation; it returns to keys (and the bar) when done.
-                        minimized = isMinimized(s, physical, once) && m == InputMode.KEYS,
-                        showExpandHint = !s.compactExpandHintSeen,
-                        clipHistory = clips,
-                        inputSession = session,
-                        fan = fan,
-                        wordAim = aim,
-                        keyboards = keyboards,
-                        ai = run {
-                            // Not in the prompt window itself: its own box shows what is running.
-                            val available = s.aiKeyboard && !sensitive && kb.pad == null && !inPrompt
-                            AiUi(
-                                available = available,
-                                tasks = tasks,
-                                ready = ready.takeIf { available },
-                                failure = failure.takeIf { available },
-                            )
-                        },
-                    ),
-                    clock = System::currentTimeMillis,
-                    actions = this,
+                val uiState = KeyboardUiState(
+                    mode = m,
+                    keyboard = kb,
+                    layout = layout,
+                    strip = st.copy(enabled = s.suggestionStrip && !sensitive),
+                    voice = vs,
+                    canRecoverDictation = canRecoverDictation && canInsertRecovery && !inPrompt,
+                    models = models,
+                    pickerOpen = picker && m == InputMode.VOICE,
+                    // In the image prompt window, Enter is its Create button.
+                    enterKind = if (inPrompt) promptEnterKind(aiSetup(s, savedSecrets, refused), promptEmpty, promptImproving) else ek,
+                    rowHeightDp = s.keyboardHeight.rowHeightDp,
+                    colors = colors,
+                    background = background,
+                    numberRow = s.numberRow,
+                    pointingStick = s.pointingStick,
+                    stickSpeed = s.stickSpeed.scale,
+                    emojiOpen = emoji && m == InputMode.KEYS,
+                    emojiCatalog = catalog,
+                    emojiSearch = search.takeIf { emoji && m == InputMode.KEYS },
+                    recentEmoji = if (sensitive) emptyList() else s.recentEmoji,
+                    placement = placement,
+                    profile = profile,
+                    viewportWidthDp = viewportWidth,
+                    viewportHeightDp = viewportHeight,
+                    resizeOnOpen = resizeOnOpen,
+                    // Never hide a running dictation; it returns to keys (and the bar) when done.
+                    minimized = isMinimized(s, physical, once) && m == InputMode.KEYS,
+                    showExpandHint = !s.compactExpandHintSeen,
+                    clipHistory = clips,
+                    inputSession = session,
+                    fan = fan,
+                    wordAim = aim,
+                    keyboards = keyboards,
+                    ai = run {
+                        // Not in the prompt window itself: its own box shows what is running.
+                        val available = s.aiKeyboard && !sensitive && kb.pad == null && !inPrompt
+                        AiUi(
+                            available = available,
+                            tasks = tasks,
+                            ready = ready.takeIf { available },
+                            failure = failure.takeIf { available },
+                        )
+                    },
                 )
+                val chosenResources by appLanguageResources.collectAsState()
+                CompositionLocalProvider(LocalResources provides (chosenResources ?: LocalResources.current)) {
+                    KeyboardRoot(uiState, clock = System::currentTimeMillis, actions = this)
+                }
             }
         }
     }
@@ -659,7 +685,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         autoSpaced = false
         doubleSpacePeriod.reset()
         markOwnEdit()
-        if (!bridge.performEdit(action)) showNote("This field doesn't support ${action.label.lowercase()}", warn = true)
+        if (!bridge.performEdit(action)) showNote(keyboardString(R.string.ime_edit_unsupported), warn = true)
         updateShift()
         refreshStrip()
     }
@@ -713,6 +739,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     override fun onConfigurationChanged(newConfig: Configuration) {
         // Before super: it restarts the input view, which reads the minimized state.
         physicalKeyboard.value = hasPhysicalKeyboard(newConfig)
+        updateAppLanguage(force = true)
         super.onConfigurationChanged(newConfig)
     }
 
@@ -803,10 +830,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         } catch (_: IllegalArgumentException) {
             false
         }
-        if (!attached) showNote("This app didn't take the image · it's on the clipboard", warn = true)
+        if (!attached) showNote(keyboardString(R.string.ime_attach_failed), warn = true)
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        updateAppLanguage()
         super.onStartInputView(info, restarting)
         owner.onShow()
         onBackspaceHoldEnded()
@@ -1017,10 +1045,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             bridge.replaceBeforeCursor(undo.corrected.length + undo.separator.length, undo.original)
             restoredWord = undo.restoredWord()
             if (undo.automaticPeriod) {
-                showNote("Removed automatic period")
+                showNote(keyboardString(R.string.ime_undo_period))
             } else {
                 rejectCorrection(undo)
-                showNote("Kept “${undo.original}”")
+                showNote(keyboardString(R.string.ime_undo_kept, undo.original))
             }
         } else {
             bridge.deleteBackward(emojiCatalog.value?.suffixOf(bridge.textBeforeCursor(64)))
@@ -1136,9 +1164,9 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (bridge.clearAll(target)) {
             updateShift()
             refreshStrip()
-            showNote("All text cleared")
+            showNote(keyboardString(R.string.ime_all_text_cleared))
         } else {
-            showNote("This app couldn't clear the field", warn = true)
+            showNote(keyboardString(R.string.ime_clear_failed), warn = true)
         }
     }
 
@@ -1149,16 +1177,16 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         lastCorrection = null
         autoSpaced = false
         when {
-            bridge.hasSelection() -> showNote("Deselect the text first", warn = true)
-            bridge.textBeforeCursor(1).isEmpty() -> showNote("Nothing before the cursor")
+            bridge.hasSelection() -> showNote(keyboardString(R.string.ime_deselect_first), warn = true)
+            bridge.textBeforeCursor(1).isEmpty() -> showNote(keyboardString(R.string.ime_nothing_before_cursor))
             else -> {
                 markOwnEdit()
                 if (bridge.deleteAllBeforeCursor(target)) {
                     updateShift()
                     refreshStrip()
-                    showNote("Deleted everything before the cursor")
+                    showNote(keyboardString(R.string.ime_deleted_before_cursor))
                 } else {
-                    showNote("This app couldn't delete the text", warn = true)
+                    showNote(keyboardString(R.string.ime_delete_failed), warn = true)
                 }
             }
         }
@@ -1210,7 +1238,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         refreshStrip()
         if (scrubKept < s.before.length) AppGraph.gestures.tryEmit(KeyboardGesture.WordsDeleted(wordsFrom(s.before, scrubKept)))
         if (s.top > 0 && scrubLevel == s.top) {
-            showNote(if (s.topClearsAll) "All text cleared" else "Deleted everything before the cursor")
+            showNote(if (s.topClearsAll) keyboardString(R.string.ime_all_text_cleared) else keyboardString(R.string.ime_deleted_before_cursor))
         }
     }
 
@@ -1252,7 +1280,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private fun clearClipboardHistory() {
         val primary = try { clipboardManager.primaryClip } catch (_: RuntimeException) { null }
         if (clipChips.value.isEmpty() && primary == null) {
-            showNote("Clipboard history is empty")
+            showNote(keyboardString(R.string.ime_clipboard_history_empty))
             return
         }
         forgetClear()
@@ -1266,7 +1294,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         fanSpec.value = fanSpec.value.copy(undoClear = true)
         refreshClipChips()
         refreshClipboard()
-        showNote("Clipboard history cleared")
+        showNote(keyboardString(R.string.ime_clipboard_history_cleared))
     }
 
     /** Drops the undo for the last clear and its cached images. */
@@ -1293,7 +1321,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
         refreshClipChips()
         refreshClipboard()
-        showNote("Clipboard history restored")
+        showNote(keyboardString(R.string.ime_clipboard_history_restored))
     }
 
     override fun onSelectKeyboard(id: String) {
@@ -1465,7 +1493,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                         return
                     }
                     if (!bridge.acceptsImage(content.mimeType)) {
-                        showNote("This field doesn't accept images", warn = true)
+                        showNote(keyboardString(R.string.ime_images_unsupported), warn = true)
                         return
                     }
                     bridge.pasteImage(target, content.uri, content.mimeType)
@@ -1476,7 +1504,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         } catch (_: IllegalArgumentException) {
             false
         }
-        if (!pasted) showNote("This clip couldn't be pasted", warn = true)
+        if (!pasted) showNote(keyboardString(R.string.ime_clip_paste_failed), warn = true)
         updateShift()
         refreshStrip()
     }
@@ -1495,7 +1523,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             scope.launch {
                 val image = withContext(Dispatchers.IO) { clipHistory.recordScreenshot(entry) }
                 if (image != null && bridge.isCurrent(target)) pasteClip(target, image)
-                else if (image == null) showNote("This screenshot couldn't be pasted", warn = true)
+                else if (image == null) showNote(keyboardString(R.string.ime_screenshot_paste_failed), warn = true)
             }
             return
         }
@@ -1542,7 +1570,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         } catch (_: IllegalArgumentException) {
             false
         }
-        if (!pasted) showNote("This clip couldn't be pasted", warn = true)
+        if (!pasted) showNote(keyboardString(R.string.ime_clip_paste_failed), warn = true)
         updateShift()
         refreshStrip()
     }
@@ -1550,7 +1578,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     override fun onSuggestionLongPress(suggestion: Suggestion) {
         if (suggestion.emojiName != null) return
         if (dictionary.contains(suggestion.text)) {
-            showNote("“${suggestion.text}” is already in your dictionary")
+            showNote(keyboardString(R.string.ime_dictionary_duplicate, suggestion.text))
         } else {
             strip.value = strip.value.copy(addPrompt = suggestion.text, note = null)
         }
@@ -1558,9 +1586,9 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
     override fun onAddToDictionary(word: String) {
         val msg = when (dictionary.addTerm(word)) {
-            is DictionaryStore.AddResult.Added -> "Saved “$word” to your dictionary"
-            DictionaryStore.AddResult.AlreadyExists -> "“$word” is already in your dictionary"
-            DictionaryStore.AddResult.Invalid -> "Can't save that word"
+            is DictionaryStore.AddResult.Added -> keyboardString(R.string.ime_dictionary_saved, word)
+            DictionaryStore.AddResult.AlreadyExists -> keyboardString(R.string.ime_dictionary_duplicate, word)
+            DictionaryStore.AddResult.Invalid -> keyboardString(R.string.ime_dictionary_save_failed)
         }
         strip.value = strip.value.copy(addPrompt = null)
         showNote(msg)
@@ -1574,7 +1602,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         emojiOpen.value = false
         if (mode.value == InputMode.KEYS) {
             if (bridge.isSensitiveField) {
-                showNote(SENSITIVE_NOTE, warn = true)
+                showNote(keyboardString(R.string.ime_dictation_sensitive), warn = true)
                 return
             }
             setMode(InputMode.VOICE)
@@ -1634,7 +1662,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         markOwnEdit()
         updateShift()
         refreshStrip()
-        showNote("Dictation inserted")
+        showNote(keyboardString(R.string.ime_dictation_inserted))
     }
 
     override fun onDismissExpandHint() {
@@ -1643,7 +1671,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
     override fun onOpenVoicePicker() {
         if (bridge.isSensitiveField) {
-            showNote(SENSITIVE_NOTE, warn = true)
+            showNote(keyboardString(R.string.ime_dictation_sensitive), warn = true)
             return
         }
         clearPrompt()
@@ -1857,8 +1885,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         val learned = learnLastWord()
         if (applied != null) {
             lastCorrection = makeUndo(applied.first, applied.second, separator, learned = learned)
-            val note = "Autocorrected to “${applied.second}”"
-            showNote(if (lastCorrection != null) "$note · Backspace to undo" else note)
+            val note = if (lastCorrection != null) R.string.ime_autocorrected_undo else R.string.ime_autocorrected
+            showNote(keyboardString(note, applied.second))
         }
     }
 
@@ -2572,7 +2600,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
 
     private fun showVoiceOutcomeNote(outcome: VoiceOutcome.Cancelled) =
-        showNote(VoiceNotes.outcome(outcome), warn = true)
+        showNote(VoiceNotes.outcome(textResources, outcome), warn = true)
 
     private fun showNote(text: String, warn: Boolean = false) {
         strip.value = strip.value.copy(note = StripNote(text, warn), addPrompt = null)
@@ -2624,10 +2652,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         updateShift()
         refreshStrip()
         showNote(when (outcome) {
-            is VoiceOutcome.Inserted -> "${outcome.words} words inserted"
-            is VoiceOutcome.Recoverable -> "Dictation ready to insert"
-            VoiceOutcome.NoSpeech -> "No speech detected"
-            else -> "Ready to type"
+            is VoiceOutcome.Inserted, is VoiceOutcome.Recoverable, VoiceOutcome.NoSpeech -> VoiceNotes.outcome(textResources, outcome)
+            else -> keyboardString(R.string.voice_note_ready_to_type)
         })
     }
 
@@ -2647,8 +2673,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private fun autoStartVoice() {
         val suspect = AppGraph.crashLog.suspectModelKey
         if (suspect != null && suspect == AppGraph.activeModelKey()) {
-            val name = AppGraph.models.state.value.activeModel?.name ?: "This model"
-            voice.showNotice("$name stopped unexpectedly last time · tap Talk to retry")
+            val name = AppGraph.models.state.value.activeModel?.name
+            voice.showNotice(if (name == null) keyboardString(R.string.voice_note_crash) else keyboardString(R.string.voice_note_crash_named, name))
             return
         }
         voice.start()
@@ -2665,6 +2691,13 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             terms = dictionary.state.value.terms.map { it.text },
             autoStopMs = s.autoStop.millis,
             rules = dictionary.state.value.rules,
+            canLowercaseFirstWord = { word ->
+                val code = AppGraph.models.state.value.activeModel?.fixedTranscriptLanguage(AppGraph.speechLanguage(s))
+                // In Auto the recognizer hasn't reported its output language; don't guess.
+                code != null && (AppGraph.usableKeyboards(s).firstOrNull { it.language.speech == code }?.language
+                    ?: AppGraph.languages.default.takeIf { it.speech == code })
+                    ?.let { AppGraph.lexicon(it).isCommonLowercaseForm(word) } == true
+            },
         )
     }
 
@@ -2762,13 +2795,12 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         /** Prune a moment after a clip expires, so one pass catches it. */
         private const val CLIP_PRUNE_SLACK_MS = 1_000L
         /** Languages with CLDR emoji names and keywords in `assets/emoji/keywords-<code>.txt`. */
-        private val EMOJI_KEYWORD_LANGUAGES = listOf("en", "nl")
+        private val EMOJI_KEYWORD_LANGUAGES = listOf("en", "nl", "fr")
         private const val MAX_EMOJI_QUERY = 40
         /** Private clips remembered; only the current system clip matters, so a few suffice. */
         private const val MAX_PRIVATE_CLIPS = 32
         const val PREVIEW_PX = 720
         const val OWN_EDIT_WINDOW_MS = 250L
         const val MAX_TERM_CHARS = 48
-        const val SENSITIVE_NOTE = "Voice is off in password and private fields"
     }
 }

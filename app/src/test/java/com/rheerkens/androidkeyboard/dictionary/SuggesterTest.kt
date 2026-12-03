@@ -8,6 +8,30 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SuggesterTest {
+    @Test fun curledApostrophesUseStraightDictionaryEntriesWithoutChangingThePunctuation() {
+        val french = Lexicon.fromWords(listOf("l'école", "d'accord"))
+        val suggester = Suggester({ french })
+        assertTrue(french.contains("l’école"))
+        assertTrue(suggester.suggest("l’éco", emptyList()).any { it.text == "l’école" })
+        assertNull(suggester.autocorrection("l’école", emptyList()))
+        val bilingual = Suggester({ Lexicon.fromWords(listOf("hello")) }, secondaryLexicons = { listOf(french) })
+        assertEquals(1, bilingual.contextLanguage("l’école d’accord "))
+    }
+
+    @Test fun shortFrenchAccentVariantsAreOfferedWithoutOverwritingAmbiguousWords() {
+        val french = TestLanguages.language("fr")
+        val lexicon = Lexicon.fromWords(listOf("ça", "ou", "où", "a", "à", "la", "là"),
+            folding = french.folding, rules = french.rules)
+        val suggester = Suggester({ lexicon })
+        for ((plain, accented) in listOf("ca" to "ça", "ou" to "où", "a" to "à", "la" to "là")) {
+            assertTrue(accented, suggester.suggest(plain, emptyList()).any { it.text == accented })
+            assertNull(suggester.autocorrection(plain, emptyList()))
+        }
+        val english = Lexicon.fromWords(listOf("a", "after"))
+        val mixed = Suggester({ english }, secondaryLexicons = { listOf(lexicon) })
+        assertTrue(mixed.suggest("a", emptyList()).none { it.text == "à" })
+    }
+
     private val suggester = Suggester(BuiltInWords.ENGLISH)
     private val terms = listOf("T3 Code", "coroutineScope", "adb", "ViewModel", "Jetpack Compose")
         .mapIndexed { i, t -> PersonalTerm(i + 1L, t, 1_000L - i) }

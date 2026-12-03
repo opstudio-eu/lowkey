@@ -22,6 +22,6 @@ fun ComponentActivity.applyThemeToWindow(dark: Boolean, brandSurround: Boolean =
         SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
     } else style
     enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = navigationStyle)
-    val background = if (brandSurround && !dark) Brand.Blue else (if (dark) DarkScheme else LightScheme).background
+    val background = if (dark) DarkScheme.background else if (brandSurround) Brand.Deep else LightScheme.background
     window.setBackgroundDrawable(background.toArgb().toDrawable())
 }

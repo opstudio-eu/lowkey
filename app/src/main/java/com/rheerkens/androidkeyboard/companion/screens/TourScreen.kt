@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -64,7 +66,7 @@ import com.rheerkens.androidkeyboard.companion.theme.isDark
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 
 /** What a tour step starts with: its practice text, the cursor at the end. */
-private fun practiceField(step: TourStep) = TextFieldValue(step.practice, TextRange(step.practice.length))
+private fun practiceField(text: String) = TextFieldValue(text, TextRange(text.length))
 
 private val progressSaver = listSaver<TourProgress, Int>(
     save = { listOf(it.step.ordinal, it.chars, it.lines, it.selected, it.wordsDeleted, it.dictatedWords) },
@@ -81,7 +83,7 @@ fun TourScreen(modifier: Modifier, ime: SystemImeStatus.Status, navigate: (Desti
     val context = LocalContext.current
     var progress by rememberSaveable(stateSaver = progressSaver) { mutableStateOf(TourProgress()) }
     var finished by rememberSaveable { mutableStateOf(false) }
-    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(practiceField(TourStep.CURSOR)) }
+    var field by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(practiceField(TourStep.CURSOR.practice?.let(context::getString).orEmpty())) }
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
 
@@ -111,7 +113,7 @@ fun TourScreen(modifier: Modifier, ime: SystemImeStatus.Status, navigate: (Desti
 
     fun open(next: TourProgress) {
         progress = next
-        field = practiceField(next.step)
+        field = practiceField(next.step.practice?.let(context::getString).orEmpty())
     }
     fun advance() {
         val next = progress.next()
@@ -146,44 +148,45 @@ fun TourScreen(modifier: Modifier, ime: SystemImeStatus.Status, navigate: (Desti
         val count = TourStep.entries.size
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "Step $number of $count", style = MaterialTheme.typography.labelLarge,
+                stringResource(R.string.tour_step_count, number, count), style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Skip tour") }
+            TextButton(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.tour_skip)) }
         }
         LinearProgressIndicator(
             progress = { (step.ordinal + if (progress.done) 1f else 0.5f) / count },
             modifier = Modifier.fillMaxWidth(),
         )
-        Text(step.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-        Text(step.intro, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(step.title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(step.intro), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
         if (!ime.selected) {
-            TourNotice("Lowkey isn't the keyboard in use right now, so it can't see what you do.", "Switch keyboard") {
+            TourNotice(stringResource(R.string.tour_not_selected), stringResource(R.string.tour_switch)) {
                 SystemImeStatus.showPicker(context)
             }
         } else if (stickOff) {
-            TourNotice("The pointing stick is off in Settings, so the keyboard can't move the cursor.", "Turn it on") {
+            TourNotice(stringResource(R.string.tour_stick_off), stringResource(R.string.tour_turn_on)) {
                 AppGraph.settings.update { it.copy(pointingStick = true) }
             }
         } else if (needsVoice) {
             TourNotice(
-                "Voice typing isn't set up yet. It needs the microphone and a speech model, a one-time download.",
-                "Set up voice",
+                stringResource(R.string.tour_needs_voice),
+                stringResource(R.string.tour_voice_setup),
             ) { navigate(Destination.MODELS) }
         }
 
         if (!needsVoice) {
+            val practiceLabel = stringResource(R.string.tour_practice_label)
             OutlinedTextField(
                 value = field,
                 onValueChange = { field = it },
-                placeholder = { Text(if (step == TourStep.DICTATE) "What you say appears here" else "Practice here") },
+                placeholder = { Text(if (step == TourStep.DICTATE) stringResource(R.string.tour_dictate_placeholder) else stringResource(R.string.tour_practice_placeholder)) },
                 minLines = 3,
                 maxLines = 5,
                 shape = RoundedCornerShape(18.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("tour_practice")
-                    .semantics { contentDescription = "Practice field" },
+                    .semantics { contentDescription = practiceLabel },
             )
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { progress.goals.forEach { GoalRow(it) } }
         }
@@ -192,12 +195,12 @@ fun TourScreen(modifier: Modifier, ime: SystemImeStatus.Status, navigate: (Desti
             val last = progress.next() == null
             if (!progress.done) {
                 TextButton(onClick = ::advance, modifier = Modifier.heightIn(min = 48.dp)) {
-                    Text(if (last) "Finish without this" else "Skip this step")
+                    Text(if (last) stringResource(R.string.tour_skip_last) else stringResource(R.string.tour_skip_step))
                 }
             }
             Box(Modifier.weight(1f))
             Button(onClick = ::advance, enabled = progress.done, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (last) "Finish" else "Next")
+                Text(if (last) stringResource(R.string.tour_finish) else stringResource(R.string.tour_next))
             }
         }
     }
@@ -207,10 +210,11 @@ fun TourScreen(modifier: Modifier, ime: SystemImeStatus.Status, navigate: (Desti
 @Composable
 private fun GoalRow(goal: TourGoal) {
     val colors = MaterialTheme.colorScheme
+    val description = stringResource(if (goal.done) R.string.tour_done else R.string.tour_goal_pending)
     val success = if (colors.isDark) Color(0xFF5CD193) else Color(0xFF1E7A4C)
     Row(
         Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
-            stateDescription = if (goal.done) "Done" else "Not done yet"
+            stateDescription = description
             liveRegion = LiveRegionMode.Polite
         },
         verticalAlignment = Alignment.CenterVertically,
@@ -223,7 +227,7 @@ private fun GoalRow(goal: TourGoal) {
             if (goal.done) Icon(SlimIcons.Check, null, Modifier.size(14.dp), tint = if (colors.isDark) colors.surface else Color.White)
         }
         Text(
-            goal.text, style = MaterialTheme.typography.bodyLarge,
+            stringResource(goal.text), style = MaterialTheme.typography.bodyLarge,
             color = if (goal.done) colors.onSurface else colors.onSurfaceVariant, modifier = Modifier.weight(1f),
         )
     }
@@ -243,39 +247,39 @@ private fun TourNotice(text: String, action: String, onAction: () -> Unit) {
 
 /** What else the keyboard does that nothing on it shows. */
 private val moreTips = listOf(
-    "Hold a letter for its accents and its number.",
-    "Hold the emoji key to switch between your languages.",
-    "Tap the three dots beside the microphone for select all, cut, copy, paste, undo and the keyboard's size.",
-    "Swipe down on the strip above the keys to shrink the keyboard to a slim bar, and up to bring it back.",
-    "Press Space twice for a period.",
-    "What you copy waits in the strip above the keys: tap it to paste.",
+    R.string.tour_tip_1,
+    R.string.tour_tip_2,
+    R.string.tour_tip_3,
+    R.string.tour_tip_4,
+    R.string.tour_tip_5,
+    R.string.tour_tip_6,
 )
 
 @Composable
 private fun TourEnd(onClose: () -> Unit, onAgain: () -> Unit) {
     Text(
-        "You know the essentials", style = MaterialTheme.typography.headlineSmall,
+        stringResource(R.string.tour_end_title), style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
     Text(
-        "A few more things worth trying while you type:",
+        stringResource(R.string.tour_end_intro),
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         moreTips.forEach { tip ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.padding(top = 9.dp).size(6.dp).background(MaterialTheme.colorScheme.primary, CircleShape))
-                Text(tip, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                Text(stringResource(tip), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
             }
         }
     }
     Text(
-        "This tour stays on Home under Learn the gestures.",
+        stringResource(R.string.tour_end_home),
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        TextButton(onClick = onAgain, modifier = Modifier.heightIn(min = 48.dp)) { Text("Start again") }
+        TextButton(onClick = onAgain, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.tour_again)) }
         Box(Modifier.weight(1f))
-        Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text("Done") }
+        Button(onClick = onClose, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.tour_done)) }
     }
 }

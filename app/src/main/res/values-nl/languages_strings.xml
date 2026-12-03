@@ -1,0 +1,30 @@
+<resources>
+    <string name="languages_remove_title">%1$s verwijderen?</string>
+    <string name="languages_remove_info">Hiermee verwijder je de woordenlijst en schakel je de indelingen uit. Je kunt de taal later opnieuw downloaden.</string>
+    <string name="languages_remove">Verwijderen</string>
+    <string name="languages_typing_in">Je typt in %1$s.</string>
+    <string name="languages_tap">Tik op een taal om die te gebruiken.</string>
+    <string name="languages_keep_one">Laat minstens één taal ingeschakeld.</string>
+    <string name="languages_layout_info">Indelingen wijzigen alleen de lettertoetsen. Suggesties en autocorrectie volgen de taal.</string>
+    <string name="languages_yours">Je talen</string>
+    <string name="languages_downloads">Downloads</string>
+    <string name="languages_add">Taal toevoegen</string>
+    <string name="languages_about">Over woordenlijsten</string>
+    <string name="languages_about_info">Woordenlijsten komen uit het toetsenbord van het Android Open Source Project (Apache 2.0). Engels (VS) is ingebouwd en kan worden uitgeschakeld. De andere lijsten worden in een vaste versie gedownload van android.googlesource.com, gecontroleerd met SHA-256 en op je telefoon omgezet. Niets van wat je typt wordt verstuurd.</string>
+    <string name="languages_last_layout">Aan: de laatste actieve indeling</string>
+    <string name="languages_last_language">Aan: de laatste actieve taal</string>
+    <string name="languages_in_use">In gebruik</string>
+    <string name="languages_in_use_layout">In gebruik · %1$s</string>
+    <string name="languages_on">Aan</string>
+    <string name="languages_off">Uit</string>
+    <string name="languages_built_in">Ingebouwd</string>
+    <string name="languages_use">%1$s gebruiken</string>
+    <string name="languages_remove_name">%1$s verwijderen</string>
+    <string name="languages_enabled">%1$s ingeschakeld</string>
+    <string name="languages_download">%1$s downloaden</string>
+    <string name="languages_cancel_download">Download van %1$s annuleren</string>
+    <string name="languages_retry_download">Download van %1$s opnieuw proberen</string>
+    <string name="languages_size">Download van %1$.1f MB</string>
+    <string name="languages_switch_emoji">Houd de emojitoets ingedrukt om van toetsenbord te wisselen.</string>
+    <string name="languages_switch_globe">Tik op de wereldboltoets om van toetsenbord te wisselen.</string>
+</resources>

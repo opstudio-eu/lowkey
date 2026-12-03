@@ -13,6 +13,11 @@ object EmojiSuggestions {
     }
 
     private val keywords = mapOf(
+        "fr" to words(
+            "👋" to "bonjour salut coucou", "❤️" to "cœur coeur amour",
+            "🙏" to "merci", "🚲" to "vélo velo bicyclette", "🎉" to "félicitations bravo",
+            "☀️" to "soleil", "☕" to "café cafe", "🐶" to "chien", "🐱" to "chat",
+        ),
         "en" to words(
             "👋" to "hi hello hey bye goodbye", "❤️" to "love heart",
             "🍺" to "beer", "🥂" to "cheers", "🍕" to "pizza", "🎂" to "birthday cake",
@@ -90,6 +95,8 @@ object EmojiSuggestions {
 
     /** Everyday words that are also a whole emoji name: "elf" is eleven before it is an elf. */
     private val common = mapOf(
+        "fr" to ("jean homme femme enfant fille garçon reçu montre porte lit bois souris garde " +
+            "tente règle pièce pile pain volant éclair carte tube balle mail").split(' ').toSet(),
         "nl" to ("man vrouw volwassene kind elf bot gat rol ram slot slip step das ooi bel been pot pen kus golf " +
             // Dutch verb forms, and names that are everyday English words for the many who type both.
             "vlieg koken schop schoppen rechter ogen bank mist beer mug pet slang spin peer brood veer").split(' ').toSet(),

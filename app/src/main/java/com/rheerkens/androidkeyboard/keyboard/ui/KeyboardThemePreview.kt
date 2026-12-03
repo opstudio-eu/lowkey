@@ -19,6 +19,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -50,6 +52,7 @@ fun KeyboardThemePreview(c: KeyboardColors, modifier: Modifier = Modifier, image
 @Composable
 private fun KeyboardColorIllustration(c: KeyboardColors, modifier: Modifier, image: KeyboardBackgroundImage?) {
     val shape = RoundedCornerShape(12.dp)
+    val previewLabel = stringResource(R.string.theme_preview)
     Column(
         modifier
             .fillMaxWidth()
@@ -57,12 +60,12 @@ private fun KeyboardColorIllustration(c: KeyboardColors, modifier: Modifier, ima
             .keyboardBackground(c, image)
             .border(1.dp, c.divider, shape)
             .padding(horizontal = 6.dp, vertical = 6.dp)
-            .clearAndSetSemantics { contentDescription = "Keyboard preview" },
+            .clearAndSetSemantics { contentDescription = previewLabel },
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(28.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(SlimIcons.Book, null, tint = c.muted, modifier = Modifier.padding(horizontal = 6.dp).size(16.dp))
-            listOf("hello" to false, "Lowkey" to true, "help" to false).forEachIndexed { i, (word, saved) ->
+            listOf(stringResource(R.string.theme_preview_word_one) to false, "Lowkey" to true, stringResource(R.string.theme_preview_word_two) to false).forEachIndexed { i, (word, saved) ->
                 if (i > 0) Box(Modifier.size(width = 1.dp, height = 16.dp).background(c.chipDivider))
                 Text(
                     word,
@@ -87,7 +90,7 @@ private fun KeyboardColorIllustration(c: KeyboardColors, modifier: Modifier, ima
                 PreviewRow {
                     Key(c, "?123", c.keyMod, weight = 1.5f, size = 12)
                     Key(c, null, c.keyMod, SlimIcons.Globe)
-                    Key(c, "English", c.key, weight = 4.5f, ink = c.spaceText, size = 12)
+                    Key(c, stringResource(R.string.theme_preview_space), c.key, weight = 4.5f, ink = c.spaceText, size = 12)
                     Key(c, ".", c.keyMod)
                     Key(c, null, c.enter, SlimIcons.Enter, weight = 1.5f, ink = c.enterInk)
                 }
@@ -115,16 +118,16 @@ private fun KeyboardColorIllustration(c: KeyboardColors, modifier: Modifier, ima
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.size(7.dp).background(c.green, CircleShape))
-                Text("Model", color = c.keyText, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
+                Text(stringResource(R.string.theme_preview_model), color = c.keyText, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp))
             }
-            Text("Listening", color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+            Text(stringResource(R.string.theme_preview_listening), color = c.muted, fontSize = 12.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
             Box(
                 Modifier.background(c.stop, RoundedCornerShape(15.dp)).padding(horizontal = 12.dp, vertical = 5.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(SlimIcons.Stop, null, tint = c.stopInk, modifier = Modifier.size(14.dp))
-                    Text("Stop", color = c.stopInk, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                    Text(stringResource(R.string.theme_preview_stop), color = c.stopInk, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
                 }
             }
         }

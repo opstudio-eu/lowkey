@@ -18,17 +18,18 @@ import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.settings.ThemeMode
 
 /**
- * OpStudio's brand colours. The companion app and keyboard palettes are derived from these:
- * dark on light ([Dark] on [Light]) for the light theme, light blue on dark for the dark theme.
- * Dynamic colour stays off so the brand shows.
+ * The shared OpStudio palette, with separate supporting colours for dark mode.
+ * Sky is a mark, not a text colour. Red is reserved for semantic states.
  */
 object Brand {
     val Blue = Color(0xFF17659C)
+    val Deep = Color(0xFF104768)
+    val Paper = Color(0xFFFCFDFE)
+    val Ink = Color(0xFF101B27)
     val LightBlue = Color(0xFF83C9F4)
     val Sky = Color(0xFF2C99D6)
     val AccentRed = Color(0xFFEB2F33)
     val Dark = Color(0xFF101E2B)
-    val Light = Color(0xFFF4F8FB)
     val White = Color(0xFFFFFFFF)
 }
 
@@ -86,8 +87,8 @@ internal val DarkScheme: ColorScheme = darkColorScheme(
 )
 
 internal val LightScheme: ColorScheme = lightColorScheme(
-    primary = Brand.Blue,
-    onPrimary = Brand.White,
+    primary = Brand.Deep,
+    onPrimary = Brand.Paper,
     primaryContainer = Color(0xFFD3E8F7),
     onPrimaryContainer = Brand.Dark,
     inversePrimary = Brand.LightBlue,
@@ -101,10 +102,10 @@ internal val LightScheme: ColorScheme = lightColorScheme(
     onTertiary = Brand.White,
     tertiaryContainer = Color(0xFFFFE3A8),
     onTertiaryContainer = Color(0xFF3D2A00),
-    background = Brand.Light,
-    onBackground = Brand.Dark,
-    surface = Brand.Light,
-    onSurface = Brand.Dark,
+    background = Brand.Paper,
+    onBackground = Brand.Ink,
+    surface = Brand.Paper,
+    onSurface = Brand.Ink,
     surfaceVariant = Color(0xFFDCE6EE),
     onSurfaceVariant = Color(0xFF44576A),
     surfaceTint = Brand.Blue,
@@ -132,7 +133,7 @@ fun SlimTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     val defaults = Typography()
     MaterialTheme(
         colorScheme = base.copy(
-            surface = if (dark) Brand.Dark else Brand.White,
+            surface = if (dark) Brand.Dark else Brand.Paper,
             surfaceTint = Color.Transparent,
             surfaceContainer = if (dark) base.surfaceContainer else Color(0xFFF6F9FC),
         ),

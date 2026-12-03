@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -33,6 +34,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import com.rheerkens.androidkeyboard.keyboard.CommandFan
+import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.keyboard.FanCommand
 import com.rheerkens.androidkeyboard.keyboard.FanSector
 import com.rheerkens.androidkeyboard.ui.SlimIcons
@@ -49,33 +51,34 @@ import kotlin.math.sin
 @Immutable
 data class FanSpec(val action: EnterKind?, val newLine: Boolean, val undoClear: Boolean = false) {
     val sectors: List<FanSector> = CommandFan.sectors(undoClear)
-    val actionLabel: String get() = action?.label ?: "Enter"
 
     /** A dimmed wedge stays in place but does nothing; releasing on it cancels. */
     fun enabled(command: FanCommand): Boolean = command != FanCommand.NEW_LINE || newLine
+}
 
-    fun label(command: FanCommand): String = when (command) {
-        FanCommand.WORDS -> "Words"
-        FanCommand.SPACE -> "Space"
-        FanCommand.CLEAR_CLIPBOARD -> "Clear\nclips"
-        FanCommand.UNDO_CLEAR -> "Undo\nclear"
-        FanCommand.ACTION -> actionLabel
-        FanCommand.NEW_LINE -> "New line"
-        FanCommand.KEYBOARD_ONCE -> "Letters"
-        FanCommand.NUMBERS_ONCE -> "Numbers"
-    }
+@Composable
+private fun FanSpec.visibleLabel(command: FanCommand): String = when (command) {
+    FanCommand.WORDS -> stringResource(R.string.fan_words)
+    FanCommand.SPACE -> stringResource(R.string.fan_space)
+    FanCommand.CLEAR_CLIPBOARD -> stringResource(R.string.fan_clear_clips)
+    FanCommand.UNDO_CLEAR -> stringResource(R.string.fan_undo_clear)
+    FanCommand.ACTION -> action?.localizedLabel() ?: stringResource(R.string.key_enter)
+    FanCommand.NEW_LINE -> stringResource(R.string.fan_new_line)
+    FanCommand.KEYBOARD_ONCE -> stringResource(R.string.fan_letters)
+    FanCommand.NUMBERS_ONCE -> stringResource(R.string.fan_numbers)
+}
 
-    /** Screen-reader name of each command. */
-    fun description(command: FanCommand): String = when (command) {
-        FanCommand.WORDS -> "Erase words"
-        FanCommand.SPACE -> "Insert a space"
-        FanCommand.CLEAR_CLIPBOARD -> "Clear clipboard history"
-        FanCommand.UNDO_CLEAR -> "Undo clearing the clipboard history"
-        FanCommand.ACTION -> if (action == null) "Enter" else actionLabel
-        FanCommand.NEW_LINE -> "New line"
-        FanCommand.KEYBOARD_ONCE -> "Show the keyboard for this field only"
-        FanCommand.NUMBERS_ONCE -> "Show the number keys for this field only"
-    }
+/** Screen-reader name of each command, independent of the width of the painted wedge. */
+@Composable
+internal fun localizedFanDescription(command: FanCommand, action: String): String = when (command) {
+    FanCommand.WORDS -> stringResource(R.string.backspace_erase_words)
+    FanCommand.SPACE -> stringResource(R.string.backspace_insert_space)
+    FanCommand.CLEAR_CLIPBOARD -> stringResource(R.string.backspace_clear_clips)
+    FanCommand.UNDO_CLEAR -> stringResource(R.string.backspace_undo_clips)
+    FanCommand.ACTION -> action
+    FanCommand.NEW_LINE -> stringResource(R.string.backspace_new_line)
+    FanCommand.KEYBOARD_ONCE -> stringResource(R.string.backspace_keyboard_once)
+    FanCommand.NUMBERS_ONCE -> stringResource(R.string.backspace_numbers_once)
 }
 
 /**
@@ -144,7 +147,7 @@ private fun CommandFanView(spec: FanSpec, hot: FanCommand?) {
             val radius = (s.inner + s.outer) / 2
             val angle = Math.toRadians(((s.fromDeg + s.toDeg) / 2).toDouble())
             FanLabel(
-                iconOf(s.command, spec.action), glyphOf(s.command), spec.label(s.command), ink,
+                iconOf(s.command, spec.action), glyphOf(s.command), spec.visibleLabel(s.command), ink,
                 Modifier.centeredAt(
                     (LEFT.value + radius * cos(angle)).toFloat(),
                     (ABOVE.value - radius * sin(angle)).toFloat(),

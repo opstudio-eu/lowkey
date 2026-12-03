@@ -1,0 +1,17 @@
+<resources>
+    <string name="tools_size">Grootte en positie</string>
+    <string name="tools_one_handed">Eén hand</string>
+    <string name="tools_floating">Zwevend</string>
+    <string name="tools_split">Gesplitst</string>
+    <string name="tools_show">Toetsenbord tonen</string>
+    <string name="tools_voice_model">Spraakmodel</string>
+    <string name="tools_choose_model">Kies een model</string>
+    <string name="tools_wider_required">Breder scherm nodig</string>
+    <string name="tools_wide_only">Alleen breed</string>
+    <string name="tools_normal">%1$s, tik voor normaal toetsenbord</string>
+    <string name="tools_select_all">Alles selecteren</string>
+    <string name="tools_cut">Knip</string>
+    <string name="tools_copy">Kopieer</string>
+    <string name="tools_paste">Plak</string>
+    <string name="tools_undo">Ongedaan</string>
+</resources>

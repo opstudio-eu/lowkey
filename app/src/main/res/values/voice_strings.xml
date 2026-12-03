@@ -1,0 +1,47 @@
+<resources>
+    <string name="voice_note_cancelled">Cancelled</string>
+    <string name="voice_note_failed">Dictation failed · %1$s</string>
+    <string name="voice_note_ready_to_type">Ready to type</string>
+    <string name="voice_note_crash_named">%1$s stopped unexpectedly last time. Use the microphone to try again.</string>
+    <string name="voice_note_crash">The model stopped unexpectedly last time. Use the microphone to try again.</string>
+    <string name="voice_note_with_rules">%1$s · %2$s</string>
+    <string name="voice_stop_off">Off</string>
+    <string name="voice_stop_after_seconds">%1$d s</string>
+    <string name="voice_memory_release">Release after dictation</string>
+    <string name="voice_memory_until_closed">Until app closes</string>
+    <string name="voice_memory_details_body">The time counts from the end of a dictation, even with the keys open. Android may release the model sooner when memory runs low, and closing the app always releases it.</string>
+    <string name="voice_memory_in_use">%1$s in use</string>
+    <string name="voice_memory_active">Model in use</string>
+    <string name="voice_memory_loaded">%1$s loaded in memory</string>
+    <string name="voice_memory_empty">No model loaded in memory</string>
+    <string name="voice_memory_load_on_use">Loads when you dictate. Downloads stay installed.</string>
+    <string name="voice_memory_busy">Recording and transcription stay protected.</string>
+    <string name="voice_memory_ready">Ready for your next dictation.</string>
+    <plurals name="voice_note_cancelled_words">
+        <item quantity="one">Cancelled · %1$d word discarded</item>
+        <item quantity="other">Cancelled · %1$d words discarded</item>
+    </plurals>
+    <plurals name="voice_note_left_in_field">
+        <item quantity="one">Stopped · %1$d word left in the field</item>
+        <item quantity="other">Stopped · %1$d words left in the field</item>
+    </plurals>
+    <plurals name="voice_note_word_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="voice_note_rules">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+    <plurals name="voice_memory_seconds">
+        <item quantity="one">%1$d second</item>
+        <item quantity="other">%1$d seconds</item>
+    </plurals>
+    <plurals name="voice_memory_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="voice_entry">Switch to voice typing</string>
+    <string name="voice_entry_no_model">No model selected</string>
+    <string name="voice_entry_ready">Ready</string>
+</resources>

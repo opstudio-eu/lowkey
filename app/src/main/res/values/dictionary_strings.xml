@@ -1,0 +1,59 @@
+<resources>
+    <string name="dictionary_rules">Speech rules</string>
+    <string name="dictionary_add_word">Add word</string>
+    <string name="dictionary_no_words">No words yet</string>
+    <string name="dictionary_words_intro">Add names, brands or terms. Suggestions and autocorrect keep their exact spelling and capitals.</string>
+    <string name="dictionary_search">Search my words</string>
+    <string name="dictionary_edit_hint">Suggestions and autocorrect keep these exact spellings. Tap a word to edit it.</string>
+    <string name="dictionary_when_dictating">When you dictate</string>
+    <string name="dictionary_match_case">Match the spelling of my words</string>
+    <string name="dictionary_match_case_info">Dictated text uses the capitalization of your saved words. This does not train the speech model.</string>
+    <string name="dictionary_add_word_title">Add a word</string>
+    <string name="dictionary_edit_word">Edit word</string>
+    <string name="dictionary_duplicate">“%1$s” is already in your words.</string>
+    <string name="dictionary_invalid">Enter 1 to %1$d characters.</string>
+    <string name="dictionary_save_failed">Could not save this word.</string>
+    <string name="dictionary_delete_word">Delete “%1$s”?</string>
+    <string name="dictionary_delete_word_info">Suggestions, autocorrect and dictation stop keeping its exact spelling.</string>
+    <string name="dictionary_word_phrase">Word or phrase</string>
+    <string name="dictionary_word_example">e.g. Gradle wrapper</string>
+    <string name="dictionary_word_limit">Saved exactly as typed. %1$d/%2$d characters.</string>
+    <string name="dictionary_rules_off_info">Off: dictation is inserted exactly as recognized. Each rule keeps its own choice.</string>
+    <string name="dictionary_rules_use">Use speech rules</string>
+    <string name="dictionary_rules_info">After you stop dictating, replace what you said with how you write it. Live text stays as heard.</string>
+    <string name="dictionary_add_rule">Add rule</string>
+    <string name="dictionary_no_rules_yet">No speech rules yet</string>
+    <string name="dictionary_rules_intro">A rule turns a spoken phrase into the text you want, e.g. view model → ViewModel.</string>
+    <string name="dictionary_rule_spoken">When you say “%1$s”</string>
+    <string name="dictionary_rule_toggle">Use rule %1$s to %2$s</string>
+    <string name="dictionary_rule_delete_label">Delete rule %1$s</string>
+    <string name="dictionary_rule_delete">Delete this rule?</string>
+    <string name="dictionary_rule_delete_info">“%1$s” will be inserted as heard instead of “%2$s”.</string>
+    <string name="dictionary_rule_add_title">Add a speech rule</string>
+    <string name="dictionary_rule_edit_title">Edit speech rule</string>
+    <string name="dictionary_rule_say">When you say</string>
+    <string name="dictionary_rule_enter_spoken">Enter what you say.</string>
+    <string name="dictionary_rule_ignore_case">Matched without regard to capitals.</string>
+    <string name="dictionary_rule_write">Write</string>
+    <string name="dictionary_rule_enter_written">Enter what to write.</string>
+    <string name="dictionary_rule_exact">Inserted exactly as typed.</string>
+    <string name="dictionary_no_match">No words match “%1$s”</string>
+    <string name="dictionary_no_rules">No rules</string>
+    <string name="dictionary_inactive">%1$s · inactive</string>
+    <string name="dictionary_rules_enabled">%1$s · %2$d on</string>
+    <string name="dictionary_rule_inactive">On, inactive while speech rules are off</string>
+    <string name="dictionary_word_missing">Enter a word or phrase.</string>
+    <string name="dictionary_word_too_long">Use at most %1$d characters.</string>
+    <plurals name="dictionary_words">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="dictionary_matches">
+        <item quantity="one">%1$d match for “%2$s”</item>
+        <item quantity="other">%1$d matches for “%2$s”</item>
+    </plurals>
+    <plurals name="dictionary_rule_count">
+        <item quantity="one">%1$d rule</item>
+        <item quantity="other">%1$d rules</item>
+    </plurals>
+</resources>

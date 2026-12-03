@@ -1,0 +1,20 @@
+<resources>
+    <string name="search_theme_keywords">dark mode, light mode, appearance</string>
+    <string name="search_vibration_keywords">vibration, haptics</string>
+    <string name="search_clipboard_keywords">paste, copy, clipboard history</string>
+    <string name="search_backup_keywords">backup, save, export</string>
+    <string name="search_restore_keywords">restore, import</string>
+    <string name="search_languages_keywords">keyboard language, add language, layouts</string>
+    <string name="search_voice_keywords">dictation, microphone, speech recognition</string>
+    <string name="search_dictionary_keywords">personal dictionary, saved words</string>
+    <string name="search_autocorrect_keywords">spelling, corrections, typos</string>
+    <string name="search_layouts_label">Layouts</string>
+    <string name="search_caps_keywords">capital letters, case</string>
+    <string name="search_digits_keywords">digits, number row</string>
+    <string name="search_cursor_keywords">cursor, pointing stick</string>
+    <string name="search_resize_keywords">size, placement, height</string>
+    <string name="search_silence_keywords">silence, automatic stop</string>
+    <string name="search_memory_keywords">memory, keep model loaded</string>
+    <string name="search_gestures_keywords">gestures, tutorial</string>
+    <string name="search_updates_keywords">new version, upgrade</string>
+</resources>

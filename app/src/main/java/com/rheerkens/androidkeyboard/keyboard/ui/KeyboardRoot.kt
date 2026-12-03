@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -116,6 +118,7 @@ internal fun KeyboardContent(
     drawBackground: Boolean = true,
 ) {
     val colors = state.colors
+    val minimizeLabel = stringResource(R.string.ime_keyboard_minimize)
     val languageMenu = remember { LanguageMenuState() }
     // A new editor, another panel or a changed keyboard closes the emoji key's language menu.
     LaunchedEffect(state.inputSession, state.mode, state.minimized, state.toolsOpen, state.emojiOpen,
@@ -124,7 +127,7 @@ internal fun KeyboardContent(
     }
     val more = { actions.onDismissExpandHint(); languageMenu.close(); actions.onOpenTools() }
     // Holding the microphone toggles the tools panel, so TalkBack names the direction.
-    val moreLabel = if (state.toolsOpen) "Close keyboard tools" else "Open keyboard tools"
+    val moreLabel = if (state.toolsOpen) stringResource(R.string.ime_tools_close) else stringResource(R.string.ime_tools_open)
     val talk = {
         actions.onDismissExpandHint()
         if (state.voice == VoiceState.NoPermission) actions.onOpenSetup() else actions.onToggleMode()
@@ -150,7 +153,7 @@ internal fun KeyboardContent(
                     Box(Modifier.fillMaxWidth().height((44 + KEYBOARD_GRIP_SPACE_DP).dp)
                         .keyboardBarSwipe(minimized = false) { actions.onSetMinimized(true) }
                         .semantics {
-                            customActions = listOf(CustomAccessibilityAction("Minimize keyboard") {
+                            customActions = listOf(CustomAccessibilityAction(minimizeLabel) {
                                 actions.onSetMinimized(true); true
                             })
                         }) {
@@ -215,10 +218,11 @@ internal fun KeyboardContent(
 private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk: () -> Unit,
     more: () -> Unit, moreLabel: String, showHint: Boolean) {
     val c = LocalKeyboardColors.current
+    val showKeyboardLabel = stringResource(R.string.ime_keyboard_show)
     Box(Modifier.fillMaxWidth().height(MINIMIZED_BAR_DP.dp)
         .keyboardBarSwipe(minimized = true) { actions.onSetMinimized(false) }
         .semantics {
-            customActions = listOf(CustomAccessibilityAction("Show keyboard") {
+            customActions = listOf(CustomAccessibilityAction(showKeyboardLabel) {
                 actions.onSetMinimized(false); true
             })
         }) {
@@ -241,8 +245,9 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
         KeyboardBarGrip()
         if (showHint) {
             AbovePopup {
-                PressTarget("Swipe up to show keyboard", onTap = { actions.onSetMinimized(false) }) { pressed ->
-                    Text("Swipe up to show keyboard", color = c.keyText, fontSize = 13.sp,
+                val hint = stringResource(R.string.ime_keyboard_swipe_show)
+                PressTarget(hint, onTap = { actions.onSetMinimized(false) }) { pressed ->
+                    Text(hint, color = c.keyText, fontSize = 13.sp,
                         modifier = Modifier.background(if (pressed) c.keyPressed else c.popup, RoundedCornerShape(10.dp))
                             .padding(horizontal = 12.dp, vertical = 9.dp))
                 }
@@ -255,15 +260,15 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
 internal fun RecoverDictationButton(actions: KeyboardActions, modifier: Modifier) {
     val colors = LocalKeyboardColors.current
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        PressTarget("Insert recovered dictation", Modifier.weight(1f).fillMaxHeight(),
+        PressTarget(stringResource(R.string.ime_dictation_insert_spoken), Modifier.weight(1f).fillMaxHeight(),
             onTap = actions::onRecoverDictation) { pressed ->
             Box(Modifier.fillMaxSize().background(if (pressed) colors.keyPressed else colors.popup),
                 contentAlignment = Alignment.Center) {
-                Text("Insert recovered dictation", color = colors.keyText, fontSize = 14.sp,
+                Text(stringResource(R.string.ime_dictation_insert), color = colors.keyText, fontSize = 14.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        StripIconButton(com.rheerkens.androidkeyboard.ui.SlimIcons.Close, "Discard recovered dictation",
+        StripIconButton(com.rheerkens.androidkeyboard.ui.SlimIcons.Close, stringResource(R.string.ime_dictation_discard),
             onTap = actions::onDismissRecoveredDictation)
     }
 }

@@ -340,10 +340,6 @@ private fun ValueRow(title: String, value: String, warn: Boolean, onClick: () ->
     }
 }
 
-/** The Experimental link's summary on the Settings page. */
-internal fun experimentalSummary(s: Settings): String =
-    if (s.aiKeyboard) "AI on the keyboard · ${s.aiService.label}" else "AI on the keyboard off"
-
 /** The dialog's field takes focus as it opens, so the keyboard is up for pasting a key or address. */
 @Composable
 private fun Modifier.focusOnOpen(): Modifier {

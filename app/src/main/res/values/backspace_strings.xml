@@ -1,0 +1,40 @@
+<resources>
+    <string name="backspace_search">Backspace. Tap to delete a letter of the search</string>
+    <string name="backspace_fan">Backspace. Tap to delete a character. Hold or drag for more: up erases words, then left into the text deletes from the word under your finger, up-left types a space, left is %1$s</string>
+    <string name="backspace_minimize_hint">Backspace. Tap to delete a character. Hold and slide up to erase word by word, then left into the text field to delete from the word under your finger, or slide down to minimize the keyboard</string>
+    <string name="backspace_slider">Backspace. Tap to delete a character. Hold and slide up to erase word by word, or to the top to erase everything before the cursor</string>
+    <string name="backspace_clear_all">Clear all text</string>
+    <string name="backspace_before_cursor">Delete text before cursor</string>
+    <string name="backspace_minimize">Minimize keyboard</string>
+    <string name="backspace_release_minimize">Release to minimize</string>
+    <string name="backspace_insert_space">Insert a space</string>
+    <string name="backspace_clear_clips">Clear clipboard history</string>
+    <string name="backspace_undo_clips">Undo clearing the clipboard history</string>
+    <string name="backspace_new_line">New line</string>
+    <string name="backspace_keyboard_once">Show the keyboard for this field only</string>
+    <string name="backspace_numbers_once">Show the number keys for this field only</string>
+    <string name="backspace_erase_words">Erase words</string>
+    <string name="backspace_nothing_before">Nothing before cursor</string>
+    <string name="backspace_slide_up">Slide up</string>
+    <string name="backspace_clear_chip">Clear all</string>
+    <string name="backspace_before_chip">All before cursor</string>
+    <string name="backspace_release_cancel">Release to cancel</string>
+    <string name="backspace_finding_words">Finding words…</string>
+    <string name="backspace_nothing_to_delete">Nothing to delete</string>
+    <string name="backspace_unsupported">Not supported here</string>
+    <string name="fan_words">Words</string>
+    <string name="fan_space">Space</string>
+    <string name="fan_clear_clips">Clear\nclips</string>
+    <string name="fan_undo_clear">Undo\nclear</string>
+    <string name="fan_new_line">New line</string>
+    <string name="fan_letters">Letters</string>
+    <string name="fan_numbers">Numbers</string>
+    <plurals name="backspace_word_count">
+        <item quantity="one">%1$d word</item>
+        <item quantity="other">%1$d words</item>
+    </plurals>
+    <plurals name="backspace_delete_word_count">
+        <item quantity="one">Delete %1$d word</item>
+        <item quantity="other">Delete %1$d words</item>
+    </plurals>
+</resources>

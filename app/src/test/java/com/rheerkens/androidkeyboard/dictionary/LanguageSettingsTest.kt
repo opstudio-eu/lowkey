@@ -1,6 +1,6 @@
 package com.rheerkens.androidkeyboard.dictionary
 
-import com.rheerkens.androidkeyboard.companion.screens.downloadSize
+import com.rheerkens.androidkeyboard.companion.screens.downloadMegabytes
 import com.rheerkens.androidkeyboard.models.ModelCatalog
 import com.rheerkens.androidkeyboard.models.resolveLanguage
 import com.rheerkens.androidkeyboard.models.speechLanguageCode
@@ -28,7 +28,7 @@ class LanguageSettingsTest {
 
     @Test
     fun downloadSizeCountsTheBase64Transfer() {
-        assertEquals("1.5 MB download", downloadSize(TestLanguages.language("sv")))
-        assertEquals("0.4 MB download", downloadSize(TestLanguages.language("sl")))
+        assertEquals(1.5, downloadMegabytes(TestLanguages.language("sv")), 0.0)
+        assertEquals(0.4, downloadMegabytes(TestLanguages.language("sl")), 0.0)
     }
 }

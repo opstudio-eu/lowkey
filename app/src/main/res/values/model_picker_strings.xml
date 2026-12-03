@@ -1,0 +1,12 @@
+<resources>
+    <string name="picker_close">Close model picker</string>
+    <string name="picker_installed">Installed</string>
+    <string name="picker_available">Available</string>
+    <string name="picker_empty">No models yet. Download one below.</string>
+    <string name="picker_manage">Manage models</string>
+    <string name="picker_voice_settings">Voice settings</string>
+    <string name="picker_active">%1$s, active</string>
+    <string name="picker_downloading">Downloading %1$s</string>
+    <string name="picker_retry">Download failed · tap to retry</string>
+    <string name="picker_size_mb">%1$d MB</string>
+</resources>

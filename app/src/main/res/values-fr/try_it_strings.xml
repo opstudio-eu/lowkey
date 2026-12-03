@@ -1,0 +1,22 @@
+<resources>
+    <string name="try_prompt_coroutine">Explique cette coroutine Kotlin</string>
+    <string name="try_prompt_refactor">Refactorise le ViewModel pour injecter le dépôt</string>
+    <string name="try_prompt_install">Pourquoi adb install échoue-t-il ?</string>
+    <string name="try_current_keyboard">Clavier actuel : %1$s</string>
+    <string name="try_other_keyboard">un autre clavier</string>
+    <string name="try_switch">Changer</string>
+    <string name="try_here">Essayez ici</string>
+    <string name="try_field_hint">Saisissez du texte, utilisez les suggestions ou touchez le micro pour dicter</string>
+    <string name="try_clear_text">Effacer le texte</string>
+    <string name="try_advanced">Champs de test avancés</string>
+    <string name="try_advanced_info">Champ de texte Android, actions de recherche et d’envoi, exemples de requêtes</string>
+    <string name="try_prompts">Exemples de requêtes</string>
+    <string name="try_edittext">Champ de texte Android (EditText)</string>
+    <string name="try_edittext_hint">Saisissez du texte, puis glissez du retour arrière vers le texte</string>
+    <string name="try_edittext_label">Champ de texte Android</string>
+    <string name="try_search_result">Recherche : « %1$s »</string>
+    <string name="try_send_message">Envoyer un message</string>
+    <string name="try_sent_result">Envoyé : « %1$s »</string>
+    <string name="try_sent">Messages envoyés</string>
+    <string name="try_clear_all">Effacer tous les champs</string>
+</resources>

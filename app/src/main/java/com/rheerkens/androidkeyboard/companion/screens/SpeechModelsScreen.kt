@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import android.os.StatFs
 import android.text.format.Formatter
 import androidx.compose.foundation.clickable
@@ -38,6 +41,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SpeechModelsScreen(modifier: Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     val state by AppGraph.models.state.collectAsStateWithLifecycle()
     // Re-read when models are added or removed and every 5% of a download's progress. Deleted files are
     // removed in the background, so a few later reads pick up the space they free.
@@ -54,12 +58,11 @@ fun SpeechModelsScreen(modifier: Modifier) {
     var message by remember { mutableStateOf<String?>(null) }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            PageSummary("${state.usedMb} MB used on this phone · ${Formatter.formatShortFileSize(context, freeBytes)} free. " +
-                "A new download becomes active when it finishes.")
+            PageSummary(stringResource(R.string.models_storage, state.usedMb, Formatter.formatShortFileSize(context, freeBytes)))
         }
         message?.let { item { Note(it, Modifier.padding(horizontal = 4.dp)) } }
-        listOf(true to "Multilingual", false to "English only").forEach { (multilingual, title) ->
-            item(key = "group-$title") { GroupTitle(title) }
+        listOf(true to R.string.models_multilingual, false to R.string.models_english).forEach { (multilingual, title) ->
+            item(key = "group-$title") { GroupTitle(stringResource(title)) }
             val group = ModelCatalog.models.filter { it.languages.isNotEmpty() == multilingual }
                 .sortedByDescending { it.recommended }
             items(group, key = { it.id }) { model ->
@@ -68,8 +71,7 @@ fun SpeechModelsScreen(modifier: Modifier) {
             }
         }
         item {
-            Note("Models download from Hugging Face, pinned to exact versions and checked with SHA-256 checksums. " +
-                "They are stored privately in the app and work offline.", Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp))
+            Note(stringResource(R.string.models_provenance), Modifier.padding(start = 4.dp, end = 4.dp, top = 16.dp))
         }
     }
     deleting?.let { id ->
@@ -77,19 +79,19 @@ fun SpeechModelsScreen(modifier: Modifier) {
         if (model == null) { deleting = null; return@let }
         AlertDialog(
             onDismissRequest = { deleting = null },
-            title = { Text("Delete ${model.name}?") },
-            text = { Text("This frees ${model.sizeShort}. You can download it again later.") },
+            title = { Text(stringResource(R.string.models_delete_title, model.name)) },
+            text = { Text(stringResource(R.string.models_delete_space, model.sizeShort)) },
             confirmButton = {
                 TextButton(onClick = {
                     message = when (AppGraph.models.delete(id)) {
-                        DeleteResult.Deleted -> "${model.name} deleted."
-                        DeleteResult.ActiveModelProtected -> "Choose another model before deleting ${model.name}."
+                        DeleteResult.Deleted -> resources.getString(R.string.models_deleted, model.name)
+                        DeleteResult.ActiveModelProtected -> resources.getString(R.string.models_protected, model.name)
                         DeleteResult.NotInstalled -> null
                     }
                     deleting = null
-                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                }) { Text(stringResource(R.string.ui_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text("Keep") } },
+            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.ui_keep)) } },
         )
     }
 }
@@ -103,56 +105,66 @@ private fun ModelRow(model: ModelInfo, state: ModelStoreState, onDelete: () -> U
     val progress = state.downloads[model.id]
     val error = state.errors[model.id]
     var details by rememberSaveable(model.id) { mutableStateOf(false) }
+    val cancelDownload = stringResource(R.string.languages_cancel_download, model.name)
+    val useModel = stringResource(R.string.languages_use, model.name)
+    val detailsState = stringResource(if (details) R.string.ui_expanded else R.string.ui_collapsed)
     Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(end = 20.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Only the name toggles details, so each action button keeps its own accessible label.
             Column(Modifier.weight(1f).heightIn(min = 64.dp)
-                .clickable(role = Role.Button, onClickLabel = if (details) "Hide details" else "Show details") { details = !details }
-                .semantics { stateDescription = if (details) "Details shown" else "Details hidden" }
+                .clickable(role = Role.Button, onClickLabel = stringResource(if (details) R.string.models_hide_details else R.string.models_show_details)) { details = !details }
+                .semantics { stateDescription = detailsState }
                 .padding(start = 20.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.Center) {
                 Text(model.name, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
                 Text(when {
-                    active -> "Active · ${model.sizeShort}"
-                    installed -> "On this phone · ${model.sizeShort}"
-                    progress != null -> "Downloading · ${(progress * 100).toInt()}% of ${model.sizeShort}"
-                    else -> "Not downloaded · ${model.sizeShort}"
-                } + if (model.recommended) " · Recommended" else "",
+                    active -> stringResource(R.string.models_active) + " · " + model.sizeShort
+                    installed -> stringResource(R.string.models_installed) + " · " + model.sizeShort
+                    progress != null -> stringResource(R.string.models_progress, (progress * 100).toInt(), model.sizeShort)
+                    else -> stringResource(R.string.models_not_downloaded) + " · " + model.sizeShort
+                } + if (model.recommended) " · " + stringResource(R.string.models_recommended) else "",
                     color = if (active) colors.primary else colors.onSurfaceVariant,
                     fontWeight = if (active) FontWeight.Medium else null,
                     style = MaterialTheme.typography.bodySmall)
             }
             when {
-                active -> Icon(SlimIcons.Check, "Active", Modifier.padding(horizontal = 8.dp).size(22.dp), tint = colors.primary)
+                active -> Icon(SlimIcons.Check, stringResource(R.string.models_active), Modifier.padding(horizontal = 8.dp).size(22.dp), tint = colors.primary)
                 progress != null -> TextButton(onClick = { store.cancelDownload(model.id) }) {
-                    Text("Cancel", Modifier.clearAndSetSemantics { contentDescription = "Cancel download of ${model.name}" })
+                    Text(stringResource(R.string.ui_cancel), Modifier.clearAndSetSemantics { contentDescription = cancelDownload })
                 }
                 installed -> {
                     FilledTonalButton(onClick = { store.setActive(model.id) }) {
-                        Text("Use", Modifier.clearAndSetSemantics { contentDescription = "Use ${model.name}" })
+                        Text(stringResource(R.string.ui_use), Modifier.clearAndSetSemantics { contentDescription = useModel })
                     }
                     IconButton(onClick = onDelete, Modifier.offset(x = 8.dp)) {
-                        Icon(SlimIcons.Trash, "Delete ${model.name}", tint = colors.onSurfaceVariant)
+                        Icon(SlimIcons.Trash, stringResource(R.string.models_delete, model.name), tint = colors.onSurfaceVariant)
                     }
                 }
                 else -> OutlinedButton(onClick = { store.download(model.id) },
                     contentPadding = PaddingValues(horizontal = 16.dp)) {
                     Icon(SlimIcons.Download, null, Modifier.size(18.dp).padding(end = 4.dp))
-                    val action = if (error != null) "Retry" else "Download"
-                    Text(action, Modifier.clearAndSetSemantics { contentDescription = "$action ${model.name}, ${model.sizeShort}" })
+                    val action = stringResource(if (error != null) R.string.ui_retry else R.string.ui_download)
+                    val actionLabel = stringResource(if (error != null) R.string.models_retry else R.string.models_download, model.name, model.sizeShort)
+                    Text(action, Modifier.clearAndSetSemantics { contentDescription = actionLabel })
                 }
             }
         }
         if (progress != null) LinearProgressIndicator(progress = { progress },
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
-        if (error != null && progress == null) Text("Download failed: $error", color = colors.error,
+        if (error != null && progress == null) Text(stringResource(R.string.voice_download_failed, error), color = colors.error,
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
         if (details) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(model.description, style = MaterialTheme.typography.bodyMedium)
-            Text("${model.language}. ${model.source}. License: ${model.license}.",
+            val intro = when (model.id) {
+                "whisper-distil-large-v3.5" -> stringResource(R.string.models_distil_detail)
+                "whisper-turbo" -> stringResource(R.string.models_turbo_detail)
+                else -> null
+            }
+            val detail = stringResource(if (model.languages.isEmpty()) R.string.models_english_detail else R.string.models_multilingual_detail)
+            Text(listOfNotNull(intro, detail).joinToString(" "), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.models_source, stringResource(if (model.languages.isEmpty()) R.string.models_english else R.string.models_multilingual), model.source, model.license),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            if (active) Text("This is the model you dictate with. Choose another one before deleting it.",
+            if (active) Text(stringResource(R.string.models_active_info),
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }

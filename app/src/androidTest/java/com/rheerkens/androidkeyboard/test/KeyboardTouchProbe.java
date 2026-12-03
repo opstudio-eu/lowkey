@@ -43,6 +43,11 @@ public final class KeyboardTouchProbe extends Instrumentation {
                 finish(0, result);
                 return;
             }
+            if (arguments.getString("probe", "burst").equals("whisper-french")) {
+                result.putString("stream", WhisperContextProbe.runFrench(getTargetContext()));
+                finish(0, result);
+                return;
+            }
             if (arguments.getString("typingDefaults", "0").equals("1")) {
                 runOnMainSync(() -> savedSettings = TypingProbeConfig.configure());
                 TypingProbeConfig.awaitDictionary();
@@ -86,6 +91,7 @@ public final class KeyboardTouchProbe extends Instrumentation {
             ui.setServiceInfo(info);
             if (arguments.getString("probe", "burst").equals("layout")) { layout(result); return; }
             if (arguments.getString("probe", "burst").equals("latency")) { latency(result); return; }
+            if (arguments.getString("probe", "burst").equals("editor-french")) { editorFrench(result); return; }
             if (arguments.getString("probe", "burst").equals("clipboard")) { clipboard(result); return; }
             if (arguments.getString("probe", "burst").equals("number-fields")) { numberFields(result); return; }
             if (arguments.getString("probe", "burst").equals("clip-hygiene")) { clipHygiene(result); return; }
@@ -229,6 +235,52 @@ public final class KeyboardTouchProbe extends Instrumentation {
         if (enabled.size() != 1 || !enabled.get(0).equals(subtype))
             throw new AssertionError("Android's enabled entries differ from the unified registration");
         result.putString("stream", "probe=registration PASS: Android exposes one language-neutral Lowkey keyboard entry\n");
+        finish(0, result);
+    }
+
+    /** Opens the real editor with a generated fixture; the preview app language must be French. */
+    private void editorFrench(Bundle result) throws Exception {
+        android.content.Context context = getTargetContext();
+        if (!context.getPackageName().endsWith(".uipreview")) {
+            throw new AssertionError("Run editor-french on an isolated -PuiPreview=true build");
+        }
+        java.io.File dir = new java.io.File(context.getCacheDir(), "edits");
+        if (!dir.exists() && !dir.mkdirs()) throw new AssertionError("Cannot create image fixture directory");
+        java.io.File fixture = java.io.File.createTempFile("editor-probe-", ".png", dir);
+        android.app.Activity editor = null;
+        try {
+            android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(320, 240, android.graphics.Bitmap.Config.ARGB_8888);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(fixture)) {
+                image.eraseColor(0xff104768);
+                if (!image.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)) {
+                    throw new AssertionError("Cannot write image fixture");
+                }
+            } finally {
+                image.recycle();
+            }
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(context, context.getPackageName() + ".clipboard", fixture);
+            editor = startActivitySync(new Intent()
+                .setClassName(context, "com.rheerkens.androidkeyboard.editor.ImageEditorActivity")
+                .setData(uri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION));
+            waitLabel("Modifier l’image");
+            waitLabel("Ajouter une légende…");
+            waitLabel("Joindre");
+            waitLabel("Stylo");
+            AccessibilityNodeInfo cropTool = waitLabel("Recadrer");
+            while (cropTool != null && !cropTool.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                cropTool = cropTool.getParent();
+            }
+            if (cropTool == null) throw new AssertionError("Crop tool is not actionable");
+            waitLabel("Réinitialiser le cadrage");
+        } finally {
+            if (editor != null) {
+                android.app.Activity opened = editor;
+                runOnMainSync(opened::finishAndRemoveTask);
+            }
+            if (!fixture.delete()) fixture.deleteOnExit();
+        }
+        result.putString("stream", "probe=editor-french PASS: editor title, caption, attach, pen, and crop control\n");
         finish(0, result);
     }
 

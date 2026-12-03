@@ -30,7 +30,7 @@ sealed interface UpdateStatus {
     data class Installing(val update: AvailableUpdate) : UpdateStatus
     /** Android's installer waits for the user to confirm; the card offers to open it. */
     data class AwaitingConfirmation(val update: AvailableUpdate) : UpdateStatus
-    data class Failed(val message: String, val update: AvailableUpdate?) : UpdateStatus
+    data class Failed(val reason: UpdateFailure, val update: AvailableUpdate?) : UpdateStatus
 }
 
 data class UpdateState(val status: UpdateStatus = UpdateStatus.Idle, val lastCheckedAt: Long? = null) {
@@ -264,27 +264,40 @@ class UpdateManager(
             state.copy(
                 status = when (result) {
                     InstallResult.Cancelled -> UpdateStatus.Available(update)
-                    is InstallResult.Failed -> UpdateStatus.Failed(result.message, update)
+                    is InstallResult.Failed -> UpdateStatus.Failed(result.reason, update)
                 },
             )
         }
     }
 
-    private fun checkFailure(error: Throwable): String = when (error) {
-        is IllegalArgumentException -> "The update information is invalid (${error.message})."
-        else -> "Couldn't check for updates. Check your connection and try again."
+    private fun checkFailure(error: Throwable): UpdateFailure = when (error) {
+        is IllegalArgumentException -> UpdateFailure.InvalidFeed
+        else -> UpdateFailure.Check
     }
 
-    private fun downloadFailure(error: Throwable): String = when (error) {
-        is ChecksumMismatchException -> "The download was damaged. Try again."
-        is NotEnoughSpaceException -> "Not enough storage for the update (about ${error.neededMb} MB)."
-        else -> "The download failed. Check your connection and try again."
+    private fun downloadFailure(error: Throwable): UpdateFailure = when (error) {
+        is ChecksumMismatchException -> UpdateFailure.Checksum
+        is NotEnoughSpaceException -> UpdateFailure.DownloadSpace(error.neededMb)
+        else -> UpdateFailure.Download
     }
+}
+
+sealed interface UpdateFailure {
+    data object InvalidFeed : UpdateFailure
+    data object Check : UpdateFailure
+    data object Checksum : UpdateFailure
+    data class DownloadSpace(val neededMb: Long) : UpdateFailure
+    data object Download : UpdateFailure
+    data object InstallerUnavailable : UpdateFailure
+    data object InstallSpace : UpdateFailure
+    data object Mismatch : UpdateFailure
+    data object Blocked : UpdateFailure
+    data object Install : UpdateFailure
 }
 
 sealed interface InstallResult {
     data object Cancelled : InstallResult
-    data class Failed(val message: String) : InstallResult
+    data class Failed(val reason: UpdateFailure) : InstallResult
 }
 
 class ChecksumMismatchException(message: String) : Exception(message)

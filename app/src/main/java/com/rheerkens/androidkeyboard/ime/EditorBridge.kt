@@ -461,7 +461,7 @@ class EditorBridge(private val connection: () -> InputConnection?) {
         private const val SCRUB_CHECK = 64
         /** Deleting everything before the cursor stops after this many [MAX_SCRUB] pieces (a million characters). */
         private const val MAX_DELETE_CHUNKS = 100
-        fun isWordChar(ch: Char): Boolean = ch.isLetterOrDigit() || ch == '_' || ch == '\''
+        fun isWordChar(ch: Char): Boolean = ch.isLetterOrDigit() || ch == '_' || ch == '\'' || ch == '’'
 
         fun isPassword(info: EditorInfo?): Boolean {
             val type = info?.inputType ?: return false

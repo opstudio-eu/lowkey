@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,16 +52,13 @@ import com.rheerkens.androidkeyboard.companion.SystemImeStatus
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.delay
 
-private val samplePrompts = listOf(
-    "Explain this Kotlin coroutine",
-    "Refactor the ViewModel so the repository is injected",
-    "Why does adb install fail?",
-)
+private val samplePrompts = listOf(R.string.try_prompt_coroutine, R.string.try_prompt_refactor, R.string.try_prompt_install)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TryItScreen(modifier: Modifier) {
     val context = LocalContext.current
+    val resources = LocalResources.current
     var message by rememberSaveable { mutableStateOf("") }
     var search by rememberSaveable { mutableStateOf("") }
     var send by rememberSaveable { mutableStateOf("") }
@@ -83,42 +83,42 @@ fun TryItScreen(modifier: Modifier) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                if (currentKeyboard.selected) "Current keyboard: Lowkey Keyboard"
-                else "Current keyboard: ${currentKeyboard.currentLabel ?: "another keyboard"}",
+                stringResource(R.string.try_current_keyboard, if (currentKeyboard.selected) stringResource(R.string.ime_name) else currentKeyboard.currentLabel ?: stringResource(R.string.try_other_keyboard)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { SystemImeStatus.showPicker(context) }) { Text("Switch") }
+            TextButton(onClick = { SystemImeStatus.showPicker(context) }) { Text(stringResource(R.string.try_switch)) }
         }
         OutlinedTextField(
             value = message,
             onValueChange = { message = it },
-            label = { Text("Try it here") },
-            placeholder = { Text("Type, use suggestions, or tap the mic to dictate") },
+            label = { Text(stringResource(R.string.try_here)) },
+            placeholder = { Text(stringResource(R.string.try_field_hint)) },
             minLines = 4,
             trailingIcon = if (message.isNotEmpty()) ({
-                IconButton(onClick = { message = "" }) { Icon(SlimIcons.Close, "Clear text") }
+                IconButton(onClick = { message = "" }) { Icon(SlimIcons.Close, stringResource(R.string.try_clear_text)) }
             }) else null,
             modifier = Modifier.fillMaxWidth().testTag("tryit_message"),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Default),
         )
         Surface(shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
             DisclosureRow(
-                "Advanced test fields", advancedOpen, { advancedOpen = !advancedOpen },
-                summary = "Android text field, Search and Send actions, sample prompts",
+                stringResource(R.string.try_advanced), advancedOpen, { advancedOpen = !advancedOpen },
+                summary = stringResource(R.string.try_advanced_info),
             )
         }
         if (advancedOpen) {
-            Text("Sample prompts", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.try_prompts), style = MaterialTheme.typography.labelLarge)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                samplePrompts.forEach { p ->
+                samplePrompts.forEach { id ->
+                    val p = stringResource(id)
                     AssistChip(onClick = { message = p }, label = { Text(p) })
                 }
             }
             // Most apps use Android's EditText, which reports word positions to the keyboard
             // (slide from Backspace into the text to delete back to a word). Compose text fields don't yet.
-            Text("Android text field (EditText)", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.try_edittext), style = MaterialTheme.typography.labelLarge)
             val ink = MaterialTheme.colorScheme.onSurface.toArgb()
             val hint = MaterialTheme.colorScheme.onSurfaceVariant.toArgb()
             val accent = MaterialTheme.colorScheme.primary
@@ -129,9 +129,7 @@ fun TryItScreen(modifier: Modifier) {
                             InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
                         minLines = 3
                         textSize = 18f
-                        this.hint = "Type here, then slide from Backspace into the text"
                         tag = "tryit_edittext"
-                        contentDescription = "Android text field"
                         addTextChangedListener(object : TextWatcher {
                             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
                             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
@@ -140,6 +138,8 @@ fun TryItScreen(modifier: Modifier) {
                     }
                 },
                 update = { field ->
+                    field.hint = resources.getString(R.string.try_edittext_hint)
+                    field.contentDescription = resources.getString(R.string.try_edittext_label)
                     if (field.text.toString() != androidText) {
                         field.setText(androidText)
                         field.setSelection(field.text.length)
@@ -162,23 +162,23 @@ fun TryItScreen(modifier: Modifier) {
             OutlinedTextField(
                 value = search,
                 onValueChange = { search = it },
-                label = { Text("Search") },
+                label = { Text(stringResource(R.string.key_search)) },
                 singleLine = true,
                 leadingIcon = { Icon(SlimIcons.Search, null) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { lastAction = "Search: “$search”" }),
+                keyboardActions = KeyboardActions(onSearch = { lastAction = resources.getString(R.string.try_search_result, search) }),
                 modifier = Modifier.fillMaxWidth().testTag("tryit_search"),
             )
             OutlinedTextField(
                 value = send,
                 onValueChange = { send = it },
-                label = { Text("Send a message") },
+                label = { Text(stringResource(R.string.try_send_message)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     if (send.isNotBlank()) {
                         sent += send
-                        lastAction = "Sent: “$send”"
+                        lastAction = resources.getString(R.string.try_sent_result, send)
                         send = ""
                     }
                 }),
@@ -186,10 +186,10 @@ fun TryItScreen(modifier: Modifier) {
                     IconButton(onClick = {
                         if (send.isNotBlank()) {
                             sent += send
-                            lastAction = "Sent: “$send”"
+                            lastAction = resources.getString(R.string.try_sent_result, send)
                             send = ""
                         }
-                    }) { Icon(SlimIcons.Send, "Send") }
+                    }) { Icon(SlimIcons.Send, stringResource(R.string.key_send)) }
                 },
                 modifier = Modifier.fillMaxWidth().testTag("tryit_send"),
             )
@@ -197,7 +197,7 @@ fun TryItScreen(modifier: Modifier) {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
             }
             if (sent.isNotEmpty()) {
-                Text("Sent messages", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.try_sent), style = MaterialTheme.typography.labelLarge)
                 sent.forEach { Text("• $it", style = MaterialTheme.typography.bodyMedium) }
             }
             TextButton(onClick = {
@@ -207,7 +207,7 @@ fun TryItScreen(modifier: Modifier) {
                 send = ""
                 lastAction = null
                 sent.clear()
-            }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Clear all fields") }
+            }, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.try_clear_all)) }
         }
     }
 }

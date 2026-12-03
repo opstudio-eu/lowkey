@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Lowkey</string>
-    <string name="ime_name">Lowkey Keyboard</string>
+    <string name="app_name" translatable="false">Lowkey</string>
+    <string name="ime_name" translatable="false">Lowkey Keyboard</string>
 </resources>

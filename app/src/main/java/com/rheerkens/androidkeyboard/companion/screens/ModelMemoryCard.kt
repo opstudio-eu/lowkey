@@ -12,9 +12,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rheerkens.androidkeyboard.AppGraph
+import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.models.ModelCatalog
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 
@@ -38,16 +40,19 @@ fun ModelMemoryCard(modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(
                     when {
-                        memory.inUse -> "${model?.name ?: "Model"} in use"
-                        model != null -> "${model.name} loaded in memory"
-                        else -> "No model loaded in memory"
+                        memory.inUse && model != null -> stringResource(R.string.voice_memory_in_use, model.name)
+                        memory.inUse -> stringResource(R.string.voice_memory_active)
+                        model != null -> stringResource(R.string.voice_memory_loaded, model.name)
+                        else -> stringResource(R.string.voice_memory_empty)
                     },
                     style = MaterialTheme.typography.labelLarge,
                 )
                 Text(
-                    if (model == null) "Loads when you dictate. Downloads stay installed."
-                    else if (memory.inUse) "Recording and transcription stay protected."
-                    else "Ready for your next dictation.",
+                    stringResource(when {
+                        memory.inUse -> R.string.voice_memory_busy
+                        model == null -> R.string.voice_memory_load_on_use
+                        else -> R.string.voice_memory_ready
+                    }),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

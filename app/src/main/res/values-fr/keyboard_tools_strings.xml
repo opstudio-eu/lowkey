@@ -1,0 +1,17 @@
+<resources>
+    <string name="tools_size">Taille et position</string>
+    <string name="tools_one_handed">Une main</string>
+    <string name="tools_floating">Flottant</string>
+    <string name="tools_split">Scindé</string>
+    <string name="tools_show">Afficher le clavier</string>
+    <string name="tools_voice_model">Modèle vocal</string>
+    <string name="tools_choose_model">Choisir un modèle</string>
+    <string name="tools_wider_required">Écran plus large requis</string>
+    <string name="tools_wide_only">Écran large</string>
+    <string name="tools_normal">%1$s, touchez pour revenir au clavier normal</string>
+    <string name="tools_select_all">Tout sélectionner</string>
+    <string name="tools_cut">Couper</string>
+    <string name="tools_copy">Copier</string>
+    <string name="tools_paste">Coller</string>
+    <string name="tools_undo">Annuler</string>
+</resources>

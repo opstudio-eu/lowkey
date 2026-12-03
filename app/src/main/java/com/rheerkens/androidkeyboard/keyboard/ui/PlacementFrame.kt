@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -124,8 +127,8 @@ private fun KeyboardFrame(state: KeyboardUiState, clock: () -> Long, actions: Ke
                     }) {
                     @Composable fun SideControls() {
                         Column(Modifier.width(rail.dp).fillMaxHeight(), verticalArrangement = Arrangement.Center) {
-                            StripIconButton(SlimIcons.Move, "Switch one-handed side") { save(placement.copy(rightHand = !placement.rightHand)) }
-                            StripIconButton(SlimIcons.Resize, "Use full-width keyboard") { save(placement.copy(mode = PlacementMode.NORMAL, automatic = false)) }
+                            StripIconButton(SlimIcons.Move, stringResource(R.string.key_one_handed_side)) { save(placement.copy(rightHand = !placement.rightHand)) }
+                            StripIconButton(SlimIcons.Resize, stringResource(R.string.key_full_width)) { save(placement.copy(mode = PlacementMode.NORMAL, automatic = false)) }
                         }
                     }
                     if (leftRail) SideControls()
@@ -139,9 +142,9 @@ private fun KeyboardFrame(state: KeyboardUiState, clock: () -> Long, actions: Ke
                             if (editing) ResizeOverlay(placement, frame, width, height, state.keyRows, { draft = it }, ::save) { editing = false }
                         }
                         if (floatingHandle) {
-                            PlacementDragTarget("Move floating keyboard", Modifier.fillMaxWidth().height(24.dp),
+                            PlacementDragTarget(stringResource(R.string.resize_move_floating), Modifier.fillMaxWidth().height(24.dp),
                                 placement, { base, delta -> base.move(width, height, delta.x, delta.y, state.keyRows) }, { draft = it }, ::save,
-                                movements = moveActions)
+                                movements = moveActions())
                         }
                     }
                     if (rail > 0f && !leftRail) SideControls()
@@ -158,50 +161,61 @@ private fun ResizeOverlay(placement: KeyboardPlacement, frame: PlacementFrame, w
     val floating = frame.mode == PlacementMode.FLOATING
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)).border(2.dp, c.enter, RoundedCornerShape(12.dp))
         .pointerInput(Unit) { detectTapGestures {} }) {
-        PlacementDragTarget("Resize top edge", Modifier.align(Alignment.TopCenter).size(48.dp, 28.dp), placement,
+        PlacementDragTarget(stringResource(R.string.resize_top), Modifier.align(Alignment.TopCenter).size(48.dp, 28.dp), placement,
             { base, delta -> base.resizeVertical(width, height, delta.y, false, rows) }, preview, save)
-        PlacementDragTarget("Resize bottom edge", Modifier.align(Alignment.BottomCenter).size(48.dp, 28.dp), placement,
+        PlacementDragTarget(stringResource(R.string.resize_bottom), Modifier.align(Alignment.BottomCenter).size(48.dp, 28.dp), placement,
             { base, delta -> base.resizeVertical(width, height, delta.y, true, rows) }, preview, save,
-            movements = listOf("Increase" to Offset(0f, 8f), "Decrease" to Offset(0f, -8f)))
+            movements = resizeActions(Offset(0f, 8f), Offset(0f, -8f)))
         if (frame.mode == PlacementMode.NORMAL || floating) {
             for (left in listOf(true, false)) {
-                PlacementDragTarget(if (left) "Resize left edge" else "Resize right edge",
+                PlacementDragTarget(if (left) stringResource(R.string.resize_left) else stringResource(R.string.resize_right),
                     Modifier.align(if (left) Alignment.CenterStart else Alignment.CenterEnd).size(28.dp, 48.dp), placement,
                     { base, delta -> base.resizeWidth(width, height, delta.x, fromLeft = left) }, preview, save,
-                    movements = listOf("Increase" to Offset(if (left) -8f else 8f, 0f), "Decrease" to Offset(if (left) 8f else -8f, 0f)))
+                    movements = resizeActions(Offset(if (left) -8f else 8f, 0f), Offset(if (left) 8f else -8f, 0f)))
             }
         } else if (frame.mode == PlacementMode.ONE_HANDED) {
             val right = floating || !placement.rightHand
-            PlacementDragTarget("Resize keyboard width", Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).size(28.dp, 48.dp), placement,
+            PlacementDragTarget(stringResource(R.string.resize_width), Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).size(28.dp, 48.dp), placement,
                 { base, delta -> base.resizeWidth(width, height, delta.x) }, preview, save,
-                movements = listOf("Increase" to Offset(if (right) 8f else -8f, 0f), "Decrease" to Offset(if (right) -8f else 8f, 0f)))
+                movements = resizeActions(Offset(if (right) 8f else -8f, 0f), Offset(if (right) -8f else 8f, 0f)))
         }
         if (frame.mode == PlacementMode.SPLIT) {
-            PlacementDragTarget("Resize split gap", Modifier.align(Alignment.TopCenter).offset(x = (frame.splitGap / 2f).dp, y = 52.dp).size(28.dp, 40.dp), placement,
+            PlacementDragTarget(stringResource(R.string.resize_gap), Modifier.align(Alignment.TopCenter).offset(x = (frame.splitGap / 2f).dp, y = 52.dp).size(28.dp, 40.dp), placement,
                 { base, delta -> base.copy(splitGap = (frame.splitGap + delta.x * 2f).coerceIn(16f, (width - 360f).coerceAtLeast(16f))) }, preview, save,
-                movements = listOf("Increase" to Offset(8f, 0f), "Decrease" to Offset(-8f, 0f)))
+                movements = resizeActions(Offset(8f, 0f), Offset(-8f, 0f)))
         }
         Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically) {
-            StripIconButton(SlimIcons.Undo, "Reset keyboard size and position") {
+            StripIconButton(SlimIcons.Undo, stringResource(R.string.resize_reset)) {
                 save(KeyboardPlacement(mode = placement.mode, automatic = placement.automatic, rightHand = placement.rightHand))
             }
-            PlacementDragTarget("Move keyboard", Modifier.size(60.dp), placement,
+            PlacementDragTarget(stringResource(R.string.resize_move), Modifier.size(60.dp), placement,
                 { base, delta -> base.move(width, height, delta.x, delta.y, rows) }, preview, save, icon = true,
-                movements = if (floating || frame.mode == PlacementMode.NORMAL) moveActions else moveActions.take(2))
-            StripIconButton(SlimIcons.Check, "Finish changing keyboard size and position", onTap = done)
+                movements = moveActions().let { if (floating || frame.mode == PlacementMode.NORMAL) it else it.take(2) })
+            StripIconButton(SlimIcons.Check, stringResource(R.string.resize_done), onTap = done)
         }
     }
 }
 
-private val moveActions = listOf("Move up" to Offset(0f, -8f), "Move down" to Offset(0f, 8f),
-    "Move left" to Offset(-8f, 0f), "Move right" to Offset(8f, 0f))
+@Composable
+private fun moveActions() = listOf(
+    stringResource(R.string.resize_move_up) to Offset(0f, -8f),
+    stringResource(R.string.resize_move_down) to Offset(0f, 8f),
+    stringResource(R.string.resize_move_left) to Offset(-8f, 0f),
+    stringResource(R.string.resize_move_right) to Offset(8f, 0f),
+)
+
+@Composable
+private fun resizeActions(increase: Offset, decrease: Offset) = listOf(
+    stringResource(R.string.resize_increase) to increase,
+    stringResource(R.string.resize_decrease) to decrease,
+)
 
 /** Accumulate motion from gesture start; recomposition never changes the gesture's baseline. */
 @Composable
 private fun PlacementDragTarget(label: String, modifier: Modifier, value: KeyboardPlacement,
     transform: (KeyboardPlacement, Offset) -> KeyboardPlacement, preview: (KeyboardPlacement?) -> Unit,
     save: (KeyboardPlacement) -> Unit, icon: Boolean = false,
-    movements: List<Pair<String, Offset>> = listOf("Increase" to Offset(0f, -8f), "Decrease" to Offset(0f, 8f))) {
+    movements: List<Pair<String, Offset>> = resizeActions(Offset(0f, -8f), Offset(0f, 8f))) {
     val density = LocalDensity.current.density
     val latestValue by rememberUpdatedState(value)
     val latestTransform by rememberUpdatedState(transform)

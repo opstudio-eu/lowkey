@@ -32,6 +32,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.onClick
@@ -94,6 +96,7 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
     val density = LocalDensity.current
     val popup = menu.popup
     if (menu.sticky) {
+        val closeLabel = stringResource(R.string.language_menu_close)
         DisposableEffect(state, actions) {
             actions.onMenuBackHandler { state.close(); true }
             onDispose { actions.onMenuBackHandler(null) }
@@ -109,17 +112,15 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
                     }
                 }
                 .semantics {
-                    contentDescription = "Close keyboard languages"
+                    contentDescription = closeLabel
                     onClick { state.close(); true }
                 },
         )
     }
     val shape = RoundedCornerShape(10.dp)
-    fun describe(choice: Int?): String = when {
-        choice == null -> "Slide back to choose a language"
-        choice >= menu.choices.size -> "More keyboard languages in Settings"
-        else -> "Switch to ${menu.choices[choice].fullLabel}"
-    }
+    val title = stringResource(R.string.language_menu_title)
+    val selectedLabel = languageChoiceLabel(menu.selected, menu.choices)
+    val more = stringResource(R.string.language_menu_more)
     Column(
         Modifier
             // The Box would align a right-to-left child to its right edge; the offset is from the left.
@@ -128,9 +129,9 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
             .requiredSize(with(density) { popup.width.toDp() }, with(density) { popup.height.toDp() })
             .shadow(3.dp, shape).background(c.popup, shape).border(1.dp, c.popupBorder, shape)
             .semantics {
-                paneTitle = "Keyboard languages"
+                paneTitle = title
                 dismiss { state.close(); true }
-                if (!menu.sticky) contentDescription = describe(menu.selected)
+                if (!menu.sticky) contentDescription = selectedLabel
             },
     ) {
         for (row in 0 until popup.rows) {
@@ -144,7 +145,8 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
                     }
                     val keyboard = menu.choices.getOrNull(choice)
                     PressTarget(
-                        if (choice == 0 && keyboard != null) "${keyboard.fullLabel}, current" else describe(choice),
+                        if (choice == 0 && keyboard != null) stringResource(R.string.language_menu_current, keyboard.fullLabel)
+                        else languageChoiceLabel(choice, menu.choices),
                         cell,
                         gestureKey = keyboard?.id ?: "more",
                         onDown = actions::onKeyDown,
@@ -168,7 +170,7 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(keyboard?.let(LanguageMenu::code) ?: "…", color = ink, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1)
                                 Text(
-                                    keyboard?.let(LanguageMenu::caption) ?: "More", color = if (on) c.enterInk else c.muted, fontSize = 10.sp,
+                                    keyboard?.let(LanguageMenu::caption) ?: more, color = if (on) c.enterInk else c.muted, fontSize = 10.sp,
                                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
                                 )
                             }
@@ -178,4 +180,11 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
             }
         }
     }
+}
+
+@Composable
+private fun languageChoiceLabel(choice: Int?, keyboards: List<TypingKeyboard>): String = when {
+    choice == null -> stringResource(R.string.language_menu_slide)
+    choice >= keyboards.size -> stringResource(R.string.language_menu_more_settings)
+    else -> stringResource(R.string.language_menu_switch, keyboards[choice].fullLabel)
 }

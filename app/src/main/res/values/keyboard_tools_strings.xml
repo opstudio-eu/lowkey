@@ -1,0 +1,17 @@
+<resources>
+    <string name="tools_size">Size &amp; position</string>
+    <string name="tools_one_handed">One-handed</string>
+    <string name="tools_floating">Floating</string>
+    <string name="tools_split">Split</string>
+    <string name="tools_show">Show keyboard</string>
+    <string name="tools_voice_model">Voice model</string>
+    <string name="tools_choose_model">Choose model</string>
+    <string name="tools_wider_required">Wider screen required</string>
+    <string name="tools_wide_only">Wide only</string>
+    <string name="tools_normal">%1$s, tap for normal keyboard</string>
+    <string name="tools_select_all">Select all</string>
+    <string name="tools_cut">Cut</string>
+    <string name="tools_copy">Copy</string>
+    <string name="tools_paste">Paste</string>
+    <string name="tools_undo">Undo</string>
+</resources>

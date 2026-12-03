@@ -1,0 +1,40 @@
+<resources>
+    <string name="backspace_search">Retour arrière. Touchez pour effacer une lettre de la recherche</string>
+    <string name="backspace_fan">Retour arrière. Touchez pour effacer un caractère. Maintenez ou glissez pour plus d’options : vers le haut efface des mots, puis vers la gauche dans le texte efface à partir du mot sous votre doigt. En haut à gauche insère une espace, à gauche : %1$s</string>
+    <string name="backspace_minimize_hint">Retour arrière. Touchez pour effacer un caractère. Maintenez et glissez vers le haut pour effacer mot par mot, puis vers la gauche dans le champ pour effacer à partir du mot sous votre doigt. Glissez vers le bas pour réduire le clavier</string>
+    <string name="backspace_slider">Retour arrière. Touchez pour effacer un caractère. Maintenez et glissez vers le haut pour effacer mot par mot, ou tout en haut pour effacer tout ce qui précède le curseur</string>
+    <string name="backspace_clear_all">Effacer tout le texte</string>
+    <string name="backspace_before_cursor">Effacer le texte avant le curseur</string>
+    <string name="backspace_minimize">Réduire le clavier</string>
+    <string name="backspace_release_minimize">Relâchez pour réduire</string>
+    <string name="backspace_insert_space">Insérer une espace</string>
+    <string name="backspace_clear_clips">Effacer l’historique du presse-papiers</string>
+    <string name="backspace_undo_clips">Annuler l’effacement de l’historique du presse-papiers</string>
+    <string name="backspace_new_line">Nouvelle ligne</string>
+    <string name="backspace_keyboard_once">Afficher le clavier pour ce champ uniquement</string>
+    <string name="backspace_numbers_once">Afficher les chiffres pour ce champ uniquement</string>
+    <string name="backspace_erase_words">Effacer des mots</string>
+    <string name="backspace_nothing_before">Rien à effacer</string>
+    <string name="backspace_slide_up">Glissez vers le haut</string>
+    <string name="backspace_clear_chip">Tout effacer</string>
+    <string name="backspace_before_chip">Avant le curseur</string>
+    <string name="backspace_release_cancel">Relâchez pour annuler</string>
+    <string name="backspace_finding_words">Recherche des mots…</string>
+    <string name="backspace_nothing_to_delete">Rien à effacer</string>
+    <string name="backspace_unsupported">Non disponible ici</string>
+    <string name="fan_words">Mots</string>
+    <string name="fan_space">Espace</string>
+    <string name="fan_clear_clips">Vider</string>
+    <string name="fan_undo_clear">Rétablir</string>
+    <string name="fan_new_line">À la ligne</string>
+    <string name="fan_letters">Lettres</string>
+    <string name="fan_numbers">Chiffres</string>
+    <plurals name="backspace_word_count">
+        <item quantity="one">%1$d mot</item>
+        <item quantity="other">%1$d mots</item>
+    </plurals>
+    <plurals name="backspace_delete_word_count">
+        <item quantity="one">Effacer %1$d mot</item>
+        <item quantity="other">Effacer %1$d mots</item>
+    </plurals>
+</resources>

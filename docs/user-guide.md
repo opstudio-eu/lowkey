@@ -32,7 +32,7 @@ Each language has its own suggestions, autocorrect, layout and accents. Words ty
 
 If Dutch was enabled in an earlier version, where it was built in, it downloads again by itself after the update.
 
-The app interface is currently in English. Keyboard language and voice language are separate choices; changing either does not change the app interface.
+Lowkey’s setup, everyday typing and dictation controls, language and dictionary screens, and update controls are available in English, Dutch and French. Lowkey follows Android’s language unless you choose a different language for Lowkey in Android’s app-language settings (Android 13 or later). Some secondary and experimental screens still include English. Keyboard layout, dictation language and interface language are separate choices.
 
 Android's input-method menu shows one **Lowkey Keyboard** entry. It opens the language and layout selected in Lowkey; it does not list a separate fixed English or Dutch keyboard. Language entries under another keyboard app, such as Gboard, are controlled by that app.
 

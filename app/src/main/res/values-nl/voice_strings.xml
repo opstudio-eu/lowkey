@@ -1,0 +1,47 @@
+<resources>
+    <string name="voice_note_cancelled">Geannuleerd</string>
+    <string name="voice_note_failed">Dicteren mislukt · %1$s</string>
+    <string name="voice_note_ready_to_type">Klaar om te typen</string>
+    <string name="voice_note_crash_named">%1$s stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>
+    <string name="voice_note_crash">Het model stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>
+    <string name="voice_note_with_rules">%1$s · %2$s</string>
+    <string name="voice_stop_off">Uit</string>
+    <string name="voice_stop_after_seconds">%1$d s</string>
+    <string name="voice_memory_release">Vrijgeven na dicteren</string>
+    <string name="voice_memory_until_closed">Tot de app sluit</string>
+    <string name="voice_memory_details_body">De tijd begint te lopen zodra het dicteren stopt, ook als het toetsenbord open is. Bij weinig geheugen kan Android het model eerder vrijgeven. Bij het sluiten van de app wordt het altijd vrijgegeven.</string>
+    <string name="voice_memory_in_use">%1$s in gebruik</string>
+    <string name="voice_memory_active">Model in gebruik</string>
+    <string name="voice_memory_loaded">%1$s geladen in het geheugen</string>
+    <string name="voice_memory_empty">Geen model in het geheugen</string>
+    <string name="voice_memory_load_on_use">Het model laadt zodra je dicteert. Downloads blijven geïnstalleerd.</string>
+    <string name="voice_memory_busy">Opname en transcriptie worden niet onderbroken.</string>
+    <string name="voice_memory_ready">Klaar voor je volgende dictaat.</string>
+    <plurals name="voice_note_cancelled_words">
+        <item quantity="one">Geannuleerd · %1$d woord verwijderd</item>
+        <item quantity="other">Geannuleerd · %1$d woorden verwijderd</item>
+    </plurals>
+    <plurals name="voice_note_left_in_field">
+        <item quantity="one">Gestopt · %1$d woord bleef in het veld</item>
+        <item quantity="other">Gestopt · %1$d woorden bleven in het veld</item>
+    </plurals>
+    <plurals name="voice_note_word_count">
+        <item quantity="one">%1$d woord</item>
+        <item quantity="other">%1$d woorden</item>
+    </plurals>
+    <plurals name="voice_note_rules">
+        <item quantity="one">%1$d regel</item>
+        <item quantity="other">%1$d regels</item>
+    </plurals>
+    <plurals name="voice_memory_seconds">
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="other">%1$d seconden</item>
+    </plurals>
+    <plurals name="voice_memory_minutes">
+        <item quantity="one">%1$d minuut</item>
+        <item quantity="other">%1$d minuten</item>
+    </plurals>
+    <string name="voice_entry">Overschakelen naar dicteren</string>
+    <string name="voice_entry_no_model">Geen model geselecteerd</string>
+    <string name="voice_entry_ready">Klaar</string>
+</resources>
