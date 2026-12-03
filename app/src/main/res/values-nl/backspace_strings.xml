@@ -1,0 +1,40 @@
+<resources>
+    <string name="backspace_search">Backspace. Tik om een letter van de zoekopdracht te wissen</string>
+    <string name="backspace_fan">Backspace. Tik om een teken te wissen. Houd ingedrukt of sleep voor meer: omhoog wist woorden, daarna naar links in de tekst wist vanaf het woord onder je vinger. Linksboven typt een spatie, links is %1$s</string>
+    <string name="backspace_minimize_hint">Backspace. Tik om een teken te wissen. Houd ingedrukt en schuif omhoog om woorden te wissen, daarna naar links in de tekst om vanaf het woord onder je vinger te wissen. Schuif omlaag om het toetsenbord te verkleinen</string>
+    <string name="backspace_slider">Backspace. Tik om een teken te wissen. Houd ingedrukt en schuif omhoog om woorden te wissen, of helemaal naar boven om alles vóór de cursor te wissen</string>
+    <string name="backspace_clear_all">Alle tekst wissen</string>
+    <string name="backspace_before_cursor">Tekst vóór de cursor wissen</string>
+    <string name="backspace_minimize">Toetsenbord verkleinen</string>
+    <string name="backspace_release_minimize">Laat los om te verkleinen</string>
+    <string name="backspace_insert_space">Spatie invoegen</string>
+    <string name="backspace_clear_clips">Klembordgeschiedenis wissen</string>
+    <string name="backspace_undo_clips">Wissen van het klembord ongedaan maken</string>
+    <string name="backspace_new_line">Nieuwe regel</string>
+    <string name="backspace_keyboard_once">Toetsenbord alleen voor dit veld tonen</string>
+    <string name="backspace_numbers_once">Cijfertoetsen alleen voor dit veld tonen</string>
+    <string name="backspace_erase_words">Woorden wissen</string>
+    <string name="backspace_nothing_before">Niets te wissen</string>
+    <string name="backspace_slide_up">Veeg omhoog</string>
+    <string name="backspace_clear_chip">Wis alles</string>
+    <string name="backspace_before_chip">Vóór de cursor</string>
+    <string name="backspace_release_cancel">Laat los om te annuleren</string>
+    <string name="backspace_finding_words">Woorden zoeken…</string>
+    <string name="backspace_nothing_to_delete">Niets om te wissen</string>
+    <string name="backspace_unsupported">Hier niet ondersteund</string>
+    <string name="fan_words">Woorden</string>
+    <string name="fan_space">Spatie</string>
+    <string name="fan_clear_clips">Wis\nclips</string>
+    <string name="fan_undo_clear">Herstel</string>
+    <string name="fan_new_line">Nieuwe\nregel</string>
+    <string name="fan_letters">Letters</string>
+    <string name="fan_numbers">Cijfers</string>
+    <plurals name="backspace_word_count">
+        <item quantity="one">%1$d woord</item>
+        <item quantity="other">%1$d woorden</item>
+    </plurals>
+    <plurals name="backspace_delete_word_count">
+        <item quantity="one">Wis %1$d woord</item>
+        <item quantity="other">Wis %1$d woorden</item>
+    </plurals>
+</resources>

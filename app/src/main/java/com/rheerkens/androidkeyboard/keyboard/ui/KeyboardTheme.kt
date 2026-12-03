@@ -1,6 +1,8 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.graphics.Color
 import com.rheerkens.androidkeyboard.companion.theme.AA_NON_TEXT
 import com.rheerkens.androidkeyboard.companion.theme.AA_TEXT
@@ -11,12 +13,12 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** The five colours a custom keyboard theme is made of. */
-enum class SeedRole(val label: String) {
-    BACKGROUND("Background"),
-    KEYS("Keys"),
-    FUNCTION_KEYS("Function keys"),
-    TEXT("Text"),
-    ACCENT("Accent"),
+enum class SeedRole(@StringRes val labelResource: Int) {
+    BACKGROUND(R.string.theme_seed_background),
+    KEYS(R.string.theme_seed_keys),
+    FUNCTION_KEYS(R.string.theme_seed_function_keys),
+    TEXT(R.string.theme_seed_text),
+    ACCENT(R.string.theme_seed_accent),
 }
 
 /** A custom keyboard palette's five opaque colours; [deriveKeyboardColors] fills in the rest. */

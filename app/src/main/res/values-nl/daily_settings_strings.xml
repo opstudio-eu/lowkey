@@ -1,0 +1,35 @@
+<resources>
+    <string name="settings_clipboard_group">Klembord</string>
+    <string name="settings_keep_clips">Gekopieerde items bewaren</string>
+    <string name="settings_keep_clips_info">Vanaf het kopiëren of de laatste plakactie. Niets uit wachtwoordvelden of privévelden wordt bewaard.</string>
+    <string name="settings_clip_expire_restart_info">Bewaard totdat Android het toetsenbord stopt</string>
+    <string name="settings_clip_expire_info">Daarna gewist, ook afbeeldingen</string>
+    <string name="settings_clip_expire_ten">10 minuten</string>
+    <string name="settings_clip_expire_hour">1 uur</string>
+    <string name="settings_clip_expire_day">1 dag</string>
+    <string name="settings_clip_expire_restart">Tot het toetsenbord herstart</string>
+    <string name="settings_screenshots">Recente schermafbeeldingen</string>
+    <string name="settings_screenshots_info">Toon schermafbeeldingen van de afgelopen dag naast gekopieerde items.</string>
+    <string name="settings_screenshots_permission">Hiervoor is toegang tot alle foto’s nodig.</string>
+    <string name="settings_image_editor">Afbeeldingsbewerker</string>
+    <string name="settings_magnifier">Positie van het vergrootglas</string>
+    <string name="settings_magnifier_info">Waar het vergrootglas staat tijdens het tekenen</string>
+    <string name="settings_magnifier_top">Boven</string>
+    <string name="settings_magnifier_left">Links</string>
+    <string name="settings_magnifier_right">Rechts</string>
+    <string name="settings_magnifier_top_info">Buiten het bereik van beide handen</string>
+    <string name="settings_magnifier_left_info">Voor tekenen met de rechterhand</string>
+    <string name="settings_magnifier_right_info">Voor tekenen met de linkerhand</string>
+    <string name="settings_theme">Thema</string>
+    <string name="settings_theme_info">Voor de app en het toetsenbord</string>
+    <string name="settings_theme_system_info">Volgt het donkere thema van je toestel</string>
+    <string name="settings_theme_custom_info">Aangepaste kleuren</string>
+    <string name="settings_theme_standard_info">Standaardkleuren, volgens het app-thema</string>
+    <string name="settings_number_shaded">Cijferrij met eigen kleur</string>
+    <string name="settings_number_shaded_custom">Onderscheidt de cijferrij van de letters met de kleur Cijferrij in Geavanceerde kleuren</string>
+    <string name="settings_number_shaded_standard">Geeft de cijferrij de kleur van de functietoetsen, zodat ze opvalt tussen de letters</string>
+    <string name="settings_backup">Back-up</string>
+    <string name="settings_export">Woorden en instellingen exporteren</string>
+    <string name="settings_import">Woorden en instellingen importeren</string>
+    <string name="settings_backup_info">Je opgeslagen woorden, dicteerregels en instellingen in één bestand dat je zelf bewaart. Woordenlijsten en spraakmodellen worden opnieuw gedownload.</string>
+</resources>

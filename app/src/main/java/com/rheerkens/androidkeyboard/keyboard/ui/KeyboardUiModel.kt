@@ -1,5 +1,9 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
+
 import com.rheerkens.androidkeyboard.dictionary.Suggestion
 import android.graphics.Bitmap
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
@@ -10,6 +14,23 @@ import com.rheerkens.androidkeyboard.keyboard.Key
 import com.rheerkens.androidkeyboard.keyboard.TypingKeyboard
 
 /** What the Enter key does in the current editor. */
+@Composable
+internal fun EnterKind.localizedLabel(): String? = when (this) {
+    EnterKind.NEWLINE -> null
+    EnterKind.GO -> stringResource(R.string.key_go)
+    EnterKind.SEND -> stringResource(R.string.key_send)
+    EnterKind.SEARCH -> stringResource(R.string.key_search)
+    EnterKind.NEXT -> stringResource(R.string.key_next)
+    EnterKind.DONE -> stringResource(R.string.ui_done)
+    EnterKind.PREVIOUS -> stringResource(R.string.key_previous)
+    EnterKind.CREATE, EnterKind.CREATE_EMPTY -> stringResource(R.string.key_create)
+    EnterKind.ADD_KEY -> stringResource(R.string.key_add_key)
+    EnterKind.ADD_SERVER -> stringResource(R.string.key_add_server)
+    EnterKind.FIX_SERVER -> stringResource(R.string.key_fix_server)
+    EnterKind.FIX_KEY -> stringResource(R.string.key_fix_key)
+    EnterKind.FIX_TOKEN -> stringResource(R.string.key_fix_token)
+}
+
 enum class EnterKind(val label: String?) {
     NEWLINE(null), GO("Go"), SEND("Send"), SEARCH("Search"), NEXT("Next"), DONE("Done"), PREVIOUS("Prev"),
     /** In the image prompt window: Enter creates the image. */

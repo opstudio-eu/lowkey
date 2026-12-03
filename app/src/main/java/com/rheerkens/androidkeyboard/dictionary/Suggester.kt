@@ -50,6 +50,11 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
     @JvmOverloads
     fun suggest(typed: String, terms: List<PersonalTerm>, limit: Int = 3,
         checkActive: () -> Unit = {}): List<Suggestion> {
+        if ('’' in typed) {
+            return suggest(typed.replace('’', '\''), terms, limit, checkActive).map {
+                if (it.isPersonal) it else it.copy(text = it.text.replace('\'', '’'))
+            }
+        }
         checkActive()
         val newestFirst = terms.sortedByDescending { it.addedAt }
         if (typed.isEmpty()) {
@@ -77,6 +82,25 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
         // Explicit safe corrections and contractions (`cant` → `can't`, `its` → `it's`) must
         // survive prefix completions.
         lexicons.mapNotNull { it.whitelist[lower] }.forEach { add(Suggestion(matchCase(typed, it))) }
+        // Short words don't go through spelling-distance search. Offer an accented form as a
+        // tap target, but don't decide whether an ambiguous word like "ou" should become "où".
+        if (lower.length <= 2 && lower.all(Char::isLetter)) {
+            run {
+                val lex = lexicons.first()
+                val folded = lex.folding.fold(lower)
+                var best: String? = null
+                var frequency = -1
+                lex.forEachAccentedForm(folded) { word, normalized, count ->
+                    if (word.firstOrNull()?.isLowerCase() == true && normalized != lower &&
+                        normalized.length == lower.length && count > frequency &&
+                        lower.indices.all { i -> lower[i] == folded[i] || lower[i] == normalized[i] }) {
+                        best = word
+                        frequency = count
+                    }
+                }
+                best?.let { add(Suggestion(matchCase(typed, it))) }
+            }
+        }
         if (Corrector.looksLikeAWord(typed)) {
             interleave(lexicons.map { lex -> Corrector.apostropheForms(typed, lex).map { it.first } })
                 .forEach { add(Suggestion(it)) }
@@ -127,6 +151,9 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
         checkActive()
         if (terms.any { it.text == word }) return null
         terms.firstOrNull { it.text.equals(word, ignoreCase = true) }?.let { return it.text }
+        if ('’' in word) {
+            return decide(word.replace('’', '\''), terms, atSentenceStart, search, checkActive)?.replace('\'', '’')
+        }
         // Missing words in a temporary fallback list must not look like foreign-language typos.
         if (!dictionariesReady) return null
         val lex = lexicon()
@@ -192,7 +219,7 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
         val lexicons = listOf(lexicon()) + secondaryLexicons()
         if (lexicons.size < 2 || before.isEmpty()) return 0
         val words = CONTEXT_WORD.findAll(before).map { it.value }.toList()
-            .let { if (before.last().isLetter() || before.last() == '\'') it.dropLast(1) else it }
+            .let { if (before.last().isLetter() || before.last() == '\'' || before.last() == '’') it.dropLast(1) else it }
         val votes = IntArray(lexicons.size)
         for (word in words.takeLast(CONTEXT_WORDS)) {
             if (word.length < 2) continue
@@ -258,7 +285,7 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
          */
         private const val VOTE_MARGIN = 40
 
-        private val CONTEXT_WORD = Regex("""[\p{L}']+""")
+        private val CONTEXT_WORD = Regex("""[\p{L}'’]+""")
         /**
          * Score a whole-word fix needs to win over reading the word as a compound. Up to 2 every
          * swapped-letter slip of a long Dutch word was still fixed and no compound of two common

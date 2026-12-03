@@ -39,9 +39,9 @@ class ThemeTest {
     fun schemesUseTheBrandColours() {
         assertTrue(DarkScheme.isDark)
         assertFalse(LightScheme.isDark)
-        assertEquals(Brand.Blue, LightScheme.primary)
-        assertEquals(Brand.Light, LightScheme.background)
-        assertEquals(Brand.Dark, LightScheme.onBackground)
+        assertEquals(Brand.Deep, LightScheme.primary)
+        assertEquals(Brand.Paper, LightScheme.background)
+        assertEquals(Brand.Ink, LightScheme.onBackground)
         assertEquals(Brand.LightBlue, DarkScheme.primary)
         assertEquals(Brand.Dark, DarkScheme.background)
         assertEquals(Brand.Dark, DarkScheme.onPrimary)
@@ -52,6 +52,13 @@ class ThemeTest {
 
     @Test
     fun darkSchemeTextMeetsWcagAa() = assertReadable("dark", DarkScheme)
+
+    @Test
+    fun brandedHeaderAndSetupActionMeetContrastThresholds() {
+        assertTrue(contrast(Brand.Paper, Brand.Deep) >= AA_TEXT)
+        assertTrue(contrast(Brand.Dark, Brand.LightBlue) >= AA_TEXT)
+        assertTrue(contrast(Brand.Sky, Brand.Deep) >= AA_NON_TEXT)
+    }
 
     /** Every text colour on every surface the companion screens put it on. */
     private fun assertReadable(name: String, s: ColorScheme) {

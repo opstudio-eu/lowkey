@@ -135,7 +135,10 @@ class Lexicon private constructor(
     }
 
     /** The most frequent word whose lowercase form is [lower] (the first on a tie), or -1. */
-    private fun find(lower: String): Int {
+    private fun find(lower: String): Int =
+        findStored(lower).takeIf { it >= 0 } ?: if ('’' in lower) findStored(lower.replace('’', '\'')) else -1
+
+    private fun findStored(lower: String): Int {
         var i = lowerBound(lower, null)
         var best = -1
         while (i < size && compare(i, lower, fold = false) == 0) {
@@ -167,6 +170,10 @@ class Lexicon private constructor(
     /** True if [word] is stored with exactly this spelling, or as a lowercase word it capitalizes. */
     fun containsExact(word: String): Boolean =
         hasSpelling(word) || (word.firstOrNull()?.isUpperCase() == true && hasSpelling(word.lowercase()))
+
+    /** A known lowercase form with no stored title-case spelling that might be a proper name. */
+    fun isCommonLowercaseForm(word: String): Boolean =
+        hasSpelling(word.lowercase()) && !hasSpelling(word)
 
     /**
      * Up to [limit] words starting with [prefix] (case-insensitive), most frequent first. Letters

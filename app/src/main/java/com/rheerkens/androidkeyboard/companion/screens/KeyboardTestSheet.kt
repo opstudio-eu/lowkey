@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -43,6 +45,7 @@ fun KeyboardTestSheet(
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val compact = LocalConfiguration.current.screenHeightDp < 480
+    val testInput = stringResource(R.string.test_input)
     val context = LocalContext.current
     val models by AppGraph.models.state.collectAsStateWithLifecycle()
     var hasMic by remember { mutableStateOf(AppGraph.hasMicPermission(context)) }
@@ -63,21 +66,21 @@ fun KeyboardTestSheet(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(value = draft, onValueChange = onDraftChange,
-                    placeholder = { Text("Type something...") }, maxLines = 2, keyboardOptions = options,
+                    placeholder = { Text(stringResource(R.string.test_placeholder)) }, maxLines = 2, keyboardOptions = options,
                     trailingIcon = {
                         if (draft.text.isNotEmpty()) IconButton(onClick = ::clear) {
-                            Icon(SlimIcons.Trash, "Clear test input")
+                            Icon(SlimIcons.Trash, stringResource(R.string.test_clear))
                         }
                     },
                     modifier = Modifier.weight(1f).focusRequester(focus).testTag("quick_test_input"))
-                IconButton(onClick = onClose) { Icon(SlimIcons.Close, "Close keyboard test") }
+                IconButton(onClick = onClose) { Icon(SlimIcons.Close, stringResource(R.string.test_close)) }
             }
         } else Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Try your keyboard", modifier = Modifier.weight(1f),
+                Text(stringResource(R.string.test_title), modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp, lineHeight = 26.sp))
-                IconButton(onClick = onClose) { Icon(SlimIcons.Close, "Close keyboard test") }
+                IconButton(onClick = onClose) { Icon(SlimIcons.Close, stringResource(R.string.test_close)) }
             }
             val shape = RoundedCornerShape(18.dp)
             Box(Modifier.fillMaxWidth().heightIn(min = 104.dp).background(colors.surfaceContainerLow, shape)
@@ -86,22 +89,22 @@ fun KeyboardTestSheet(
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, fontSize = 17.sp),
                     cursorBrush = SolidColor(colors.primary), keyboardOptions = options, minLines = 2, maxLines = 5,
                     modifier = Modifier.fillMaxWidth().focusRequester(focus).onFocusChanged { focused = it.isFocused }
-                        .semantics { contentDescription = "Test input" }.testTag("quick_test_input"),
+                        .semantics { contentDescription = testInput }.testTag("quick_test_input"),
                     decorationBox = { input ->
                         Box(Modifier.padding(start = 16.dp, end = 56.dp, top = 14.dp, bottom = 44.dp)) {
-                            if (draft.text.isEmpty()) Text("Type something...", style = MaterialTheme.typography.bodyLarge,
+                            if (draft.text.isEmpty()) Text(stringResource(R.string.test_placeholder), style = MaterialTheme.typography.bodyLarge,
                                 color = colors.onSurfaceVariant)
                             input()
                         }
                     })
                 if (draft.text.isNotEmpty()) IconButton(onClick = ::clear, modifier = Modifier.align(Alignment.BottomEnd)) {
-                    Icon(SlimIcons.Trash, "Clear test input", tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                    Icon(SlimIcons.Trash, stringResource(R.string.test_clear), tint = colors.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }
             }
             if (!voiceReady) TextButton(onClick = onSetupVoice, modifier = Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(SlimIcons.Mic, null, Modifier.size(20.dp))
-                    Text("Set up voice for a cleaner experience", Modifier.weight(1f))
+                    Text(stringResource(R.string.test_voice), Modifier.weight(1f))
                     Icon(SlimIcons.ChevronRight, null, Modifier.size(18.dp))
                 }
             }

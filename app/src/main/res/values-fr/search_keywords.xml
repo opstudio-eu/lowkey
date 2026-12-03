@@ -1,0 +1,20 @@
+<resources>
+    <string name="search_theme_keywords">sombre, mode clair, mode nuit, apparence</string>
+    <string name="search_vibration_keywords">vibrer, vibrations, retour haptique</string>
+    <string name="search_clipboard_keywords">coller, copier, historique du presse-papiers</string>
+    <string name="search_backup_keywords">sauvegarde, sauvegarder, exporter</string>
+    <string name="search_restore_keywords">restaurer, rétablir, importer</string>
+    <string name="search_languages_keywords">langue du clavier, ajouter une langue, dispositions</string>
+    <string name="search_voice_keywords">dictée, micro, reconnaissance vocale</string>
+    <string name="search_dictionary_keywords">dictionnaire personnel, mots enregistrés</string>
+    <string name="search_autocorrect_keywords">orthographe, corrections, fautes de frappe</string>
+    <string name="search_layouts_label">Dispositions</string>
+    <string name="search_caps_keywords">majuscules, casse, initiale</string>
+    <string name="search_digits_keywords">chiffres, rangée numérique</string>
+    <string name="search_cursor_keywords">curseur, point de navigation, pavé tactile</string>
+    <string name="search_resize_keywords">taille, hauteur, déplacer le clavier</string>
+    <string name="search_silence_keywords">silence, arrêt automatique</string>
+    <string name="search_memory_keywords">mémoire, garder le modèle chargé</string>
+    <string name="search_gestures_keywords">gestes, tutoriel, entraînement</string>
+    <string name="search_updates_keywords">nouvelle version, mise à niveau</string>
+</resources>

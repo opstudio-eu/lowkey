@@ -1,16 +1,18 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.Color
+import com.rheerkens.androidkeyboard.R
 
 /** How the theme editor groups [ColorRole]s. */
-enum class RoleGroup(val label: String) {
-    BACKGROUND("Background and lines"),
-    KEYS("Keys"),
-    ACCENT("Enter and accent"),
-    TEXT("Suggestions and secondary text"),
-    POPUPS("Popups, pickers and clipboard"),
-    VOICE("Voice"),
-    STATUS("Status and warnings"),
+enum class RoleGroup(@StringRes val labelResource: Int) {
+    BACKGROUND(R.string.theme_group_background),
+    KEYS(R.string.theme_group_keys),
+    ACCENT(R.string.theme_group_accent),
+    TEXT(R.string.theme_group_text),
+    POPUPS(R.string.theme_group_popups),
+    VOICE(R.string.theme_group_voice),
+    STATUS(R.string.theme_group_status),
 }
 
 /**
@@ -21,44 +23,45 @@ enum class RoleGroup(val label: String) {
 enum class ColorRole(
     val group: RoleGroup,
     val label: String,
+    @StringRes val labelResource: Int,
     val seed: SeedRole? = null,
     val read: (KeyboardColors) -> Color,
 ) {
-    BACKGROUND(RoleGroup.BACKGROUND, "Background", SeedRole.BACKGROUND, { it.background }),
-    DIVIDER(RoleGroup.BACKGROUND, "Top line", read = { it.divider }),
-    CHIP_DIVIDER(RoleGroup.BACKGROUND, "Suggestion separators", read = { it.chipDivider }),
+    BACKGROUND(RoleGroup.BACKGROUND, "Background", R.string.theme_role_background, SeedRole.BACKGROUND, { it.background }),
+    DIVIDER(RoleGroup.BACKGROUND, "Top line", R.string.theme_role_divider, read = { it.divider }),
+    CHIP_DIVIDER(RoleGroup.BACKGROUND, "Suggestion separators", R.string.theme_role_chip_divider, read = { it.chipDivider }),
 
-    KEY(RoleGroup.KEYS, "Keys", SeedRole.KEYS, { it.key }),
-    KEY_MOD(RoleGroup.KEYS, "Function keys", SeedRole.FUNCTION_KEYS, { it.keyMod }),
-    NUMBER_KEY(RoleGroup.KEYS, "Number row", read = { it.numberKey }),
-    KEY_PRESSED(RoleGroup.KEYS, "Pressed keys and buttons", read = { it.keyPressed }),
-    KEY_ON(RoleGroup.KEYS, "Active keys (Shift on)", read = { it.keyOn }),
-    KEY_TEXT(RoleGroup.KEYS, "Text and icons", SeedRole.TEXT, { it.keyText }),
-    SPACE_TEXT(RoleGroup.KEYS, "Space bar label", read = { it.spaceText }),
+    KEY(RoleGroup.KEYS, "Keys", R.string.theme_role_key, SeedRole.KEYS, { it.key }),
+    KEY_MOD(RoleGroup.KEYS, "Function keys", R.string.theme_role_key_mod, SeedRole.FUNCTION_KEYS, { it.keyMod }),
+    NUMBER_KEY(RoleGroup.KEYS, "Number row", R.string.theme_role_number_key, read = { it.numberKey }),
+    KEY_PRESSED(RoleGroup.KEYS, "Pressed keys and buttons", R.string.theme_role_key_pressed, read = { it.keyPressed }),
+    KEY_ON(RoleGroup.KEYS, "Active keys (Shift on)", R.string.theme_role_key_on, read = { it.keyOn }),
+    KEY_TEXT(RoleGroup.KEYS, "Text and icons", R.string.theme_role_key_text, SeedRole.TEXT, { it.keyText }),
+    SPACE_TEXT(RoleGroup.KEYS, "Space bar label", R.string.theme_role_space_text, read = { it.spaceText }),
 
-    ENTER(RoleGroup.ACCENT, "Accent and Enter", SeedRole.ACCENT, { it.enter }),
-    ENTER_PRESSED(RoleGroup.ACCENT, "Pressed Enter", read = { it.enterPressed }),
-    ENTER_INK(RoleGroup.ACCENT, "Text and icons on the accent", read = { it.enterInk }),
+    ENTER(RoleGroup.ACCENT, "Accent and Enter", R.string.theme_role_enter, SeedRole.ACCENT, { it.enter }),
+    ENTER_PRESSED(RoleGroup.ACCENT, "Pressed Enter", R.string.theme_role_enter_pressed, read = { it.enterPressed }),
+    ENTER_INK(RoleGroup.ACCENT, "Text and icons on the accent", R.string.theme_role_enter_ink, read = { it.enterInk }),
 
-    CHIP_TEXT(RoleGroup.TEXT, "Suggestions", read = { it.chipText }),
-    CHIP_SAVED(RoleGroup.TEXT, "Saved and best suggestion", read = { it.chipSaved }),
-    MUTED(RoleGroup.TEXT, "Secondary text, hints and small icons", read = { it.muted }),
+    CHIP_TEXT(RoleGroup.TEXT, "Suggestions", R.string.theme_role_chip_text, read = { it.chipText }),
+    CHIP_SAVED(RoleGroup.TEXT, "Saved and best suggestion", R.string.theme_role_chip_saved, read = { it.chipSaved }),
+    MUTED(RoleGroup.TEXT, "Secondary text, hints and small icons", R.string.theme_role_muted, read = { it.muted }),
 
-    POPUP(RoleGroup.POPUPS, "Popups, pickers and clipboard previews", read = { it.popup }),
-    POPUP_BORDER(RoleGroup.POPUPS, "Popup borders and separators", read = { it.popupBorder }),
+    POPUP(RoleGroup.POPUPS, "Popups, pickers and clipboard previews", R.string.theme_role_popup, read = { it.popup }),
+    POPUP_BORDER(RoleGroup.POPUPS, "Popup borders and separators", R.string.theme_role_popup_border, read = { it.popupBorder }),
 
-    PILL(RoleGroup.VOICE, "Model button", read = { it.pill }),
-    BUSY(RoleGroup.VOICE, "Busy button and progress track", read = { it.busy }),
-    TOGGLE_VOICE_BG(RoleGroup.VOICE, "Keyboard button", read = { it.toggleVoiceBg }),
-    TOGGLE_VOICE_RING(RoleGroup.VOICE, "Keyboard button border", read = { it.toggleVoiceRing }),
-    STOP(RoleGroup.VOICE, "Stop button", read = { it.stop }),
-    STOP_PRESSED(RoleGroup.VOICE, "Pressed Stop button", read = { it.stopPressed }),
-    STOP_INK(RoleGroup.VOICE, "Stop icon and text", read = { it.stopInk }),
+    PILL(RoleGroup.VOICE, "Model button", R.string.theme_role_pill, read = { it.pill }),
+    BUSY(RoleGroup.VOICE, "Busy button and progress track", R.string.theme_role_busy, read = { it.busy }),
+    TOGGLE_VOICE_BG(RoleGroup.VOICE, "Keyboard button", R.string.theme_role_toggle_voice_bg, read = { it.toggleVoiceBg }),
+    TOGGLE_VOICE_RING(RoleGroup.VOICE, "Keyboard button border", R.string.theme_role_toggle_voice_ring, read = { it.toggleVoiceRing }),
+    STOP(RoleGroup.VOICE, "Stop button", R.string.theme_role_stop, read = { it.stop }),
+    STOP_PRESSED(RoleGroup.VOICE, "Pressed Stop button", R.string.theme_role_stop_pressed, read = { it.stopPressed }),
+    STOP_INK(RoleGroup.VOICE, "Stop icon and text", R.string.theme_role_stop_ink, read = { it.stopInk }),
 
-    GREEN(RoleGroup.STATUS, "Ready: level meter, model dot and checks", read = { it.green }),
-    AMBER(RoleGroup.STATUS, "Warnings and missing model", read = { it.amber }),
-    DANGER(RoleGroup.STATUS, "Delete-all zone and Clear clipboard", read = { it.danger }),
-    DANGER_INK(RoleGroup.STATUS, "Delete-all label", read = { it.dangerInk }),
+    GREEN(RoleGroup.STATUS, "Ready: level meter, model dot and checks", R.string.theme_role_green, read = { it.green }),
+    AMBER(RoleGroup.STATUS, "Warnings and missing model", R.string.theme_role_amber, read = { it.amber }),
+    DANGER(RoleGroup.STATUS, "Delete-all zone and Clear clipboard", R.string.theme_role_danger, read = { it.danger }),
+    DANGER_INK(RoleGroup.STATUS, "Delete-all label", R.string.theme_role_danger_ink, read = { it.dangerInk }),
     ;
 
     /** Stable name in saved preferences. */

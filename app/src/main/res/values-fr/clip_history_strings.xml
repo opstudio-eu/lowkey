@@ -1,0 +1,10 @@
+<resources>
+    <string name="clip_paste_text">Coller le texte copié : %1$s</string>
+    <string name="clip_paste_image">Coller l’image copiée</string>
+    <string name="clip_paste_screenshot">Coller la capture d’écran</string>
+    <string name="clip_image_unsupported">Image copiée. Ce champ n’accepte pas les images</string>
+    <string name="clip_screenshot_unsupported">Capture d’écran. Ce champ n’accepte pas les images</string>
+    <string name="clip_preview">Aperçu</string>
+    <string name="clip_release_edit">Relâchez pour modifier</string>
+    <string name="clip_slide_edit">↑ Glissez vers le haut pour modifier</string>
+</resources>

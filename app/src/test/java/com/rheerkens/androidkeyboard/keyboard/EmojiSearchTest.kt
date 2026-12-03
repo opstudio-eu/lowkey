@@ -6,7 +6,7 @@ import java.io.File
 
 class EmojiSearchTest {
     private val catalog by lazy {
-        val annotations = listOf("en", "nl").associateWith {
+        val annotations = listOf("en", "nl", "fr").associateWith {
             EmojiAnnotations.parse(File("src/main/assets/emoji/keywords-$it.txt").readText())
         }
         EmojiCatalog.parse(File("src/main/assets/emoji/emoji-test.txt").readText()).withAnnotations(annotations)
@@ -14,6 +14,23 @@ class EmojiSearchTest {
 
     private fun find(query: String, vararg languages: String) =
         catalog.search.search(query, languages.toList().ifEmpty { listOf("en_US") }).map { it.value }
+
+    @Test fun frenchSearchAndSuggestionsUseFrenchWhenEnabled() {
+        assertEquals("🚲", find("vélo", "fr").first())
+        assertEquals("🚲", find("velo", "fr").first())
+        assertTrue("🚲" !in find("vélo", "en_US", "nl"))
+        assertEquals("🙏", EmojiSuggestions.suggest("merci", listOf("fr"), catalog)?.text)
+        for (word in listOf("jean", "porte", "lit", "bois", "reçu", "pile")) {
+            assertNull(word, EmojiSuggestions.suggest(word, listOf("en_US", "fr"), catalog))
+        }
+    }
+
+    @Test fun spokenNamesFollowTheInterfaceLanguageWithAUnicodeFallback() {
+        val item = catalog.find("🚲")!!
+        assertEquals("vélo", catalog.displayName(item, "fr"))
+        assertEquals("fiets", catalog.displayName(item, "nl"))
+        assertEquals(item.name, catalog.displayName(item, "und"))
+    }
 
     @Test fun aWholeNameComesFirst() {
         assertEquals("🍕", find("pizza").first())

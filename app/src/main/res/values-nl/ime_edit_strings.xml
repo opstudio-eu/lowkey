@@ -1,0 +1,12 @@
+<resources>
+    <string name="ime_edit_unsupported">Dit veld ondersteunt deze bewerking niet</string>
+    <string name="ime_attach_failed">Deze app aanvaardde de afbeelding niet · ze staat op het klembord</string>
+    <string name="ime_clear_failed">Deze app kon het veld niet leegmaken</string>
+    <string name="ime_deselect_first">Maak eerst de tekstselectie ongedaan</string>
+    <string name="ime_nothing_before_cursor">Niets vóór de cursor</string>
+    <string name="ime_deleted_before_cursor">Alles vóór de cursor gewist</string>
+    <string name="ime_delete_failed">Deze app kon de tekst niet wissen</string>
+    <string name="ime_images_unsupported">Dit veld aanvaardt geen afbeeldingen</string>
+    <string name="ime_clip_paste_failed">Dit item kon niet worden geplakt</string>
+    <string name="ime_screenshot_paste_failed">Deze schermafbeelding kon niet worden geplakt</string>
+</resources>

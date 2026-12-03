@@ -1,0 +1,20 @@
+<resources>
+    <string name="backup_saved">Sauvegarde terminée : %1$s, %2$s et vos réglages.</string>
+    <string name="backup_save_failed">Impossible d’enregistrer la sauvegarde.</string>
+    <string name="backup_added">Ajout : %1$s et %2$s.</string>
+    <string name="backup_restored">Ajout : %1$s et %2$s ; réglages restaurés.</string>
+    <string name="backup_redownload">Téléchargez à nouveau %1$s dans Langues et dispositions.</string>
+    <string name="backup_read_failed">Impossible de lire ce fichier.</string>
+    <string name="models_english_detail">Texte à chaque pause. Anglais uniquement.</string>
+    <string name="models_multilingual_detail">Texte à chaque pause. Détecte la langue ou utilise celle que vous choisissez.</string>
+    <string name="models_distil_detail">Précision d’un grand modèle, plus rapide que Turbo.</string>
+    <string name="models_turbo_detail">Précision proche de Whisper large-v3.</string>
+    <string name="theme_discard_title">Annuler les modifications ?</string>
+    <string name="theme_discard_info">Les modifications du thème n’ont pas été enregistrées.</string>
+    <string name="theme_discard">Abandonner</string>
+    <string name="theme_keep_editing">Continuer à modifier</string>
+    <plurals name="backup_speech_rules">
+        <item quantity="one">%1$d règle de dictée</item>
+        <item quantity="other">%1$d règles de dictée</item>
+    </plurals>
+</resources>

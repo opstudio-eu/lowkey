@@ -1,0 +1,12 @@
+<resources>
+    <string name="ime_edit_unsupported">Ce champ ne permet pas cette action de modification</string>
+    <string name="ime_attach_failed">Cette application n’a pas accepté l’image · elle reste dans le presse-papiers</string>
+    <string name="ime_clear_failed">Cette application n’a pas pu vider le champ</string>
+    <string name="ime_deselect_first">Désélectionnez d’abord le texte</string>
+    <string name="ime_nothing_before_cursor">Rien avant le curseur</string>
+    <string name="ime_deleted_before_cursor">Tout le texte avant le curseur a été effacé</string>
+    <string name="ime_delete_failed">Cette application n’a pas pu effacer le texte</string>
+    <string name="ime_images_unsupported">Ce champ n’accepte pas les images</string>
+    <string name="ime_clip_paste_failed">Impossible de coller cet élément</string>
+    <string name="ime_screenshot_paste_failed">Impossible de coller cette capture d’écran</string>
+</resources>

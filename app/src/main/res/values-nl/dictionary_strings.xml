@@ -1,0 +1,59 @@
+<resources>
+    <string name="dictionary_rules">Dicteerregels</string>
+    <string name="dictionary_add_word">Woord toevoegen</string>
+    <string name="dictionary_no_words">Nog geen woorden</string>
+    <string name="dictionary_words_intro">Voeg namen, merken of termen toe. Suggesties en autocorrectie behouden de exacte spelling en hoofdletters.</string>
+    <string name="dictionary_search">Mijn woorden doorzoeken</string>
+    <string name="dictionary_edit_hint">Suggesties en autocorrectie behouden deze spelling. Tik op een woord om het te bewerken.</string>
+    <string name="dictionary_when_dictating">Bij het dicteren</string>
+    <string name="dictionary_match_case">Spelling van mijn woorden overnemen</string>
+    <string name="dictionary_match_case_info">Gedicteerde tekst neemt de hoofdletters van je opgeslagen woorden over. Het spraakmodel leert hier niet van.</string>
+    <string name="dictionary_add_word_title">Een woord toevoegen</string>
+    <string name="dictionary_edit_word">Woord bewerken</string>
+    <string name="dictionary_duplicate">‘%1$s’ staat al in je woordenlijst.</string>
+    <string name="dictionary_invalid">Voer 1 tot %1$d tekens in.</string>
+    <string name="dictionary_save_failed">Dit woord kon niet worden opgeslagen.</string>
+    <string name="dictionary_delete_word">‘%1$s’ verwijderen?</string>
+    <string name="dictionary_delete_word_info">Suggesties, autocorrectie en dicteren behouden deze spelling niet meer.</string>
+    <string name="dictionary_word_phrase">Woord of zin</string>
+    <string name="dictionary_word_example">bijv. Gradle Wrapper</string>
+    <string name="dictionary_word_limit">Opgeslagen zoals getypt. %1$d/%2$d tekens.</string>
+    <string name="dictionary_rules_off_info">Uit: tekst wordt ingevoegd zoals herkend. Elke regel behoudt zijn instelling.</string>
+    <string name="dictionary_rules_use">Dicteerregels gebruiken</string>
+    <string name="dictionary_rules_info">Vervang na het dicteren wat je zei door hoe je het schrijft. Tijdens het dicteren zie je wat er herkend wordt.</string>
+    <string name="dictionary_add_rule">Regel toevoegen</string>
+    <string name="dictionary_no_rules_yet">Nog geen dicteerregels</string>
+    <string name="dictionary_rules_intro">Een regel zet gesproken woorden om in de gewenste tekst, bijv. view model → ViewModel.</string>
+    <string name="dictionary_rule_spoken">Als je ‘%1$s’ zegt</string>
+    <string name="dictionary_rule_toggle">Regel gebruiken: %1$s wordt %2$s</string>
+    <string name="dictionary_rule_delete_label">Regel %1$s verwijderen</string>
+    <string name="dictionary_rule_delete">Deze regel verwijderen?</string>
+    <string name="dictionary_rule_delete_info">‘%1$s’ wordt ingevoegd zoals herkend, in plaats van ‘%2$s’.</string>
+    <string name="dictionary_rule_add_title">Dicteerregel toevoegen</string>
+    <string name="dictionary_rule_edit_title">Dicteerregel bewerken</string>
+    <string name="dictionary_rule_say">Als je zegt</string>
+    <string name="dictionary_rule_enter_spoken">Vul in wat je zegt.</string>
+    <string name="dictionary_rule_ignore_case">Hoofdletters tellen niet mee bij het zoeken van een overeenkomst.</string>
+    <string name="dictionary_rule_write">Schrijf</string>
+    <string name="dictionary_rule_enter_written">Vul in wat er moet staan.</string>
+    <string name="dictionary_rule_exact">Ingevoegd zoals getypt.</string>
+    <string name="dictionary_no_match">Geen woorden gevonden voor ‘%1$s’</string>
+    <string name="dictionary_no_rules">Geen regels</string>
+    <string name="dictionary_inactive">%1$s · niet actief</string>
+    <string name="dictionary_rules_enabled">%1$s · %2$d ingeschakeld</string>
+    <string name="dictionary_rule_inactive">Aan, maar niet actief zolang dicteerregels uitstaan</string>
+    <string name="dictionary_word_missing">Voer een woord of zin in.</string>
+    <string name="dictionary_word_too_long">Gebruik maximaal %1$d tekens.</string>
+    <plurals name="dictionary_words">
+        <item quantity="one">%1$d woord</item>
+        <item quantity="other">%1$d woorden</item>
+    </plurals>
+    <plurals name="dictionary_matches">
+        <item quantity="one">%1$d resultaat voor ‘%2$s’</item>
+        <item quantity="other">%1$d resultaten voor ‘%2$s’</item>
+    </plurals>
+    <plurals name="dictionary_rule_count">
+        <item quantity="one">%1$d regel</item>
+        <item quantity="other">%1$d regels</item>
+    </plurals>
+</resources>

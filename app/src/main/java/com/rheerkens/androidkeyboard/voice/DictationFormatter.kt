@@ -11,9 +11,8 @@ object DictationFormatter {
     /**
      * 1. Collapses whitespace.
      * 2. Applies enabled phrase rules when [applyRules] is on.
-     * 3. Capitalizes the first letter when [capitalize] is true. When it is false (mid-sentence),
-     *    lowercases a plain sentence-case first word such as `Explain`, but keeps `I`, acronyms,
-     *    and saved terms. Null leaves the first letter alone.
+     * 3. Capitalizes the first letter when [capitalize] is true. Otherwise preserves the
+     *    recognizer's case unless a known common word starts a mid-sentence insertion.
      * 4. Restores the exact spelling of saved [terms] (`t3 code` → `T3 Code`, `Adb` → `adb`) when
      *    [matchTermCase] is on.
      */
@@ -24,6 +23,7 @@ object DictationFormatter {
         matchTermCase: Boolean = false,
         terms: List<String> = emptyList(),
         capitalize: Boolean? = null,
+        canLowercaseFirstWord: (String) -> Boolean = { false },
     ): Result {
         var text = raw.trim().replace(Regex("\\s+"), " ")
         if (text.isEmpty()) return Result("", 0)
@@ -33,10 +33,14 @@ object DictationFormatter {
             text = r.text
             applied = r.appliedCount
         }
-        text = when (capitalize) {
-            true -> text.replaceFirstChar { it.uppercaseChar() }
-            false -> lowercaseSentenceStart(text, terms)
-            null -> text
+        if (capitalize == true) text = text.replaceFirstChar { it.uppercaseChar() }
+        if (capitalize == false) {
+            val first = text.takeWhile { it.isLetter() || it == '\'' || it == '’' }.replace('’', '\'')
+            val titleCased = first.length > 1 && first[0].isUpperCase() &&
+                first.drop(1).all { it.isLowerCase() || it == '\'' }
+            if (titleCased && !first.startsWith("I'") &&
+                terms.none { it.equals(first, ignoreCase = true) || it.startsWith("$first ", ignoreCase = true) } &&
+                canLowercaseFirstWord(first)) text = text.replaceFirstChar { it.lowercaseChar() }
         }
         // Last, so exact spelling wins over sentence capitalization (`adb` stays `adb`).
         if (matchTermCase && terms.isNotEmpty()) {
@@ -47,12 +51,4 @@ object DictationFormatter {
         return Result(text, applied)
     }
 
-    private fun lowercaseSentenceStart(text: String, terms: List<String>): String {
-        val first = text.takeWhile { it.isLetter() || it == '\'' }
-        val plainTitleCase = first.length >= 2 && first[0].isUpperCase() &&
-            first.drop(1).all { it.isLowerCase() || it == '\'' }
-        if (!plainTitleCase || first == "I" || first.startsWith("I'")) return text
-        if (terms.any { it.trim().startsWith(first) }) return text
-        return text.replaceFirstChar { it.lowercaseChar() }
-    }
 }

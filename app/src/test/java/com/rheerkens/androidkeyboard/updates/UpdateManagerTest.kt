@@ -152,6 +152,7 @@ class UpdateManagerTest {
         val m = manager(FakePlatform().apply { feed = { "versionCode=99\n" } })
         m.check(userStarted = true)
         val status = m.state.value.status as UpdateStatus.Failed
+        assertEquals(UpdateFailure.InvalidFeed, status.reason)
         assertNull(status.update)
     }
 
@@ -410,6 +411,7 @@ class UpdateManagerTest {
         advanceUntilIdle()
         val status = m.state.value.status as UpdateStatus.Failed
         assertEquals(update(42), status.update)
+        assertEquals(UpdateFailure.Checksum, status.reason)
         assertFalse(m.working.value)
         assertTrue(platform.installs.isEmpty())
         assertTrue(dir.listFiles().isNullOrEmpty())

@@ -48,10 +48,8 @@ class GestureTourTest {
 
     @Test fun everyStepButDictationGivesTextToPracticeOn() {
         for (step in TourStep.entries) {
-            assertEquals(step.name, step != TourStep.DICTATE, step.practice.isNotEmpty())
+            assertEquals(step.name, step != TourStep.DICTATE, step.practice != null)
         }
-        // The cursor step needs lines to move between.
-        assertTrue(TourStep.CURSOR.practice.lines().size >= 3)
     }
 
     private fun session(last: String, words: Int) = VoiceSessionRecord(1, 0, listOf("listening", "finalizing", last), words, null)

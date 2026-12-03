@@ -37,7 +37,7 @@ object AudioChunker {
         return false
     }
 
-    private const val SPEECH_RMS = 0.01
+    internal const val SPEECH_RMS = 0.01
 
     /** Quiet that ends a spoken piece: 0.7 s, longer than the gaps between words. */
     const val PAUSE_SAMPLES = 7 * WINDOW

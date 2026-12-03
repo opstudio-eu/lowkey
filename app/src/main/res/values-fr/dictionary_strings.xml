@@ -1,0 +1,59 @@
+<resources>
+    <string name="dictionary_rules">Règles de dictée</string>
+    <string name="dictionary_add_word">Ajouter un mot</string>
+    <string name="dictionary_no_words">Aucun mot pour l’instant</string>
+    <string name="dictionary_words_intro">Ajoutez des noms, des marques ou des termes. Les suggestions et la correction conservent leur orthographe et leurs majuscules.</string>
+    <string name="dictionary_search">Rechercher dans mes mots</string>
+    <string name="dictionary_edit_hint">Les suggestions et la correction conservent cette orthographe. Touchez un mot pour le modifier.</string>
+    <string name="dictionary_when_dictating">Pendant la dictée</string>
+    <string name="dictionary_match_case">Respecter l’orthographe de mes mots</string>
+    <string name="dictionary_match_case_info">La dictée reprend les majuscules de vos mots enregistrés. Le modèle vocal n’est pas entraîné.</string>
+    <string name="dictionary_add_word_title">Ajouter un mot</string>
+    <string name="dictionary_edit_word">Modifier le mot</string>
+    <string name="dictionary_duplicate">« %1$s » figure déjà dans vos mots.</string>
+    <string name="dictionary_invalid">Saisissez entre 1 et %1$d caractères.</string>
+    <string name="dictionary_save_failed">Impossible d’enregistrer ce mot.</string>
+    <string name="dictionary_delete_word">Supprimer « %1$s » ?</string>
+    <string name="dictionary_delete_word_info">Les suggestions, la correction et la dictée ne conserveront plus cette orthographe.</string>
+    <string name="dictionary_word_phrase">Mot ou expression</string>
+    <string name="dictionary_word_example">p. ex. Gradle Wrapper</string>
+    <string name="dictionary_word_limit">Enregistré tel quel. %1$d/%2$d caractères.</string>
+    <string name="dictionary_rules_off_info">Désactivé : la dictée est insérée telle que reconnue. Chaque règle conserve son réglage.</string>
+    <string name="dictionary_rules_use">Utiliser les règles de dictée</string>
+    <string name="dictionary_rules_info">Après la dictée, remplacez ce que vous avez dit par la forme écrite souhaitée. Le texte en direct reste inchangé.</string>
+    <string name="dictionary_add_rule">Ajouter une règle</string>
+    <string name="dictionary_no_rules_yet">Aucune règle de dictée pour l’instant</string>
+    <string name="dictionary_rules_intro">Une règle transforme une expression prononcée en texte, p. ex. view model → ViewModel.</string>
+    <string name="dictionary_rule_spoken">Quand vous dites « %1$s »</string>
+    <string name="dictionary_rule_toggle">Appliquer la règle : %1$s devient %2$s</string>
+    <string name="dictionary_rule_delete_label">Supprimer la règle %1$s</string>
+    <string name="dictionary_rule_delete">Supprimer cette règle ?</string>
+    <string name="dictionary_rule_delete_info">« %1$s » sera inséré tel que reconnu, à la place de « %2$s ».</string>
+    <string name="dictionary_rule_add_title">Ajouter une règle de dictée</string>
+    <string name="dictionary_rule_edit_title">Modifier la règle de dictée</string>
+    <string name="dictionary_rule_say">Quand vous dites</string>
+    <string name="dictionary_rule_enter_spoken">Saisissez ce que vous dites.</string>
+    <string name="dictionary_rule_ignore_case">Les majuscules sont ignorées pour trouver une correspondance.</string>
+    <string name="dictionary_rule_write">Écrire</string>
+    <string name="dictionary_rule_enter_written">Saisissez le texte à écrire.</string>
+    <string name="dictionary_rule_exact">Inséré exactement comme saisi.</string>
+    <string name="dictionary_no_match">Aucun mot ne correspond à « %1$s »</string>
+    <string name="dictionary_no_rules">Aucune règle</string>
+    <string name="dictionary_inactive">%1$s · inactives</string>
+    <string name="dictionary_rules_enabled">%1$s · %2$d activées</string>
+    <string name="dictionary_rule_inactive">Activée, mais inactive tant que les règles de dictée sont désactivées</string>
+    <string name="dictionary_word_missing">Saisissez un mot ou une expression.</string>
+    <string name="dictionary_word_too_long">Utilisez au maximum %1$d caractères.</string>
+    <plurals name="dictionary_words">
+        <item quantity="one">%1$d mot</item>
+        <item quantity="other">%1$d mots</item>
+    </plurals>
+    <plurals name="dictionary_matches">
+        <item quantity="one">%1$d résultat pour « %2$s »</item>
+        <item quantity="other">%1$d résultats pour « %2$s »</item>
+    </plurals>
+    <plurals name="dictionary_rule_count">
+        <item quantity="one">%1$d règle</item>
+        <item quantity="other">%1$d règles</item>
+    </plurals>
+</resources>

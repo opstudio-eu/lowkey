@@ -1,0 +1,28 @@
+<resources>
+    <string name="key_shift">Shift</string>
+    <string name="key_shift_on">Shift aan</string>
+    <string name="key_caps_lock">Hoofdlettervergrendeling aan</string>
+    <string name="key_letters">Letters</string>
+    <string name="key_symbols">Cijfers en symbolen</string>
+    <string name="key_more_symbols">Meer symbolen</string>
+    <string name="key_number_pad">Numeriek toetsenbord</string>
+    <string name="key_next_keyboard">Volgend toetsenbord. Houd ingedrukt om een andere toetsenbordapp te kiezen</string>
+    <string name="key_space">Spatie, %1$s. Houd ingedrukt om een andere toetsenbordapp te kiezen</string>
+    <string name="key_enter_new_line">Enter, nieuwe regel</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_go">Ga</string>
+    <string name="key_send">Stuur</string>
+    <string name="key_search">Zoek</string>
+    <string name="key_next">Volgende</string>
+    <string name="key_previous">Vorige</string>
+    <string name="key_create">Maak</string>
+    <string name="key_add_key">Sleutel toevoegen</string>
+    <string name="key_add_server">Server toevoegen</string>
+    <string name="key_fix_server">Server herstellen</string>
+    <string name="key_fix_key">Sleutel herstellen</string>
+    <string name="key_fix_token">Token herstellen</string>
+    <string name="key_emoji">Emoji</string>
+    <string name="key_emoji_languages">Emoji. Houd ingedrukt voor toetsenbordtalen</string>
+    <string name="key_one_handed_side">Wissel van kant</string>
+    <string name="key_full_width">Gebruik de volle breedte</string>
+</resources>

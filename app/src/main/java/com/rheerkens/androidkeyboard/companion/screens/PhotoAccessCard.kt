@@ -9,6 +9,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.unit.dp
 import com.rheerkens.androidkeyboard.clipboard.PhotoAccess
 
@@ -17,18 +19,18 @@ import com.rheerkens.androidkeyboard.clipboard.PhotoAccess
 internal fun PhotoAccessCard(photos: PhotoAccessState, onTurnOff: () -> Unit, modifier: Modifier = Modifier) {
     SlimCard(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Add recent screenshots", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.photos_add_screenshots), style = MaterialTheme.typography.titleMedium)
             Text(
                 if (photos.access == PhotoAccess.LIMITED)
-                    "Only chosen photos are available. New screenshots need access to all photos."
-                else "Allow access to all photos to show recent screenshots beside your clipboard clips. Typing works without it.",
+                    stringResource(R.string.photos_limited_note)
+                else stringResource(R.string.photos_access_note),
                 style = MaterialTheme.typography.bodyMedium,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(onClick = photos::request) {
-                    Text(if (photos.deniedForever) "Open app settings" else "Allow all photos")
+                    Text(stringResource(if (photos.deniedForever) R.string.photos_open_settings else R.string.photos_allow_all))
                 }
-                TextButton(onClick = onTurnOff) { Text("Not now") }
+                TextButton(onClick = onTurnOff) { Text(stringResource(R.string.language_hint_skip)) }
             }
         }
     }

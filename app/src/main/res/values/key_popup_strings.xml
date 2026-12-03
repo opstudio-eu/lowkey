@@ -1,0 +1,11 @@
+<resources>
+    <string name="key_slide_back">Slide back to choose</string>
+    <string name="key_number_preview">Number preview: %1$s</string>
+    <string name="key_accent_preview">Accent: %1$s</string>
+    <string name="key_comma_emoji">Comma. Hold for emoji</string>
+    <string name="key_release_to_type">%1$s. %2$s. Release to type</string>
+    <string name="key_hold_accents">%1$s. Long-press for accents</string>
+    <string name="key_hold_number">%1$s. Long-press for %2$s</string>
+    <string name="key_hold_number_or_accents">%1$s. Long-press for %2$s or accents</string>
+    <string name="key_type_accent">Type %1$s</string>
+</resources>

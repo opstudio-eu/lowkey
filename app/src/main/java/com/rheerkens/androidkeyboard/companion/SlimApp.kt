@@ -1,16 +1,24 @@
 package com.rheerkens.androidkeyboard.companion
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.HorizontalDivider
@@ -31,7 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
@@ -46,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rheerkens.androidkeyboard.AppGraph
 import com.rheerkens.androidkeyboard.companion.screens.*
 import com.rheerkens.androidkeyboard.companion.theme.isDark
+import com.rheerkens.androidkeyboard.companion.theme.Brand
 import com.rheerkens.androidkeyboard.companion.theme.applyThemeToWindow
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.delay
@@ -78,8 +87,9 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     // Setting the keyboard up here leads straight into the gesture tour, once.
     var cameFromSetup by rememberSaveable { mutableStateOf(false) }
     val settings by AppGraph.settings.settings.collectAsStateWithLifecycle()
-    var entered by rememberSaveable { mutableStateOf(false) }
-    val entry = remember { Animatable(if (entered) 1f else 0f) }
+    val pageKey = current.name.takeUnless { onboarding }
+    var lastAnimatedPage by rememberSaveable { mutableStateOf<String?>(null) }
+    val pageEntry = remember(pageKey) { Animatable(if (pageKey == null || pageKey == lastAnimatedPage) 1f else 0f) }
     val focus = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val dark = MaterialTheme.colorScheme.isDark
@@ -92,12 +102,12 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
         activity?.applyThemeToWindow(dark, brandSurround = true, navigationOnSurface = true)
     }
 
-    LaunchedEffect(Unit) {
-        if (!entered) {
-            entered = true
-            // Compose respects the system animator duration scale, including animations disabled.
-            entry.animateTo(1f, tween(500))
-        }
+    LaunchedEffect(pageEntry) {
+        // Animate only the incoming page. Keeping the old page alive during an animation would
+        // also keep its focus, settings effects and saveable state alive during navigation.
+        // Compose respects the system animator duration scale, including animations disabled.
+        lastAnimatedPage = pageKey
+        if (pageEntry.value < 1f) pageEntry.animateTo(1f, tween(210, easing = LinearOutSlowInEasing))
     }
     fun closeTest() {
         focus.clearFocus(force = true)
@@ -168,31 +178,28 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
         WelcomeScreen(setup = setup, onSkip = { setupSkipped = true })
         return
     }
+    val currentTitle = current.localizedTitle()
     val tabs = listOf(
-        Triple(Destination.HOME, "Home", SlimIcons.Home),
-        Triple(Destination.MODELS, "Voice", SlimIcons.Mic),
-        Triple(Destination.DICTIONARY, "Dictionary", SlimIcons.Book),
-        Triple(Destination.SETTINGS, "Settings", SlimIcons.Settings),
+        Triple(Destination.HOME, Destination.HOME.localizedTitle(), SlimIcons.Home),
+        Triple(Destination.MODELS, Destination.MODELS.localizedTitle(), SlimIcons.Mic),
+        Triple(Destination.DICTIONARY, Destination.DICTIONARY.localizedTitle(), SlimIcons.Book),
+        Triple(Destination.SETTINGS, Destination.SETTINGS.localizedTitle(), SlimIcons.Settings),
     )
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         Surface(
-            Modifier.weight(1f).graphicsLayer {
-                alpha = .5f + entry.value * .5f
-                translationY = (1f - entry.value) * 8.dp.toPx()
-            },
-            shape = RectangleShape,
+            Modifier.weight(1f),
             color = MaterialTheme.colorScheme.surface,
         ) {
             Scaffold(
                 containerColor = MaterialTheme.colorScheme.surface,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 topBar = {
-                    val backLabel = if (stack.size > 1) "Back to ${stack[stack.lastIndex - 1].title}" else null
+                    val backLabel = if (stack.size > 1) stringResource(R.string.page_back_to, stack[stack.lastIndex - 1].localizedTitle()) else null
                     // A tab's own page keeps the logo; a page inside it gets a slim bar with its name.
                     if (current.isTab) {
                         if (!home) CompactLowkeyHeader(backLabel, ::back)
                     } else {
-                        PageHeader(current.title, backLabel, ::back)
+                        PageHeader(currentTitle, backLabel, ::back)
                     }
                 },
                 bottomBar = {
@@ -222,34 +229,43 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
             ) { padding ->
                 // The bars are padded for here, so a page that makes room for the keyboard
                 // (imePadding) adds only what the keyboard covers above the bottom bar.
-                Column(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-                    // Voice names itself (Set up voice, Voice is ready); a page inside a tab is named in its bar.
-                    if (current == Destination.DICTIONARY || current == Destination.SETTINGS) Text(
-                        current.title, style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
-                    )
-                    val modifier = Modifier.weight(1f).fillMaxSize()
-                    CompositionLocalProvider(LocalSettingHighlighter provides highlighter) {
-                        pages.SaveableStateProvider("$pagesEpoch:${current.name}") { when (current) {
-                            Destination.HOME -> HomeScreen(modifier, ::navigate, ::openTest, ime)
-                            Destination.MODELS -> ModelsScreen(modifier, ::navigate, ::openTest)
-                            Destination.DICTIONARY -> DictionaryScreen(modifier)
-                            Destination.SETTINGS -> SettingsScreen(
-                                modifier, SettingsFocus.TOP, ::navigate, ::openResize,
-                                search = SettingsSearch(settingsQuery, { settingsQuery = it }, ::openSetting),
-                            )
-                            Destination.SETTINGS_VOICE -> SettingsScreen(modifier, SettingsFocus.VOICE, ::navigate, ::openResize)
-                            Destination.SETTINGS_KEYBOARD -> SettingsScreen(modifier, SettingsFocus.KEYBOARD, ::navigate, ::openResize)
-                            Destination.SETTINGS_CLIPBOARD -> SettingsScreen(modifier, SettingsFocus.CLIPBOARD, ::navigate)
-                            Destination.SETTINGS_APPEARANCE -> SettingsScreen(modifier, SettingsFocus.APPEARANCE, ::navigate)
-                            Destination.TRY_IT -> TryItScreen(modifier)
-                            Destination.SETTINGS_EXPERIMENTAL -> ExperimentalScreen(modifier)
-                            Destination.TOUR -> TourScreen(modifier, ime, ::navigate, onClose = ::back)
-                            Destination.ABOUT -> AboutScreen(modifier)
-                            Destination.LANGUAGES -> LanguagesScreen(modifier)
-                            Destination.KEYBOARD_THEME -> KeyboardThemeScreen(modifier, onDirtyChange = { themeHasChanges = it })
-                            Destination.SPEECH_MODELS -> SpeechModelsScreen(modifier)
-                        } }
+                Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().clipToBounds()) {
+                    // Home owns its header inside the page. Keep dark paint under the system icons
+                    // even while that header is moving and partially transparent.
+                    if (home) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.Deep))
+                    Column(Modifier.fillMaxSize().graphicsLayer {
+                        val remaining = 1f - pageEntry.value
+                        alpha = 1f - .22f * remaining
+                        translationY = 8.dp.toPx() * remaining
+                    }) {
+                        // Voice names itself (Set up voice, Voice is ready); a page inside a tab is named in its bar.
+                        if (current == Destination.DICTIONARY || current == Destination.SETTINGS) Text(
+                            currentTitle, style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
+                        )
+                        val modifier = Modifier.weight(1f).fillMaxSize()
+                        CompositionLocalProvider(LocalSettingHighlighter provides highlighter) {
+                            pages.SaveableStateProvider("$pagesEpoch:${current.name}") { when (current) {
+                                Destination.HOME -> HomeScreen(modifier, ::navigate, ::openTest, ime)
+                                Destination.MODELS -> ModelsScreen(modifier, ::navigate, ::openTest)
+                                Destination.DICTIONARY -> DictionaryScreen(modifier)
+                                Destination.SETTINGS -> SettingsScreen(
+                                    modifier, SettingsFocus.TOP, ::navigate, ::openResize,
+                                    search = SettingsSearch(settingsQuery, { settingsQuery = it }, ::openSetting),
+                                )
+                                Destination.SETTINGS_VOICE -> SettingsScreen(modifier, SettingsFocus.VOICE, ::navigate, ::openResize)
+                                Destination.SETTINGS_KEYBOARD -> SettingsScreen(modifier, SettingsFocus.KEYBOARD, ::navigate, ::openResize)
+                                Destination.SETTINGS_CLIPBOARD -> SettingsScreen(modifier, SettingsFocus.CLIPBOARD, ::navigate)
+                                Destination.SETTINGS_APPEARANCE -> SettingsScreen(modifier, SettingsFocus.APPEARANCE, ::navigate)
+                                Destination.TRY_IT -> TryItScreen(modifier)
+                                Destination.SETTINGS_EXPERIMENTAL -> ExperimentalScreen(modifier)
+                                Destination.TOUR -> TourScreen(modifier, ime, ::navigate, onClose = ::back)
+                                Destination.ABOUT -> AboutScreen(modifier)
+                                Destination.LANGUAGES -> LanguagesScreen(modifier)
+                                Destination.KEYBOARD_THEME -> KeyboardThemeScreen(modifier, onDirtyChange = { themeHasChanges = it })
+                                Destination.SPEECH_MODELS -> SpeechModelsScreen(modifier)
+                            } }
+                        }
                     }
                 }
             }
@@ -267,4 +283,25 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
             onKeepEditing = { pendingRoute = null },
         )
     }
+}
+
+@Composable
+private fun Destination.localizedTitle() = stringResource(titleResource())
+
+internal fun Destination.titleResource() = when (this) {
+    Destination.HOME -> R.string.tab_home
+    Destination.MODELS -> R.string.tab_voice
+    Destination.DICTIONARY -> R.string.tab_dictionary
+    Destination.SETTINGS -> R.string.tab_settings
+    Destination.SETTINGS_VOICE -> R.string.voice_settings
+    Destination.SETTINGS_KEYBOARD -> R.string.page_settings_keyboard
+    Destination.SETTINGS_CLIPBOARD -> R.string.page_settings_clipboard
+    Destination.SETTINGS_APPEARANCE -> R.string.page_settings_appearance
+    Destination.SETTINGS_EXPERIMENTAL -> R.string.page_settings_experimental
+    Destination.TRY_IT -> R.string.page_try_it
+    Destination.TOUR -> R.string.home_tour
+    Destination.ABOUT -> R.string.page_about
+    Destination.LANGUAGES -> R.string.home_languages
+    Destination.KEYBOARD_THEME -> R.string.page_keyboard_theme
+    Destination.SPEECH_MODELS -> R.string.voice_models
 }

@@ -1,0 +1,35 @@
+<resources>
+    <string name="settings_clipboard_group">Presse-papiers</string>
+    <string name="settings_keep_clips">Conserver les éléments copiés</string>
+    <string name="settings_keep_clips_info">À partir de la copie ou du dernier collage. Rien de ce qui est copié dans un champ de mot de passe ou privé n’est conservé.</string>
+    <string name="settings_clip_expire_restart_info">Conservés jusqu’à l’arrêt du clavier par Android</string>
+    <string name="settings_clip_expire_info">Ensuite effacés, images comprises</string>
+    <string name="settings_clip_expire_ten">10 minutes</string>
+    <string name="settings_clip_expire_hour">1 heure</string>
+    <string name="settings_clip_expire_day">1 jour</string>
+    <string name="settings_clip_expire_restart">Jusqu’au redémarrage du clavier</string>
+    <string name="settings_screenshots">Captures d’écran récentes</string>
+    <string name="settings_screenshots_info">Afficher les captures de la dernière journée à côté des éléments copiés.</string>
+    <string name="settings_screenshots_permission">Nécessite l’accès à toutes les photos.</string>
+    <string name="settings_image_editor">Éditeur d’images</string>
+    <string name="settings_magnifier">Position de la loupe</string>
+    <string name="settings_magnifier_info">Emplacement de la loupe pendant le dessin</string>
+    <string name="settings_magnifier_top">En haut</string>
+    <string name="settings_magnifier_left">À gauche</string>
+    <string name="settings_magnifier_right">À droite</string>
+    <string name="settings_magnifier_top_info">Hors du passage des deux mains</string>
+    <string name="settings_magnifier_left_info">Pour dessiner de la main droite</string>
+    <string name="settings_magnifier_right_info">Pour dessiner de la main gauche</string>
+    <string name="settings_theme">Thème</string>
+    <string name="settings_theme_info">Pour l’application et le clavier</string>
+    <string name="settings_theme_system_info">Suit le thème sombre de votre appareil</string>
+    <string name="settings_theme_custom_info">Couleurs personnalisées</string>
+    <string name="settings_theme_standard_info">Couleurs par défaut, selon le thème de l’application</string>
+    <string name="settings_number_shaded">Rangée de chiffres colorée</string>
+    <string name="settings_number_shaded_custom">Distingue la rangée de chiffres des lettres avec sa couleur configurée dans Couleurs avancées</string>
+    <string name="settings_number_shaded_standard">Donne à la rangée de chiffres la couleur des touches de fonction pour la distinguer des lettres</string>
+    <string name="settings_backup">Sauvegarde</string>
+    <string name="settings_export">Exporter les mots et les réglages</string>
+    <string name="settings_import">Importer les mots et les réglages</string>
+    <string name="settings_backup_info">Vos mots, règles de dictée et réglages dans un fichier à conserver où vous le souhaitez. Les listes de mots et les modèles vocaux seront téléchargés à nouveau.</string>
+</resources>

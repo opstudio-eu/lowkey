@@ -23,6 +23,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.annotation.StringRes
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,29 +46,28 @@ private fun licenseAssets(context: android.content.Context): List<String> {
     return listOf(OVERVIEW_ASSET) + (all - OVERVIEW_ASSET)
 }
 
+@Composable
 private fun licenseTitle(path: String): String = when (path) {
-    OVERVIEW_ASSET -> "Overview of components and licenses"
+    OVERVIEW_ASSET -> stringResource(R.string.about_components)
     APACHE_ASSET -> "Apache License 2.0"
-    "dict/NOTICE" -> "AOSP word lists notice"
+    "dict/NOTICE" -> stringResource(R.string.about_aosp_notice)
     else -> path.removePrefix("licenses/").removeSuffix(".txt").replace("/", " / ")
 }
 
-private data class Reference(val name: String, val url: String, val role: String, val license: String)
+private data class Reference(val name: String, val url: String, @StringRes val role: Int, val licenseVersion: String)
 
 private val references = listOf(
     Reference(
         name = "FUTO Keyboard",
         url = "https://github.com/futo-org/android-keyboard",
-        role = "Design reference for the input-method lifecycle, key layout, sizing settings, " +
-            "personal dictionary, and voice-input integration.",
-        license = "FUTO Source First License 1.1 (not open source). No code from it is used in this app.",
+        role = R.string.about_futo_role,
+        licenseVersion = "1.1",
     ),
     Reference(
         name = "Moonshine voice-input fork (Today20092/voice-input)",
         url = "https://github.com/Today20092/voice-input",
-        role = "Design reference for the recording lifecycle, compact voice UI, streaming speech " +
-            "backends, model catalog, and post-recognition text corrections.",
-        license = "FUTO Source First License 1.0 (not open source). No code from it is used in this app.",
+        role = R.string.about_moonshine_role,
+        licenseVersion = "1.0",
     ),
 )
 
@@ -91,7 +93,7 @@ fun AboutScreen(modifier: Modifier) {
         item(key = "version") {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 2.dp)) {
                 Text("Lowkey Keyboard", style = MaterialTheme.typography.titleMedium)
-                Text("Version $version · made by OpStudio", style = MaterialTheme.typography.bodyMedium, color = muted)
+                Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.bodyMedium, color = muted)
             }
         }
         item(key = "updates") { UpdatesSection() }
@@ -99,7 +101,7 @@ fun AboutScreen(modifier: Modifier) {
         item(key = "diagnostics") { DiagnosticsSection() }
         item(key = "package") {
             Text(
-                "Package ${context.packageName}",
+                stringResource(R.string.about_package, context.packageName),
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
@@ -118,27 +120,22 @@ private fun AboutSection(onLicense: (String) -> Unit) {
     var creditsOpen by rememberSaveable { mutableStateOf(false) }
     var trademarksOpen by rememberSaveable { mutableStateOf(false) }
     Column {
-        GroupTitle("About")
+        GroupTitle(stringResource(R.string.about_heading))
         Text(
-            "A slim keyboard with on-device voice typing. Speech recognition, suggestions and autocorrect run on your phone.",
+            stringResource(R.string.about_intro),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 8.dp),
         )
 
-        SettingsGroup("Privacy") {
-            GroupText(
-                "Typed text, audio, dictation and your dictionary stay on your phone. Lowkey goes online only to " +
-                    "download the speech models and keyboard languages you choose, to check for a newer version about " +
-                    "once a day (unless you turn it off above), and to download an update when you tap " +
-                    "Update. Audio is recorded only while you dictate and is not saved.",
-            )
+        SettingsGroup(stringResource(R.string.about_privacy)) {
+            GroupText(stringResource(R.string.about_privacy_body))
         }
 
-        SettingsGroup("Open source") {
-            LinkRow("Apache License 2.0", "Lowkey's license. It comes with no warranty.") { onLicense(APACHE_ASSET) }
-            LinkRow("Source code", SOURCE_URL.removePrefix("https://")) { uri.openUri(SOURCE_URL) }
-            DisclosureRow("Third-party licenses", licensesOpen, { licensesOpen = !licensesOpen },
-                summary = "Full license texts of bundled components")
+        SettingsGroup(stringResource(R.string.about_open_source)) {
+            LinkRow("Apache License 2.0", stringResource(R.string.about_own_license)) { onLicense(APACHE_ASSET) }
+            LinkRow(stringResource(R.string.about_source), SOURCE_URL.removePrefix("https://")) { uri.openUri(SOURCE_URL) }
+            DisclosureRow(stringResource(R.string.about_licenses), licensesOpen, { licensesOpen = !licensesOpen },
+                summary = stringResource(R.string.about_licenses_summary))
             if (licensesOpen) {
                 val licenseFiles = remember { licenseAssets(context) }
                 licenseFiles.forEach { file ->
@@ -150,40 +147,31 @@ private fun AboutSection(onLicense: (String) -> Unit) {
             }
         }
 
-        SettingsGroup("Credits") {
-            DisclosureRow("Acknowledgements", creditsOpen, { creditsOpen = !creditsOpen },
-                summary = "Speech models, word lists, libraries and design references")
+        SettingsGroup(stringResource(R.string.about_credits)) {
+            DisclosureRow(stringResource(R.string.about_acknowledgements), creditsOpen, { creditsOpen = !creditsOpen },
+                summary = stringResource(R.string.about_acknowledgements_summary))
             if (creditsOpen) {
-                CreditHeading("Speech models")
+                CreditHeading(stringResource(R.string.voice_models))
                 GroupText(
-                    "Speech recognition uses OpenAI Whisper and Distil-Whisper models (MIT), as sherpa-onnx " +
-                        "exports by k2-fsa. They are downloaded on request and stored in app-private storage, " +
-                        "never inside the APK.",
+                    stringResource(R.string.about_credit_models),
                 )
-                CreditHeading("Word lists")
+                CreditHeading(stringResource(R.string.about_credit_word_lists))
                 GroupText(
-                    "Suggestions and autocorrect use word lists derived from the Android Open Source Project " +
-                        "LatinIME dictionaries. Copyright 2008 The Android Open Source Project, Apache License 2.0. " +
-                        "English (US) is built in; other languages download on request. Converted to word and " +
-                        "frequency lists, with offensive entries removed.",
+                    stringResource(R.string.about_credit_word_lists_body),
                 )
-                CreditHeading("Open-source libraries")
+                CreditHeading(stringResource(R.string.about_credit_libraries))
                 GroupText(
-                    "AndroidX, Jetpack Compose, Material 3 and Kotlin coroutines (Apache License 2.0). Speech " +
-                        "recognition runs on sherpa-onnx (Apache License 2.0), built for speech recognition only, and " +
-                        "ONNX Runtime (MIT); the license overview lists their components.",
+                    stringResource(R.string.about_credit_libraries_body),
                 )
-                CreditHeading("Design references")
+                CreditHeading(stringResource(R.string.about_credit_design))
                 GroupText(
-                    "Lowkey's code is its own. These projects inspired its design; no source code or assets " +
-                        "are taken from them. Model file names, URLs, sizes and checksums are facts about the " +
-                        "published model files and were cross-checked against them.",
+                    stringResource(R.string.about_credit_design_body),
                 )
                 references.forEach { ref ->
                     Column(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                         Text(ref.name, style = MaterialTheme.typography.titleSmall)
-                        Text(ref.role, style = MaterialTheme.typography.bodyMedium)
-                        Text("License: ${ref.license}", style = MaterialTheme.typography.bodySmall, color = muted)
+                        Text(stringResource(ref.role), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.about_license, stringResource(R.string.about_reference_license, ref.licenseVersion)), style = MaterialTheme.typography.bodySmall, color = muted)
                         TextButton(
                             onClick = { uri.openUri(ref.url) },
                             contentPadding = PaddingValues(0.dp),
@@ -192,12 +180,10 @@ private fun AboutSection(onLicense: (String) -> Unit) {
                     }
                 }
             }
-            DisclosureRow("Trademarks", trademarksOpen, { trademarksOpen = !trademarksOpen })
+            DisclosureRow(stringResource(R.string.about_trademarks), trademarksOpen, { trademarksOpen = !trademarksOpen })
             if (trademarksOpen) {
                 GroupText(
-                    "The OpStudio name and logo are trademarks of OpStudio. The Apache License does not grant " +
-                        "permission to use them, except to describe where Lowkey comes from. Forks and modified " +
-                        "versions should remove the logo.",
+                    stringResource(R.string.about_trademarks_body),
                 )
             }
         }
@@ -217,21 +203,23 @@ private fun CreditHeading(text: String) {
 private fun LicenseDialog(title: String, file: String, onDismiss: () -> Unit) {
     val context = LocalContext.current
     // Paragraphs, so long notices are laid out lazily.
-    val paragraphs by produceState<List<String>?>(null, file) {
+    val loading = stringResource(R.string.about_license_loading)
+    val missingLicense = stringResource(R.string.about_missing_license)
+    val paragraphs by produceState<List<String>?>(null, file, missingLicense) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 context.assets.open(file).bufferedReader().use { it.readText() }
                     .split(Regex("\\n\\s*\\n")).map { it.trimEnd() }.filter { it.isNotBlank() }
-            }.getOrElse { listOf("This license text is missing from the app.") }
+            }.getOrElse { listOf(missingLicense) }
         }
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.about_close)) } },
         title = { Text(title) },
         text = {
             LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(paragraphs ?: listOf("Loading…")) { Text(it, style = MaterialTheme.typography.bodySmall) }
+                items(paragraphs ?: listOf(loading)) { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
     )

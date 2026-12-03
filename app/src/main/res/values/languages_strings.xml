@@ -1,0 +1,30 @@
+<resources>
+    <string name="languages_remove_title">Remove %1$s?</string>
+    <string name="languages_remove_info">This removes its word list and turns off its layouts. You can download it again later.</string>
+    <string name="languages_remove">Remove</string>
+    <string name="languages_typing_in">Typing in %1$s.</string>
+    <string name="languages_tap">Tap a language to use it.</string>
+    <string name="languages_keep_one">Keep at least one language on.</string>
+    <string name="languages_layout_info">Layouts change only the letter keys; suggestions and autocorrect follow the language.</string>
+    <string name="languages_yours">Your languages</string>
+    <string name="languages_downloads">Downloads</string>
+    <string name="languages_add">Add a language</string>
+    <string name="languages_about">About word lists</string>
+    <string name="languages_about_info">Word lists come from the Android Open Source Project keyboard (Apache 2.0). English (US) is built in and can be turned off. The others download from android.googlesource.com at a pinned version, are checked against their SHA-256, and are converted on the phone. Nothing you type is sent anywhere.</string>
+    <string name="languages_last_layout">On, required: the last layout that\'s on</string>
+    <string name="languages_last_language">On, required: the last language that\'s on</string>
+    <string name="languages_in_use">In use</string>
+    <string name="languages_in_use_layout">In use · %1$s</string>
+    <string name="languages_on">On</string>
+    <string name="languages_off">Off</string>
+    <string name="languages_built_in">Built in</string>
+    <string name="languages_use">Use %1$s</string>
+    <string name="languages_remove_name">Remove %1$s</string>
+    <string name="languages_enabled">%1$s enabled</string>
+    <string name="languages_download">Download %1$s</string>
+    <string name="languages_cancel_download">Cancel download of %1$s</string>
+    <string name="languages_retry_download">Retry download of %1$s</string>
+    <string name="languages_size">%1$.1f MB download</string>
+    <string name="languages_switch_emoji">Hold the emoji key to switch keyboards.</string>
+    <string name="languages_switch_globe">Tap the globe key to switch keyboards.</string>
+</resources>

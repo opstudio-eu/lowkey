@@ -14,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.keyboard.BarSwipe
 import com.rheerkens.androidkeyboard.keyboard.barSwipe
 import com.rheerkens.androidkeyboard.ui.SlimIcons
@@ -29,16 +31,17 @@ import com.rheerkens.androidkeyboard.voice.VoiceState
  */
 @Composable
 fun VoiceEntryButton(state: VoiceState, actions: KeyboardActions, onTap: () -> Unit, onMore: () -> Unit,
-    moreLabel: String = "Open keyboard tools") {
+    moreLabel: String) {
     val c = LocalKeyboardColors.current
     val permission = state == VoiceState.NoPermission
+    val status = stringResource(when (state) {
+        VoiceState.NoPermission -> R.string.voice_panel_mic_needed
+        VoiceState.NoModel -> R.string.voice_entry_no_model
+        else -> R.string.voice_entry_ready
+    })
     Row(Modifier.fillMaxHeight()) {
-        PressTarget("Switch to voice typing", Modifier.width(40.dp).fillMaxHeight().semantics {
-            stateDescription = when (state) {
-                VoiceState.NoPermission -> "Microphone permission needed"
-                VoiceState.NoModel -> "No model selected"
-                else -> "Ready"
-            }
+        PressTarget(stringResource(R.string.voice_entry), Modifier.width(40.dp).fillMaxHeight().semantics {
+            stateDescription = status
         }, onDown = actions::onKeyDown,
             onTap = onTap, onLongPress = onMore, longPressLabel = moreLabel) { pressed ->
             Icon(SlimIcons.Mic, null, tint = when {

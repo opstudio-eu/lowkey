@@ -3,6 +3,8 @@ package com.rheerkens.androidkeyboard.voice
 import com.rheerkens.androidkeyboard.dictionary.PhraseRule
 import com.rheerkens.androidkeyboard.speech.SpeechEngine
 import com.rheerkens.androidkeyboard.speech.SpeechEvent
+import com.rheerkens.androidkeyboard.speech.AudioChunker
+import com.rheerkens.androidkeyboard.speech.LEVEL_PER_RMS
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -105,6 +107,7 @@ data class VoiceConfig(
     val terms: List<String> = emptyList(),
     val autoStopMs: Long = 0,
     val rules: List<PhraseRule> = emptyList(),
+    val canLowercaseFirstWord: (String) -> Boolean = { false },
 )
 
 /** Diagnostics record for one finished session. */
@@ -338,6 +341,7 @@ class VoiceSessionController(
             matchTermCase = cfg.matchTermCase,
             terms = cfg.terms,
             capitalize = if (cfg.autoCapitalize && !detached) sink.capitalizeAtInsertion() else null,
+            canLowercaseFirstWord = cfg.canLowercaseFirstWord,
         )
         // The input level never reached speech: models can invent words ("You", "Thank you.")
         // from silence, so insert nothing.
@@ -399,8 +403,8 @@ class VoiceSessionController(
     }
 
     companion object {
-        /** Input level (see `levelOf`) treated as speech: RMS of about 0.013. */
-        const val SPEECH_LEVEL = 0.08f
+        /** The decoder's speech floor, in meter units (see `levelOf`). */
+        val SPEECH_LEVEL = AudioChunker.SPEECH_RMS.toFloat() * LEVEL_PER_RMS
         private const val SILENCE_POLL_MS = 200L
 
         fun countWords(text: String): Int = text.trim().split(Regex("\\s+")).count { it.isNotEmpty() }

@@ -22,8 +22,8 @@ Unicode Emoji 17.0 data (Unicode License V3)                   UNICODE-LICENSE.t
   Copyright 2025 Unicode, Inc. The device supplies emoji glyphs; no font or image assets are bundled.
 
 Unicode CLDR 48 emoji annotations (Unicode License V3)        UNICODE-LICENSE.txt
-  ../emoji/keywords-en.txt and keywords-nl.txt, converted by scripts/build-emoji-keywords.py from
-  common/annotations/{en,nl}.xml and common/annotationsDerived/{en,nl}.xml at
+  ../emoji/keywords-en.txt, keywords-nl.txt and keywords-fr.txt, converted by scripts/build-emoji-keywords.py from
+  common/annotations/{en,nl,fr}.xml and common/annotationsDerived/{en,nl,fr}.xml at
   https://github.com/unicode-org/cldr/tree/release-48 (pinned SHA-256 values are in the script).
   Copyright Unicode, Inc. Emoji names and search keywords only.
 

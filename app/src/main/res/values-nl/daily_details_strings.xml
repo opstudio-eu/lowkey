@@ -1,0 +1,20 @@
+<resources>
+    <string name="backup_saved">%1$s, %2$s en je instellingen opgeslagen.</string>
+    <string name="backup_save_failed">De back-up kon niet worden opgeslagen.</string>
+    <string name="backup_added">%1$s en %2$s toegevoegd.</string>
+    <string name="backup_restored">%1$s en %2$s toegevoegd; instellingen hersteld.</string>
+    <string name="backup_redownload">Download %1$s opnieuw bij Talen en indelingen.</string>
+    <string name="backup_read_failed">Dit bestand kon niet worden gelezen.</string>
+    <string name="models_english_detail">Tekst bij elke pauze. Alleen Engels.</string>
+    <string name="models_multilingual_detail">Tekst bij elke pauze. Herkent de taal of gebruikt de taal die je kiest.</string>
+    <string name="models_distil_detail">Nauwkeurig als een groot model, sneller dan Turbo.</string>
+    <string name="models_turbo_detail">Bijna even nauwkeurig als Whisper large-v3.</string>
+    <string name="theme_discard_title">Wijzigingen weggooien?</string>
+    <string name="theme_discard_info">Je themawijzigingen zijn niet opgeslagen.</string>
+    <string name="theme_discard">Weggooien</string>
+    <string name="theme_keep_editing">Verder bewerken</string>
+    <plurals name="backup_speech_rules">
+        <item quantity="one">%1$d dicteerregel</item>
+        <item quantity="other">%1$d dicteerregels</item>
+    </plurals>
+</resources>

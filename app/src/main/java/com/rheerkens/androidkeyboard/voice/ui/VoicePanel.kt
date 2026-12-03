@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.voice.ui
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -67,13 +70,13 @@ fun RowScope.VoiceRow(
     widthDp: Float = 360f,
     fan: FanSpec = FanSpec(action = null, newLine = false),
     onMore: () -> Unit = actions::onOpenVoicePicker,
-    moreLabel: String = "Change voice model",
+    moreLabel: String = stringResource(R.string.voice_panel_change_model),
     canRecoverDictation: Boolean = false,
 ) {
     val c = LocalKeyboardColors.current
     val recording = state is VoiceState.Listening || state is VoiceState.Finalizing
     if (recording) {
-        PressTarget("Cancel dictation and return to keyboard", Modifier.width(58.dp).fillMaxHeight(),
+        PressTarget(stringResource(R.string.voice_panel_cancel), Modifier.width(58.dp).fillMaxHeight(),
             onDown = actions::onKeyDown, onTap = actions::onToggleMode) { pressed ->
             Box(Modifier.size(48.dp, 36.dp),
                 contentAlignment = Alignment.Center) {
@@ -85,15 +88,16 @@ fun RowScope.VoiceRow(
             onTap = if (state == VoiceState.NoPermission) actions::onOpenSetup else actions::onTapToTalk,
             onMore = onMore, moreLabel = moreLabel)
     }
-    val modelName = models.activeModel?.name ?: "Choose model"
+    val modelName = models.activeModel?.name ?: stringResource(R.string.voice_panel_model)
+    val modelDescription = stringResource(R.string.voice_panel_model_desc, modelName)
     if (canRecoverDictation) RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
     else Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .semantics { contentDescription = "Voice model: $modelName. Change model" }
+            .semantics { contentDescription = modelDescription }
             .clickable(interactionSource = null, indication = null,
-                onClickLabel = if (pickerOpen) "Close model picker" else "Change voice model",
+                onClickLabel = if (pickerOpen) stringResource(R.string.voice_panel_close_picker) else stringResource(R.string.voice_panel_change_model),
                 onClick = actions::onTogglePicker),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -107,12 +111,12 @@ fun RowScope.VoiceRow(
                     VoiceLevelMeter(state.level, c.green)
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(14.dp), color = c.muted, trackColor = c.busy, strokeWidth = 2.dp)
-                        Text("Loading model", color = c.muted, fontSize = 13.sp, maxLines = 1,
+                        Text(stringResource(R.string.voice_panel_loading), color = c.muted, fontSize = 13.sp, maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     } else {
                         ElapsedTime(state.startedAtMs, state.sessionId, clock)
                         if (widthDp >= 412f) {
-                            Text(if (state.backlogSeconds >= 2f) "Catching up" else modelName,
+                            Text(if (state.backlogSeconds >= 2f) stringResource(R.string.voice_panel_catching_up) else modelName,
                                 color = c.muted, fontSize = 13.sp, maxLines = 1,
                                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         }
@@ -121,23 +125,23 @@ fun RowScope.VoiceRow(
                 is VoiceState.Finalizing -> {
                     CircularProgressIndicator(Modifier.size(16.dp), color = c.green, trackColor = c.busy, strokeWidth = 2.dp)
                     if (state.backlogSeconds >= 1f) {
-                        Text("${state.backlogSeconds.toInt()} s of audio to go", color = c.muted, fontSize = 13.sp,
+                        Text(stringResource(R.string.voice_panel_backlog, state.backlogSeconds.toInt()), color = c.muted, fontSize = 13.sp,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
                 is VoiceState.Idle -> if (state.last != null) FadingNote(state.last) else
                     Text(modelName, color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                VoiceState.NoModel -> Text("Choose model", color = c.amber, fontSize = 13.sp)
-                VoiceState.NoPermission -> Text("Microphone access needed", color = c.amber,
+                VoiceState.NoModel -> Text(stringResource(R.string.voice_panel_model), color = c.amber, fontSize = 13.sp)
+                VoiceState.NoPermission -> Text(stringResource(R.string.voice_panel_mic_needed), color = c.amber,
                     fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
     when (state) {
         is VoiceState.Listening ->
-            AcceptButton("Stop and insert text", onTap = actions::onStop)
+            AcceptButton(stringResource(R.string.voice_panel_stop), onTap = actions::onStop)
         is VoiceState.Finalizing ->
-            AcceptButton("Finalizing, Stop already pressed", onTap = null)
+            AcceptButton(stringResource(R.string.voice_panel_finalizing), onTap = null)
         else -> BackspaceKey(actions, Modifier.width(58.dp).fillMaxHeight(), sliderInPopup = true, fan = fan)
     }
     Spacer(Modifier.width(4.dp))
@@ -162,7 +166,7 @@ private fun FadingNote(outcome: VoiceOutcome) {
             Spacer(Modifier.width(5.dp))
         }
         Text(
-            VoiceNotes.outcome(outcome),
+            VoiceNotes.outcome(LocalResources.current, outcome),
             color = if (warn) c.amber else c.muted, fontSize = 13.sp,
             maxLines = 1, overflow = TextOverflow.Ellipsis,
         )

@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -183,6 +185,15 @@ private fun StickNubs(corners: Map<Any, NubSpot>, look: NubLook, slide: KeySlide
     Box(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
         // Corners are known before this box is placed: draw nothing until it is, rather than in the wrong place.
         val at = origin ?: return@Box
+        val description = stringResource(R.string.ime_stick_slide)
+        val directionLabels = Lean.entries.associateWith { direction ->
+            stringResource(when (direction) {
+                Lean.LEFT -> R.string.ime_stick_move_left
+                Lean.RIGHT -> R.string.ime_stick_move_right
+                Lean.UP -> R.string.ime_stick_move_up
+                Lean.DOWN -> R.string.ime_stick_move_down
+            })
+        }
         corners.forEach { (id, spot) ->
             val reach = spot.reach(density)
             key(id) {
@@ -192,11 +203,11 @@ private fun StickNubs(corners: Map<Any, NubSpot>, look: NubLook, slide: KeySlide
                         .size(with(density) { (reach * 2).toDp() })
                         .stickNub(look.touches > 0, look.lean)
                         .semantics {
-                            contentDescription = "Pointing stick. Slide to move the cursor"
+                            contentDescription = description
                             // The slide as actions, for screen readers, which can't slide. Each is a one-step
                             // slide, so Shift tapped before it selects, as with a finger.
                             customActions = Lean.entries.map { step ->
-                                CustomAccessibilityAction("Move cursor ${step.name.lowercase()}") {
+                                CustomAccessibilityAction(directionLabels.getValue(step)) {
                                     // A letter still held is typed where the cursor is now, before it moves.
                                     rollover.flush()
                                     // An editor can throw: the slide still ends, or the keys would stay a trackpad.
@@ -331,9 +342,9 @@ private fun KeyView(
         is Key.Shift -> {
             val on = state.shift != ShiftState.OFF
             val desc = when (state.shift) {
-                ShiftState.OFF -> "Shift"
-                ShiftState.ONCE -> "Shift on"
-                ShiftState.LOCKED -> "Caps lock on"
+                ShiftState.OFF -> stringResource(R.string.key_shift)
+                ShiftState.ONCE -> stringResource(R.string.key_shift_on)
+                ShiftState.LOCKED -> stringResource(R.string.key_caps_lock)
             }
             PressTarget(desc, modifier, gestureKey = key, rollover = rollover, onDown = actions::onKeyDown, onTap = { actions.onKey(key) }) { pressed ->
                 KeyCap(if (pressed) c.keyPressed else if (on) c.keyOn else c.keyMod) {
@@ -352,10 +363,10 @@ private fun KeyView(
             onPress = rollover::flush)
         is Key.LayerSwitch -> {
             val desc = when (key.target) {
-                Layer.LETTERS -> "Letters"
-                Layer.SYMBOLS -> "Numbers and symbols"
-                Layer.SYMBOLS_2 -> "More symbols"
-                Layer.NUMBERS -> "Number pad"
+                Layer.LETTERS -> stringResource(R.string.key_letters)
+                Layer.SYMBOLS -> stringResource(R.string.key_symbols)
+                Layer.SYMBOLS_2 -> stringResource(R.string.key_more_symbols)
+                Layer.NUMBERS -> stringResource(R.string.key_number_pad)
             }
             PressTarget(desc, modifier, gestureKey = key, rollover = rollover, onDown = actions::onKeyDown, onTap = { actions.onKey(key) }) { pressed ->
                 KeyCap(if (pressed) c.keyPressed else c.keyMod) {
@@ -365,7 +376,7 @@ private fun KeyView(
         }
         is Key.Emoji -> EmojiKey(key, state, actions, menu, modifier, rollover)
         is Key.Globe -> PressTarget(
-            "Next keyboard. Long-press to switch to another keyboard app",
+            stringResource(R.string.key_next_keyboard),
             // Announce the keyboard a tap switched to, whichever key has focus.
             modifier.semantics {
                 stateDescription = state.keyboard.fullLabel
@@ -377,7 +388,7 @@ private fun KeyView(
             KeyCap(if (pressed) c.keyPressed else c.keyMod) { KeyIcon(SlimIcons.Globe) }
         }
         is Key.Space -> PressTarget(
-            "Space, ${state.keyboard.fullLabel}. Long-press to switch keyboard app", modifier, gestureKey = key,
+            stringResource(R.string.key_space, state.keyboard.fullLabel), modifier, gestureKey = key,
             rollover = rollover,
             onDown = actions::onKeyDown, onTap = { actions.onKey(key) }, onLongPress = actions::onSpaceLongPress,
         ) { pressed ->
@@ -391,22 +402,26 @@ private fun KeyView(
         }
         // Dimmed (Create with no words yet, or while Improve rewrites them): it does nothing, with no
         // click or sound, and TalkBack says it is disabled.
-        is Key.Enter -> PressTarget(
-            enterKind.label ?: "Enter, new line", if (enterKind.dimmed) modifier.semantics { disabled() } else modifier,
-            gestureKey = key, onDown = if (enterKind.dimmed) ({}) else actions::onKeyDown,
-            onTap = if (enterKind.dimmed) null else ({ actions.onKey(key) }),
-            rollover = rollover,
-        ) { pressed ->
-            KeyCap(if (pressed && !enterKind.dimmed) c.enterPressed else c.enter,
-                Modifier.alpha(if (enterKind.dimmed) DIMMED_ALPHA else 1f)) {
-                val label = enterKind.label
-                if (enterKind.opensSetup) {
-                    // "Add key" and the like are spelled out on the prompt window's button; a glyph fits any key width.
-                    KeyIcon(if (enterKind.setupIsServer) SlimIcons.Server else SlimIcons.Key, tint = c.enterInk)
-                } else if (label == null) {
-                    KeyIcon(SlimIcons.Enter, tint = c.enterInk)
-                } else {
-                    Text(label, color = c.enterInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        is Key.Enter -> {
+            val label = enterKind.localizedLabel()
+            PressTarget(
+                label ?: stringResource(R.string.key_enter_new_line),
+                if (enterKind.dimmed) modifier.semantics { disabled() } else modifier,
+                gestureKey = key, onDown = if (enterKind.dimmed) ({}) else actions::onKeyDown,
+                onTap = if (enterKind.dimmed) null else ({ actions.onKey(key) }),
+                rollover = rollover,
+            ) { pressed ->
+                KeyCap(if (pressed && !enterKind.dimmed) c.enterPressed else c.enter,
+                    Modifier.alpha(if (enterKind.dimmed) DIMMED_ALPHA else 1f)) {
+                    if (enterKind.opensSetup) {
+                        // The prompt window spells out the setup action; a glyph fits any key width.
+                        KeyIcon(if (enterKind.setupIsServer) SlimIcons.Server else SlimIcons.Key, tint = c.enterInk)
+                    } else if (label == null) {
+                        KeyIcon(SlimIcons.Enter, tint = c.enterInk)
+                    } else {
+                        Text(label, color = c.enterInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
@@ -487,7 +502,7 @@ private fun EmojiKey(key: Key.Emoji, state: KeyboardState, actions: KeyboardActi
         }
     }
     PressTarget(
-        if (switches) "Emoji. Long-press for keyboard languages" else "Emoji",
+        if (switches) stringResource(R.string.key_emoji_languages) else stringResource(R.string.key_emoji),
         modifier.onGloballyPositioned { holder.coords = it }
             .then(if (switches) Modifier.semantics { stateDescription = state.keyboard.fullLabel } else Modifier),
         gestureKey = key to switches,
@@ -590,18 +605,22 @@ private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardAction
             )
         }
     }
-    fun choiceDescription(i: Int?): String = when {
-        i == null -> "Slide back to choose"
-        i == 0 && key.longPressOutput != null -> "Number preview: ${choices[0]}"
-        else -> "Accent: ${cased(choices[i])}"
+    val i = selected
+    val choiceDescription = when {
+        i == null -> stringResource(R.string.key_slide_back)
+        i == 0 && key.longPressOutput != null -> stringResource(R.string.key_number_preview, choices[0])
+        else -> stringResource(R.string.key_accent_preview, cased(choices[i]))
     }
     val description = when {
-        key.opensEmojiOnHold -> "Comma. Hold for emoji"
+        key.opensEmojiOnHold -> stringResource(R.string.key_comma_emoji)
         choices.isEmpty() -> label
-        open -> "$label. ${choiceDescription(selected)}. Release to type"
-        key.longPressOutput == null -> "$label. Long-press for accents"
-        key.accents.isEmpty() -> "$label. Long-press for ${key.longPressOutput}"
-        else -> "$label. Long-press for ${key.longPressOutput} or accents"
+        open -> stringResource(R.string.key_release_to_type, label, choiceDescription)
+        key.longPressOutput == null -> stringResource(R.string.key_hold_accents, label)
+        key.accents.isEmpty() -> stringResource(R.string.key_hold_number, label, key.longPressOutput.orEmpty())
+        else -> stringResource(R.string.key_hold_number_or_accents, label, key.longPressOutput.orEmpty())
+    }
+    val accentActions = key.accents.map { accent ->
+        CustomAccessibilityAction(stringResource(R.string.key_type_accent, cased(accent))) { actions.onKey(Key.Char(accent)); true }
     }
     PressTarget(
         description,
@@ -627,11 +646,7 @@ private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardAction
                 }
             }
             .semantics {
-                if (key.accents.isNotEmpty()) {
-                    customActions = key.accents.map { accent ->
-                        CustomAccessibilityAction("Type ${cased(accent)}") { actions.onKey(Key.Char(accent)); true }
-                    }
-                }
+                if (accentActions.isNotEmpty()) customActions = accentActions
             },
         gestureKey = key, rollover = rollover, onDown = actions::onKeyDown,
         onTap = { actions.onKey(key) },
@@ -671,7 +686,7 @@ private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardAction
                         layout(0, 0) { box.place(popup.left.roundToInt() + capLeft, popup.top.roundToInt()) }
                     }
                     .shadow(3.dp, shape).background(c.popup, shape).border(1.dp, c.popupBorder, shape)
-                    .semantics { contentDescription = choiceDescription(selected) },
+                    .semantics { contentDescription = choiceDescription },
             ) {
                 for (row in 0 until popup.rows) {
                     Row(Modifier.weight(1f).fillMaxWidth()) {

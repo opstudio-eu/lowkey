@@ -1,0 +1,30 @@
+<resources>
+    <string name="languages_remove_title">Supprimer %1$s ?</string>
+    <string name="languages_remove_info">La liste de mots sera supprimée et ses dispositions désactivées. Vous pourrez télécharger cette langue à nouveau.</string>
+    <string name="languages_remove">Supprimer</string>
+    <string name="languages_typing_in">Langue de saisie : %1$s.</string>
+    <string name="languages_tap">Touchez une langue pour l’utiliser.</string>
+    <string name="languages_keep_one">Gardez au moins une langue activée.</string>
+    <string name="languages_layout_info">Les dispositions ne changent que les touches de lettres. Les suggestions et la correction suivent la langue.</string>
+    <string name="languages_yours">Vos langues</string>
+    <string name="languages_downloads">Téléchargements</string>
+    <string name="languages_add">Ajouter une langue</string>
+    <string name="languages_about">À propos des listes de mots</string>
+    <string name="languages_about_info">Les listes de mots viennent du clavier Android Open Source Project (Apache 2.0). L’anglais (États-Unis) est intégré et peut être désactivé. Les autres listes sont téléchargées depuis android.googlesource.com dans une version précise, vérifiées par SHA-256 et converties sur le téléphone. Rien de ce que vous tapez n’est envoyé.</string>
+    <string name="languages_last_layout">Activée : dernière disposition active</string>
+    <string name="languages_last_language">Activée : dernière langue active</string>
+    <string name="languages_in_use">En cours d’utilisation</string>
+    <string name="languages_in_use_layout">En cours d’utilisation · %1$s</string>
+    <string name="languages_on">Activé</string>
+    <string name="languages_off">Désactivé</string>
+    <string name="languages_built_in">Intégré</string>
+    <string name="languages_use">Utiliser %1$s</string>
+    <string name="languages_remove_name">Supprimer %1$s</string>
+    <string name="languages_enabled">%1$s activé</string>
+    <string name="languages_download">Télécharger %1$s</string>
+    <string name="languages_cancel_download">Annuler le téléchargement de %1$s</string>
+    <string name="languages_retry_download">Relancer le téléchargement de %1$s</string>
+    <string name="languages_size">%1$.1f Mo à télécharger</string>
+    <string name="languages_switch_emoji">Maintenez la touche émoji pour changer de clavier.</string>
+    <string name="languages_switch_globe">Touchez la touche globe pour changer de clavier.</string>
+</resources>

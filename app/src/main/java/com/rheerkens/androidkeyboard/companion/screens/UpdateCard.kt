@@ -34,6 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -42,12 +44,16 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rheerkens.androidkeyboard.AppGraph
 import com.rheerkens.androidkeyboard.BuildConfig
+import com.rheerkens.androidkeyboard.R
+import com.rheerkens.androidkeyboard.updates.UpdateFailure
 import com.rheerkens.androidkeyboard.updates.AvailableUpdate
 import com.rheerkens.androidkeyboard.updates.UpdateState
 import com.rheerkens.androidkeyboard.updates.UpdateStatus
 import com.rheerkens.androidkeyboard.updates.Updates
 import com.rheerkens.androidkeyboard.updates.acceptsReleaseUpdates
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 /** Home: shown only while a newer release is known. */
 @Composable
@@ -65,11 +71,11 @@ fun UpdateBanner(modifier: Modifier = Modifier) {
 @Composable
 fun UpdatesSection() {
     if (!acceptsReleaseUpdates(BuildConfig.APPLICATION_ID)) {
-        SettingsGroup("Updates") {
+        SettingsGroup(stringResource(R.string.updates_title)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("UI Preview", style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.updates_preview), style = MaterialTheme.typography.bodyLarge)
                 Text(
-                    "Install preview updates by hand. Automatic updates belong to the regular Lowkey app.",
+                    stringResource(R.string.updates_preview_note),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -112,47 +118,64 @@ fun UpdatesSection() {
             TextButton(
                 onClick = ::check, enabled = canCheck && !checking,
                 modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
-            ) { Text(if (checking) "Checking…" else "Check again") }
+            ) { Text(if (checking) stringResource(R.string.updates_checking) else stringResource(R.string.updates_check_again)) }
         } else {
-            MainAction(if (checking) "Checking…" else "Check for updates", ::check, enabled = canCheck && !checking)
+            MainAction(if (checking) stringResource(R.string.updates_checking) else stringResource(R.string.updates_check), ::check, enabled = canCheck && !checking)
             if (state.status is UpdateStatus.Failed) {
-                Note((state.status as UpdateStatus.Failed).message, Modifier.padding(horizontal = 4.dp))
+                Note(updateFailureMessage((state.status as UpdateStatus.Failed).reason), Modifier.padding(horizontal = 4.dp))
             }
         }
-        SettingsGroup("Updates") {
+        SettingsGroup(stringResource(R.string.updates_title)) {
             SwitchRow(
-                "Check for updates automatically", settings.checkForUpdates,
+                stringResource(R.string.updates_auto), settings.checkForUpdates,
                 { v -> AppGraph.settings.update { it.copy(checkForUpdates = v) } },
-                subtitle = "About once a day, Lowkey asks its GitHub releases page for the newest version number. " +
-                    "Nothing about you is sent. An update downloads only when you tap Update.",
+                subtitle = stringResource(R.string.updates_auto_note),
+                highlightTitle = "Check for updates automatically",
             )
             if (settings.checkForUpdates && !canNotify && Build.VERSION.SDK_INT >= 33) {
                 Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Note("Notifications are off, so new versions show only on Home.", Modifier.weight(1f))
+                    Note(stringResource(R.string.updates_notifications_off), Modifier.weight(1f))
                     TextButton(
                         onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text("Allow") }
+                    ) { Text(stringResource(R.string.updates_allow)) }
                 }
             }
         }
     }
 }
 
+@Composable
 private fun statusLine(state: UpdateState): String {
+    val locale = LocalResources.current.configuration.locales[0]
     val checked = state.lastCheckedAt?.let {
         val now = System.currentTimeMillis()
-        if (now - it in 0 until DateUtils.MINUTE_IN_MILLIS) "checked just now"
-        else "checked " + DateUtils.getRelativeTimeSpanString(it, now, DateUtils.MINUTE_IN_MILLIS)
+        if (now - it in 0 until DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.updates_checked_now)
+        else stringResource(R.string.updates_checked_at, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale).format(Date(it)))
     }
     val status = when (val s = state.status) {
-        UpdateStatus.Checking -> "Checking…"
-        UpdateStatus.UpToDate -> "Up to date"
-        is UpdateStatus.Failed -> if (s.update == null) "Check failed" else "Lowkey ${s.update.versionName} is available"
-        UpdateStatus.Idle -> if (state.lastCheckedAt == null) "Not checked yet" else "Up to date"
-        else -> "Lowkey ${state.update?.versionName} is available"
+        UpdateStatus.Checking -> stringResource(R.string.updates_checking)
+        UpdateStatus.UpToDate -> stringResource(R.string.updates_latest)
+        is UpdateStatus.Failed -> if (s.update == null) stringResource(R.string.updates_check_failed)
+            else stringResource(R.string.updates_available, s.update.versionName)
+        UpdateStatus.Idle -> stringResource(if (state.lastCheckedAt == null) R.string.updates_not_checked else R.string.updates_latest)
+        else -> state.update?.let { stringResource(R.string.updates_available, it.versionName) }
     }
     return listOfNotNull(status, checked).joinToString(" · ")
+}
+
+@Composable
+private fun updateFailureMessage(reason: UpdateFailure): String = when (reason) {
+    UpdateFailure.InvalidFeed -> stringResource(R.string.updates_error_invalid)
+    UpdateFailure.Check -> stringResource(R.string.updates_error_check)
+    UpdateFailure.Checksum -> stringResource(R.string.updates_error_checksum)
+    is UpdateFailure.DownloadSpace -> stringResource(R.string.updates_error_download_space, reason.neededMb)
+    UpdateFailure.Download -> stringResource(R.string.updates_error_download)
+    UpdateFailure.InstallerUnavailable -> stringResource(R.string.updates_error_no_installer)
+    UpdateFailure.InstallSpace -> stringResource(R.string.updates_error_install_space)
+    UpdateFailure.Mismatch -> stringResource(R.string.updates_error_mismatch)
+    UpdateFailure.Blocked -> stringResource(R.string.updates_error_blocked)
+    UpdateFailure.Install -> stringResource(R.string.updates_error_install)
 }
 
 /** Title, progress, and buttons for a known newer release. */
@@ -188,10 +211,10 @@ private fun UpdateActions(state: UpdateState) {
 
     val status = state.status
     val title = when (status) {
-        is UpdateStatus.Downloading -> "Downloading Lowkey ${update.versionName}"
-        is UpdateStatus.Installing -> "Installing Lowkey ${update.versionName}"
-        is UpdateStatus.AwaitingConfirmation -> "Lowkey ${update.versionName} is ready to install"
-        else -> "Lowkey ${update.versionName} is available"
+        is UpdateStatus.Downloading -> stringResource(R.string.updates_downloading, update.versionName)
+        is UpdateStatus.Installing -> stringResource(R.string.updates_installing, update.versionName)
+        is UpdateStatus.AwaitingConfirmation -> stringResource(R.string.updates_ready, update.versionName)
+        else -> stringResource(R.string.updates_available, update.versionName)
     }
     Text(title, style = MaterialTheme.typography.titleMedium)
     Spacer(Modifier.height(4.dp))
@@ -202,39 +225,37 @@ private fun UpdateActions(state: UpdateState) {
                 modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             )
             Text(
-                "${status.bytes / MB} of ${update.sizeBytes / MB} MB",
+                stringResource(R.string.updates_progress, status.bytes / MB, update.sizeBytes / MB),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         is UpdateStatus.Installing -> Text(
-            "Confirm in Android's installer if it asks. Lowkey closes while it updates; the keyboard keeps " +
-                "working, and your settings, dictionary and models stay.",
+            stringResource(R.string.updates_installing_note),
             style = MaterialTheme.typography.bodySmall,
         )
         is UpdateStatus.AwaitingConfirmation -> Text(
-            "Tap Install, then confirm in Android's installer. Lowkey closes while it updates; your " +
-                "settings, dictionary and models stay.",
+            stringResource(R.string.updates_ready_note),
             style = MaterialTheme.typography.bodySmall,
         )
-        is UpdateStatus.Failed -> Text(status.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        is UpdateStatus.Failed -> Text(updateFailureMessage(status.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         else -> Text(
-            "${update.sizeBytes / MB} MB download. Your settings, dictionary and models stay." +
-                if (canInstall) "" else " Android asks once to allow Lowkey to install updates.",
+            stringResource(R.string.updates_download_note, update.sizeBytes / MB) +
+                if (canInstall) "" else " " + stringResource(R.string.updates_install_access_note),
             style = MaterialTheme.typography.bodySmall,
         )
     }
     Spacer(Modifier.height(8.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         when (status) {
-            is UpdateStatus.Downloading -> OutlinedButton(onClick = { AppGraph.updates.cancelDownload() }) { Text("Cancel") }
+            is UpdateStatus.Downloading -> OutlinedButton(onClick = { AppGraph.updates.cancelDownload() }) { Text(stringResource(R.string.ui_cancel)) }
             // Disabled while the APK is still being handed to the installer, when a retry is ignored.
-            is UpdateStatus.Installing -> OutlinedButton(onClick = ::update, enabled = !working) { Text("Install again") }
-            is UpdateStatus.AwaitingConfirmation -> Button(onClick = ::confirm) { Text("Install") }
-            is UpdateStatus.Failed -> Button(onClick = ::update) { Text("Try again") }
-            else -> Button(onClick = ::update) { Text("Update") }
+            is UpdateStatus.Installing -> OutlinedButton(onClick = ::update, enabled = !working) { Text(stringResource(R.string.updates_install_again)) }
+            is UpdateStatus.AwaitingConfirmation -> Button(onClick = ::confirm) { Text(stringResource(R.string.updates_install)) }
+            is UpdateStatus.Failed -> Button(onClick = ::update) { Text(stringResource(R.string.ui_retry)) }
+            else -> Button(onClick = ::update) { Text(stringResource(R.string.updates_action)) }
         }
-        TextButton(onClick = { uri.openUri(update.releasePage) }) { Text("What's new") }
+        TextButton(onClick = { uri.openUri(update.releasePage) }) { Text(stringResource(R.string.updates_changes)) }
     }
 }
 

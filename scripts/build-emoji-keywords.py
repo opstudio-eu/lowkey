@@ -22,6 +22,10 @@ from pathlib import Path
 RELEASE = "release-48"
 SOURCE = f"https://raw.githubusercontent.com/unicode-org/cldr/{RELEASE}/common"
 LANGUAGES = {
+    "fr": {
+        "annotations": "d832108eabaad757700107dab95b3d9b0a198e46c34db3f255f80fe399cfbe94",
+        "annotationsDerived": "f76bab496c0e1a9ae8fc309a6a01a313089ec167289db59c308a33cfd225f78b",
+    },
     "en": {
         "annotations": "8511aadd046fdba2f0ffe590266ced8bbf48175ad139b2675d85d7141057b235",
         "annotationsDerived": "d76bd041c8c9e7b00b716aff8b7d9dbf509877010e191d5efd068be2553e066e",

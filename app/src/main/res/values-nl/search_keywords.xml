@@ -1,0 +1,20 @@
+<resources>
+    <string name="search_theme_keywords">donker, lichte modus, nachtmodus, uiterlijk</string>
+    <string name="search_vibration_keywords">trillen, vibratie, haptiek</string>
+    <string name="search_clipboard_keywords">plakken, kopiëren, klembordgeschiedenis</string>
+    <string name="search_backup_keywords">back-up, reservekopie, bewaren, exporteren</string>
+    <string name="search_restore_keywords">herstellen, terugzetten, importeren</string>
+    <string name="search_languages_keywords">toetsenbordtaal, taal toevoegen, toetsenbordindeling</string>
+    <string name="search_voice_keywords">dicteren, microfoon, spraakherkenning</string>
+    <string name="search_dictionary_keywords">persoonlijk woordenboek, woordenlijst, eigen woorden</string>
+    <string name="search_autocorrect_keywords">spelling, correcties, typfouten</string>
+    <string name="search_layouts_label">Indelingen</string>
+    <string name="search_caps_keywords">hoofdletters, beginletter, kapitalen</string>
+    <string name="search_digits_keywords">cijferrij, cijfers, getallen</string>
+    <string name="search_cursor_keywords">cursor, aanwijsstip, trackpad</string>
+    <string name="search_resize_keywords">grootte, hoogte, toetsenbord verplaatsen</string>
+    <string name="search_silence_keywords">stilte, automatisch stoppen</string>
+    <string name="search_memory_keywords">geheugen, model warm houden</string>
+    <string name="search_gestures_keywords">gebaren, rondleiding, oefenen</string>
+    <string name="search_updates_keywords">nieuwe versie, bijwerken</string>
+</resources>

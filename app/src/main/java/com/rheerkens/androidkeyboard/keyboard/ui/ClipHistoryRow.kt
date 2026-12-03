@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -87,9 +89,9 @@ private fun HistoryChip(chip: ClipChip, height: Dp, actions: KeyboardActions) {
     val shape = RoundedCornerShape(8.dp)
     val entry = chip.entry
     val description = when (entry) {
-        is ClipEntry.Text -> "Paste copied text: ${entry.text.take(120)}"
-        is ClipEntry.Image -> if (chip.pasteable) "Paste copied image" else "Copied image. This field doesn't accept images"
-        is ClipEntry.Screenshot -> if (chip.pasteable) "Paste screenshot" else "Screenshot. This field doesn't accept images"
+        is ClipEntry.Text -> stringResource(R.string.clip_paste_text, entry.text.take(120))
+        is ClipEntry.Image -> if (chip.pasteable) stringResource(R.string.clip_paste_image) else stringResource(R.string.clip_image_unsupported)
+        is ClipEntry.Screenshot -> if (chip.pasteable) stringResource(R.string.clip_paste_screenshot) else stringResource(R.string.clip_screenshot_unsupported)
     }
     Box(
         Modifier
@@ -216,11 +218,11 @@ private fun ClipPreview(entry: ClipEntry, editArmed: Boolean, actions: KeyboardA
             val (w, h) = if (ratio >= 300f / 380f) 300.dp to (300f / ratio).dp else (380f * ratio).dp to 380.dp
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(
-                    bitmap.asImageBitmap(), "Preview", Modifier.size(w, h).clip(RoundedCornerShape(8.dp)),
+                    bitmap.asImageBitmap(), stringResource(R.string.clip_preview), Modifier.size(w, h).clip(RoundedCornerShape(8.dp)),
                     contentScale = ContentScale.Fit,
                 )
                 Text(
-                    if (editArmed) "Release to edit" else "↑ Slide up to edit",
+                    if (editArmed) stringResource(R.string.clip_release_edit) else stringResource(R.string.clip_slide_edit),
                     color = if (editArmed) c.enter else c.muted, fontSize = 12.sp,
                     modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
                 )

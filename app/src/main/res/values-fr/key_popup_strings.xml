@@ -1,0 +1,11 @@
+<resources>
+    <string name="key_slide_back">Glissez en arrière pour choisir</string>
+    <string name="key_number_preview">Chiffre : %1$s</string>
+    <string name="key_accent_preview">Accent : %1$s</string>
+    <string name="key_comma_emoji">Virgule. Maintenez pour les émojis</string>
+    <string name="key_release_to_type">%1$s. %2$s. Relâchez pour saisir</string>
+    <string name="key_hold_accents">%1$s. Maintenez pour les accents</string>
+    <string name="key_hold_number">%1$s. Maintenez pour %2$s</string>
+    <string name="key_hold_number_or_accents">%1$s. Maintenez pour %2$s ou les accents</string>
+    <string name="key_type_accent">Saisir %1$s</string>
+</resources>

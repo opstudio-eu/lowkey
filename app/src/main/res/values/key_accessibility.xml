@@ -1,0 +1,28 @@
+<resources>
+    <string name="key_shift">Shift</string>
+    <string name="key_shift_on">Shift on</string>
+    <string name="key_caps_lock">Caps lock on</string>
+    <string name="key_letters">Letters</string>
+    <string name="key_symbols">Numbers and symbols</string>
+    <string name="key_more_symbols">More symbols</string>
+    <string name="key_number_pad">Number pad</string>
+    <string name="key_next_keyboard">Next keyboard. Long-press to switch to another keyboard app</string>
+    <string name="key_space">Space, %1$s. Long-press to switch keyboard app</string>
+    <string name="key_enter_new_line">Enter, new line</string>
+    <string name="key_enter">Enter</string>
+    <string name="key_go">Go</string>
+    <string name="key_send">Send</string>
+    <string name="key_search">Search</string>
+    <string name="key_next">Next</string>
+    <string name="key_previous">Prev</string>
+    <string name="key_create">Create</string>
+    <string name="key_add_key">Add key</string>
+    <string name="key_add_server">Add server</string>
+    <string name="key_fix_server">Fix server</string>
+    <string name="key_fix_key">Fix key</string>
+    <string name="key_fix_token">Fix token</string>
+    <string name="key_emoji">Emoji</string>
+    <string name="key_emoji_languages">Emoji. Long-press for keyboard languages</string>
+    <string name="key_one_handed_side">Switch one-handed side</string>
+    <string name="key_full_width">Use full-width keyboard</string>
+</resources>

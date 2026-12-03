@@ -175,11 +175,11 @@ class CustomKeyboardThemeTest {
     @Test
     fun overriddenRolesAreMarkedInTheEditor() {
         val bad = CustomKeyboardTheme(forest).with(ColorRole.CHIP_TEXT, forest.background)
-        val line = com.rheerkens.androidkeyboard.companion.screens.failureLine(
-            bad.contrastFailures(null).first { it.foregroundRole == ColorRole.CHIP_TEXT },
-            bad.overrides.keys,
-        )
-        assertTrue(line, line.endsWith("(advanced color)"))
+        val check = bad.contrastFailures(null).first { it.foregroundRole == ColorRole.CHIP_TEXT }
+        assertTrue(com.rheerkens.androidkeyboard.companion.screens.usesAdvancedColor(
+            check, bad.overrides.keys,
+        ))
+        assertFalse(com.rheerkens.androidkeyboard.companion.screens.usesAdvancedColor(check, emptySet()))
     }
 
     // Background image.

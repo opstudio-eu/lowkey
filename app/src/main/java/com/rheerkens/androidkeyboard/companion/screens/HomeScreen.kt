@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -50,14 +51,14 @@ import com.rheerkens.androidkeyboard.companion.Destination
 import com.rheerkens.androidkeyboard.companion.KeyboardSetupState
 import com.rheerkens.androidkeyboard.companion.SystemImeStatus
 import com.rheerkens.androidkeyboard.companion.keyboardSetupState
-import com.rheerkens.androidkeyboard.companion.theme.isDark
+import com.rheerkens.androidkeyboard.companion.theme.Brand
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 
 /**
  * "Add Dutch" when the phone also uses a language that no enabled keyboard covers: one tap
  * downloads its word list (a downloaded language turns on at once) or turns it back on. Typing in
  * a language that isn't on gets many correct words autocorrected; with it on, Lowkey suggests and
- * corrects in both without switching. "Not now" hides it for that language.
+ * corrects in both without switching. Dismissing the hint only hides it for that language.
  */
 @Composable
 private fun LanguageHintRow(settings: com.rheerkens.androidkeyboard.settings.Settings) {
@@ -75,13 +76,14 @@ private fun LanguageHintRow(settings: com.rheerkens.androidkeyboard.settings.Set
     val progress = packs.downloads[hint.id]
     val error = packs.errors[hint.id]
     HorizontalDivider(color = colors.outlineVariant)
+    val language = hint.name
     HomeShortcut(
         SlimIcons.Download,
-        if (installed) "Turn on ${hint.englishName}" else "Add ${hint.englishName}",
+        if (installed) stringResource(R.string.language_hint_enable, language) else stringResource(R.string.language_hint_add, language),
         when {
-            progress != null -> "Downloading ${hint.englishName}… ${(progress * 100).toInt()}%"
-            error != null -> "Download failed: $error. Tap to try again"
-            else -> "Your phone also uses ${hint.englishName}. Suggestions and autocorrect for both, without switching" +
+            progress != null -> stringResource(R.string.language_hint_progress, language, (progress * 100).toInt())
+            error != null -> stringResource(R.string.language_hint_failure, error)
+            else -> stringResource(R.string.language_hint_body, language) +
                 if (installed) "" else " · ${downloadSize(hint)}"
         },
     ) {
@@ -92,10 +94,11 @@ private fun LanguageHintRow(settings: com.rheerkens.androidkeyboard.settings.Set
         }
     }
     if (progress == null) {
+        val dismissLabel = stringResource(R.string.language_hint_hide, language)
         TextButton(
             onClick = { AppGraph.settings.update { it.copy(dismissedLanguageHints = it.dismissedLanguageHints + hint.id) } },
-            modifier = Modifier.semantics { contentDescription = "Not now: don't suggest ${hint.englishName}" },
-        ) { Text("Not now") }
+            modifier = Modifier.semantics { contentDescription = dismissLabel },
+        ) { Text(stringResource(R.string.language_hint_skip)) }
     }
 }
 
@@ -133,41 +136,41 @@ fun HomeScreen(
                         UpdateBanner()
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(Modifier.size(12.dp).border(2.dp, colors.primary, CircleShape))
-                            Text(if (voiceReady) "VOICE" else "OPTIONAL", color = colors.primary,
+                            Text(if (voiceReady) stringResource(R.string.home_voice_tag) else stringResource(R.string.home_optional_tag), color = colors.primary,
                                 fontSize = 12.sp, letterSpacing = .5.sp, fontWeight = FontWeight.Bold)
                         }
                         Spacer(Modifier.height(12.dp))
                         Text(
-                            if (voiceReady) "Voice typing is ready" else "Add voice typing",
+                            if (voiceReady) stringResource(R.string.home_voice_ready) else stringResource(R.string.home_add_voice),
                             style = MaterialTheme.typography.headlineMedium.copy(fontSize = 32.sp, lineHeight = 34.sp),
                             modifier = Modifier.semantics { heading() },
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(when {
-                            voiceReady -> "Using ${model.name}. Dictation works offline on your phone."
-                            model != null -> "Allow microphone access to dictate with ${model.name}."
-                            hasMic -> "Download a speech model to dictate offline on your phone."
-                            else -> "Needs microphone access and a speech model download. After that, dictation works offline."
+                            voiceReady -> stringResource(R.string.home_model_ready, model.name)
+                            model != null -> stringResource(R.string.home_model_needs_mic, model.name)
+                            hasMic -> stringResource(R.string.home_download_offline)
+                            else -> stringResource(R.string.home_voice_requirements)
                         }, fontSize = 16.sp, lineHeight = 24.sp, color = colors.onSurfaceVariant)
                         Spacer(Modifier.height(24.dp))
                         Button(onClick = { navigate(Destination.MODELS) },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp), shape = RoundedCornerShape(28.dp)) {
                             Icon(SlimIcons.Mic, null, Modifier.size(22.dp))
-                            Text(if (voiceReady) "Voice settings" else "Set up voice",
+                            Text(if (voiceReady) stringResource(R.string.home_voice_settings) else stringResource(R.string.home_setup_voice),
                                 Modifier.padding(start = 10.dp), fontSize = 17.sp)
                         }
                     }
                     Column(Modifier.padding(top = 28.dp)) {
-                        Text("KEYBOARD", color = colors.onSurfaceVariant, fontSize = 12.sp,
+                        Text(stringResource(R.string.home_keyboard_tag), color = colors.onSurfaceVariant, fontSize = 12.sp,
                             fontWeight = FontWeight.Bold, letterSpacing = .5.sp)
                         HomeShortcut(
                             SlimIcons.Keyboard,
                             when (setup) {
-                                KeyboardSetupState.READY -> "Try your keyboard"
-                                KeyboardSetupState.NOT_ENABLED -> "Enable Lowkey"
-                                KeyboardSetupState.NOT_SELECTED -> "Choose Lowkey"
+                                KeyboardSetupState.READY -> stringResource(R.string.home_try_keyboard)
+                                KeyboardSetupState.NOT_ENABLED -> stringResource(R.string.home_enable)
+                                KeyboardSetupState.NOT_SELECTED -> stringResource(R.string.home_choose)
                             },
-                            if (setup == KeyboardSetupState.READY) "Test field" else "Finish keyboard setup",
+                            if (setup == KeyboardSetupState.READY) stringResource(R.string.home_test_field) else stringResource(R.string.home_finish_setup),
                         ) {
                             when (setup) {
                                 KeyboardSetupState.READY -> openTest()
@@ -178,12 +181,12 @@ fun HomeScreen(
                         // The tour needs the keyboard in use: it waits for what you do on it.
                         if (setup == KeyboardSetupState.READY) {
                             HorizontalDivider(color = colors.outlineVariant)
-                            HomeShortcut(SlimIcons.Move, "Learn the gestures", "A short tour: move the cursor, select, delete words, dictate") {
+                            HomeShortcut(SlimIcons.Move, stringResource(R.string.home_tour), stringResource(R.string.home_tour_hint)) {
                                 navigate(Destination.TOUR)
                             }
                         }
                         HorizontalDivider(color = colors.outlineVariant)
-                        HomeShortcut(SlimIcons.Globe, "Languages & layouts", AppGraph.currentKeyboard(settings).fullLabel) {
+                        HomeShortcut(SlimIcons.Globe, stringResource(R.string.home_languages), AppGraph.currentKeyboard(settings).fullLabel) {
                             navigate(Destination.LANGUAGES)
                         }
                         LanguageHintRow(settings)
@@ -193,7 +196,7 @@ fun HomeScreen(
         }
         if (scroll.value > 0) {
             Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(if (colors.isDark) Color(0xFF071B35) else Color(0xFF17659C)))
+                .background(Brand.Deep))
         }
     }
 }

@@ -49,6 +49,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
+import com.rheerkens.androidkeyboard.keyboard.ui.ratioLabel
+import com.rheerkens.androidkeyboard.settings.BackgroundImageError
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -164,8 +169,8 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
     var importing by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     val busy = importing || saving
-    var imageError by rememberSaveable { mutableStateOf<String?>(null) }
-    var saveError by rememberSaveable { mutableStateOf<String?>(null) }
+    var imageError by rememberSaveable { mutableStateOf<BackgroundImageError?>(null) }
+    var saveError by rememberSaveable { mutableStateOf(false) }
     var confirmingStandard by rememberSaveable { mutableStateOf(false) }
     val shown = draft ?: saved
     val dirty = draft != null && draft != saved
@@ -183,9 +188,9 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
         if (busy) return
         scope.launch {
             saving = true
-            saveError = null
+            saveError = false
             try {
-                if (block()) onStored() else saveError = "Couldn't save the keyboard theme. Your changes are kept; try again."
+                if (block()) onStored() else saveError = true
             } finally {
                 saving = false
             }
@@ -219,7 +224,7 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
                             store.discardImport(result.name)
                         }
                     }
-                    is BackgroundImport.Failed -> imageError = result.error.message
+                    is BackgroundImport.Failed -> imageError = result.error
                 }
             } finally {
                 importing = false
@@ -238,7 +243,7 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
     fun cancel() {
         draft = null
         imageError = null
-        saveError = null
+        saveError = false
         store.setDraftImage(null)
     }
     fun save() {
@@ -267,9 +272,9 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
             SettingsGroup {
                 Column(Modifier.selectableGroup()) {
                     ThemeOption(
-                        "Standard",
-                        "OpStudio colors, light or dark with the app theme" +
-                            if (theme.custom != null && !theme.enabled) ". Your custom theme is kept." else "",
+                        stringResource(R.string.theme_standard_option),
+                        stringResource(R.string.theme_standard_summary) +
+                            if (theme.custom != null && !theme.enabled) ". " + stringResource(R.string.theme_custom_kept) else "",
                         selected = !theme.enabled, enabled = !busy,
                     ) {
                         if (theme.enabled) {
@@ -277,15 +282,15 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
                         }
                     }
                     ThemeOption(
-                        "Custom",
-                        if (theme.enabled) "Your colors and image. Standard keeps them for later."
-                        else "Your own colors and an optional background photo",
+                        stringResource(R.string.theme_custom_option),
+                        if (theme.enabled) stringResource(R.string.theme_custom_active)
+                        else stringResource(R.string.theme_custom_summary),
                         selected = theme.enabled, enabled = !busy,
                     ) { if (!theme.enabled) choose(true) }
                 }
             }
         }
-        saveError?.let { error -> item { ErrorNote(error) } }
+        if (saveError) item { ErrorNote(stringResource(R.string.theme_save_failed)) }
         if (!theme.enabled) return@LazyColumn
 
         item {
@@ -296,14 +301,14 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
                 image = loaded?.let { KeyboardBackgroundImage(it.bitmap, shown.dim) },
             )
         }
-        item { GroupTitle("Colors") }
+        item { GroupTitle(stringResource(R.string.theme_colors)) }
         item { Swatches(shown.seed, selected.seed) { selectedName = ColorRole.forSeed(it).name } }
         selected.seed?.let { seedRole ->
             item {
-                ColorPicker(seedRole.label, selected, shown.seed[seedRole]) { edit(shown.with(selected, it)) }
+                ColorPicker(stringResource(seedRole.labelResource), selected, shown.seed[seedRole]) { edit(shown.with(selected, it)) }
             }
         }
-        item { GroupTitle("Background image") }
+        item { GroupTitle(stringResource(R.string.theme_background_image)) }
         item {
             ImageSection(
                 shown, imageState, importing, busy, imageError,
@@ -324,7 +329,7 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
             RoleGroup.entries.forEach { group ->
                 item(key = "group-${group.name}") {
                     Text(
-                        group.label,
+                        stringResource(group.labelResource),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp),
@@ -337,19 +342,19 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
                             onToggle = { selectedName = if (role == selected) ColorRole.BACKGROUND.name else role.name },
                         )
                         if (role == selected && role.seed == null) {
-                            ColorPicker(role.label, role, colors[role]) { edit(shown.with(role, it)) }
+                            ColorPicker(stringResource(role.labelResource), role, colors[role]) { edit(shown.with(role, it)) }
                             if (role in shown.overrides) {
                                 TextButton(
                                     onClick = { edit(shown.with(role, null)) },
                                     modifier = Modifier.padding(start = 8.dp),
-                                ) { Text("Reset to automatic") }
+                                ) { Text(stringResource(R.string.theme_reset_automatic)) }
                             }
                         }
                     }
                 }
             }
         }
-        item { GroupTitle("Contrast") }
+        item { GroupTitle(stringResource(R.string.theme_contrast)) }
         item { ContrastSection(shown, loaded, ::edit) }
         item {
             val restored = shown.copy(seed = standardSeed, overrides = emptyMap())
@@ -358,8 +363,8 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
                     onClick = { draft = restored },
                     enabled = shown != restored && !busy,
                     modifier = Modifier.heightIn(min = 48.dp),
-                ) { Text("Restore default colors") }
-                Note("Sets the five colors to the standard ones and clears advanced colors. The image stays. Save to use it.")
+                ) { Text(stringResource(R.string.theme_restore_colors)) }
+                Note(stringResource(R.string.theme_restore_summary))
             }
         }
         item { Spacer(Modifier.padding(12.dp)) }
@@ -374,17 +379,17 @@ fun KeyboardThemeScreen(modifier: Modifier, onDirtyChange: (Boolean) -> Unit = {
         ) {
             Text(
                 when {
-                    saving -> "Saving…"
-                    dirty -> "Unsaved changes"
-                    else -> "Saved"
+                    saving -> stringResource(R.string.theme_saving)
+                    dirty -> stringResource(R.string.theme_unsaved)
+                    else -> stringResource(R.string.theme_saved)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (dirty) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
             )
-            TextButton(onClick = ::cancel, enabled = dirty && !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text("Cancel") }
+            TextButton(onClick = ::cancel, enabled = dirty && !busy, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.ui_cancel)) }
             Button(onClick = ::save, enabled = dirty && !busy, modifier = Modifier.heightIn(min = 48.dp)) {
-                Text(if (saving) "Saving…" else "Save theme")
+                Text(if (saving) stringResource(R.string.theme_saving) else stringResource(R.string.theme_save))
             }
         }
     }
@@ -414,6 +419,7 @@ private fun ThemeOption(title: String, description: String, selected: Boolean, e
 private fun Swatches(seed: KeyboardSeed, selected: SeedRole?, onSelect: (SeedRole) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         SeedRole.entries.forEach { r ->
+            val swatchLabel = stringResource(r.labelResource)
             val on = r == selected
             Column(
                 Modifier
@@ -421,7 +427,7 @@ private fun Swatches(seed: KeyboardSeed, selected: SeedRole?, onSelect: (SeedRol
                     .clickable(role = Role.Tab) { onSelect(r) }
                     .semantics {
                         this.selected = on
-                        contentDescription = "${r.label}, #${seed[r].toHex()}"
+                        contentDescription = "$swatchLabel, #${seed[r].toHex()}"
                     }
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -434,7 +440,7 @@ private fun Swatches(seed: KeyboardSeed, selected: SeedRole?, onSelect: (SeedRol
                         .background(seed[r], CircleShape),
                 )
                 Text(
-                    r.label,
+                    swatchLabel,
                     style = MaterialTheme.typography.labelMedium,
                     color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
@@ -453,53 +459,59 @@ private fun ImageSection(
     state: ImageState,
     importing: Boolean,
     busy: Boolean,
-    error: String?,
+    error: BackgroundImageError?,
     onChoose: () -> Unit,
     onRemove: () -> Unit,
     onDim: (Int) -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         val status = when {
-            importing -> "Preparing the image…"
-            theme.image == null -> "None. The keyboard uses the background color."
-            state is ImageState.Missing -> "The image file is missing. The keyboard uses the background color; choose the image again or remove it."
-            state is ImageState.Loading -> "Loading…"
-            else -> "Fills the keyboard behind the keys, cropped from the middle. Keys stay solid."
+            importing -> stringResource(R.string.theme_image_preparing)
+            theme.image == null -> stringResource(R.string.theme_image_none)
+            state is ImageState.Missing -> stringResource(R.string.theme_image_missing)
+            state is ImageState.Loading -> stringResource(R.string.about_license_loading)
+            else -> stringResource(R.string.theme_image_fill)
         }
         Text(status, style = MaterialTheme.typography.bodyMedium)
         if (error != null) {
-            Text(error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            Text(stringResource(when (error) {
+                BackgroundImageError.UNREADABLE -> R.string.theme_image_open_failed
+                BackgroundImageError.UNSUPPORTED -> R.string.theme_image_unsupported
+                BackgroundImageError.TOO_LARGE -> R.string.theme_image_too_large
+            }), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onChoose, enabled = !busy) {
-                Text(if (theme.image == null) "Choose image" else "Replace image")
+                Text(if (theme.image == null) stringResource(R.string.theme_image_choose) else stringResource(R.string.theme_image_replace))
             }
             if (theme.image != null) {
-                TextButton(onClick = onRemove, enabled = !busy) { Text("Remove image") }
+                TextButton(onClick = onRemove, enabled = !busy) { Text(stringResource(R.string.theme_image_remove)) }
             }
         }
         if (theme.image != null) {
+            val label = stringResource(R.string.theme_dim)
+            val dimDescription = stringResource(R.string.theme_percent, theme.dim)
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Dimming", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.width(72.dp))
+                Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.65f))
                 Slider(
                     value = theme.dim.toFloat(),
                     onValueChange = { v -> (v / 5).roundToInt().times(5).coerceIn(MIN_DIM, MAX_DIM).let { if (it != theme.dim) onDim(it) } },
                     valueRange = MIN_DIM.toFloat()..MAX_DIM.toFloat(),
                     steps = (MAX_DIM - MIN_DIM) / 5 - 1,
                     modifier = Modifier.weight(1f).semantics {
-                        contentDescription = "Dimming"
-                        stateDescription = "${theme.dim} percent"
+                        contentDescription = label
+                        stateDescription = dimDescription
                     },
                 )
                 Text(
-                    "${theme.dim} %",
+                    stringResource(R.string.theme_dim_scale, theme.dim),
                     style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
                     textAlign = TextAlign.End,
                     modifier = Modifier.width(48.dp),
                 )
             }
             Text(
-                "Covers the image with the background color so text stays readable. Only this app keeps a copy of the image, without its location or other details.",
+                stringResource(R.string.theme_dim_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -519,20 +531,20 @@ private fun ErrorNote(text: String) {
 
 @Composable
 private fun AdvancedHeader(open: Boolean, overrides: Int, onToggle: () -> Unit) {
+    val disclosureState = stringResource(if (open) R.string.ui_expanded else R.string.ui_collapsed)
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(onClick = onToggle)
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = disclosureState }
             .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text("Advanced colors", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.theme_advanced), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
             Text(
-                if (overrides == 0) "Every color follows the five above automatically."
-                else if (overrides == 1) "1 color set by hand; the rest follow the five above."
-                else "$overrides colors set by hand; the rest follow the five above.",
+                if (overrides == 0) stringResource(R.string.theme_automatic_colors)
+                else pluralStringResource(R.plurals.theme_custom_colors, overrides, overrides),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -543,17 +555,18 @@ private fun AdvancedHeader(open: Boolean, overrides: Int, onToggle: () -> Unit) 
 
 @Composable
 private fun RoleRow(role: ColorRole, color: Color, overridden: Boolean, open: Boolean, onToggle: () -> Unit) {
+    val roleLabel = stringResource(role.labelResource)
     val state = when {
-        role.seed != null -> "Set by ${role.seed.label} above"
-        overridden -> "Custom"
-        else -> "Automatic"
+        role.seed != null -> stringResource(R.string.theme_by_seed, stringResource(role.seed.labelResource))
+        overridden -> stringResource(R.string.theme_custom_option)
+        else -> stringResource(R.string.theme_automatic)
     }
     Row(
         Modifier
             .fillMaxWidth()
             .clickable(enabled = role.seed == null, onClick = onToggle)
             .semantics(mergeDescendants = true) {
-                contentDescription = "${role.label}, $state, #${color.toHex()}"
+                contentDescription = "$roleLabel, $state, #${color.toHex()}"
                 selected = open
             }
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -567,7 +580,7 @@ private fun RoleRow(role: ColorRole, color: Color, overridden: Boolean, open: Bo
                 .background(color, CircleShape),
         )
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(role.label, style = MaterialTheme.typography.bodyMedium)
+            Text(roleLabel, style = MaterialTheme.typography.bodyMedium)
             Text(
                 "$state · #${color.toHex()}",
                 style = MaterialTheme.typography.bodySmall,
@@ -594,24 +607,24 @@ private fun ColorPicker(label: String, key: ColorRole, color: Color, onChange: (
                 hex = hexFieldInput(raw)
                 parseHexColor(hex)?.let(onChange)
             },
-            label = { Text("$label hex color") },
+            label = { Text(stringResource(R.string.theme_hex_color, label)) },
             prefix = { Text("#") },
             singleLine = true,
             isError = !valid,
             supportingText = {
                 Text(
-                    if (valid) "Six digits, 0–9 and A–F. Colors are always opaque."
-                    else if (hex.length > 6) "Use six digits. Transparency isn't supported."
-                    else "Enter six digits, 0–9 and A–F, like 1E4632.",
+                    if (valid) stringResource(R.string.theme_hex_valid)
+                    else if (hex.length > 6) stringResource(R.string.theme_hex_no_alpha)
+                    else stringResource(R.string.theme_hex_example),
                 )
             },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontFamily = FontFamily.Monospace),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, keyboardType = KeyboardType.Ascii, autoCorrectEnabled = false),
             modifier = Modifier.fillMaxWidth(),
         )
-        Channel("Red", color.red8()) { onChange(Color(it, color.green8(), color.blue8())) }
-        Channel("Green", color.green8()) { onChange(Color(color.red8(), it, color.blue8())) }
-        Channel("Blue", color.blue8()) { onChange(Color(color.red8(), color.green8(), it)) }
+        Channel(stringResource(R.string.theme_red), color.red8()) { onChange(Color(it, color.green8(), color.blue8())) }
+        Channel(stringResource(R.string.theme_green), color.green8()) { onChange(Color(color.red8(), it, color.blue8())) }
+        Channel(stringResource(R.string.theme_blue), color.blue8()) { onChange(Color(color.red8(), color.green8(), it)) }
     }
 }
 
@@ -634,16 +647,35 @@ private fun Channel(name: String, value: Int, onChange: (Int) -> Unit) {
     }
 }
 
-/** "Key text on keys: 2.3:1, needs 4.5:1", marked when one of its colours is set by hand. */
-internal fun failureLine(check: ContrastCheck, overrides: Set<ColorRole>): String {
-    val manual = check.foregroundRole in overrides || check.surfaceRole in overrides
-    return "• ${check.description}" + if (manual) " (advanced color)" else ""
+/** Whether the user has manually chosen either color in this contrast pair. */
+internal fun usesAdvancedColor(check: ContrastCheck, overrides: Set<ColorRole>): Boolean =
+    check.foregroundRole in overrides || check.surfaceRole in overrides
+
+@Composable
+private fun failureLine(check: ContrastCheck, overrides: Set<ColorRole>): String {
+    val foreground = stringResource(when (check.foreground) {
+        "Clipboard text" -> R.string.theme_pair_clip_text
+        "Strip icons" -> R.string.theme_pair_strip
+        "Emoji labels" -> R.string.theme_pair_emoji
+        "Level meter" -> R.string.theme_pair_level
+        "Model dot" -> R.string.theme_pair_model_dot
+        "Warning dot" -> R.string.theme_pair_warning_dot
+        else -> check.foregroundRole.labelResource
+    })
+    val surface = stringResource(when {
+        check.overImage -> R.string.theme_background_image
+        check.surface == "clipboard chips" -> R.string.theme_pair_clip_chips
+        check.surface == "pressed suggestions" -> R.string.theme_pair_pressed_chips
+        else -> check.surfaceRole.labelResource
+    })
+    val pair = stringResource(R.string.theme_contrast_pair, foreground, surface, ratioLabel(check.ratio), ratioLabel(check.minimum))
+    return "• " + if (usesAdvancedColor(check, overrides)) stringResource(R.string.theme_contrast_advanced, pair) else pair
 }
 
 /**
  * The pairs below WCAG AA with their ratios, and fixes when they help: seed changes (never
  * overrides or the image) and, with an image, more dimming. Both are worked out in the background;
- * the fix's button says "Fix contrast" only when it clears every pair, image included.
+ * the fix's button says stringResource(R.string.theme_contrast_fix) only when it clears every pair, image included.
  */
 @Composable
 private fun ContrastSection(theme: CustomKeyboardTheme, image: LoadedBackground?, onApply: (CustomKeyboardTheme) -> Unit) {
@@ -659,13 +691,12 @@ private fun ContrastSection(theme: CustomKeyboardTheme, image: LoadedBackground?
         fix = result
     }
     val scheme = MaterialTheme.colorScheme
-    val imageNote = "Text straight on the image is checked against its lightest and darkest parts after dimming, " +
-        "measured on a small copy of the image; fine detail is not measured."
+    val imageNote = stringResource(R.string.theme_contrast_image_note)
     if (failures.isEmpty()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(SlimIcons.Check, null, tint = scheme.primary, modifier = Modifier.size(18.dp))
             Text(
-                "All text and icons meet the WCAG AA contrast minimum.",
+                stringResource(R.string.theme_contrast_pass),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(start = 8.dp),
             )
@@ -679,44 +710,46 @@ private fun ContrastSection(theme: CustomKeyboardTheme, image: LoadedBackground?
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
-                if (failures.size == 1) "1 pair has low contrast" else "${failures.size} pairs have low contrast",
+                pluralStringResource(R.plurals.theme_contrast_low, failures.size, failures.size),
                 style = MaterialTheme.typography.titleSmall,
             )
             val manual = theme.overrides.keys
             failures.take(SHOWN_FAILURES).forEach { Text(failureLine(it, manual), style = MaterialTheme.typography.bodySmall) }
             if (failures.size > SHOWN_FAILURES) {
-                Text("and ${failures.size - SHOWN_FAILURES} more", style = MaterialTheme.typography.bodySmall)
+                val remaining = failures.size - SHOWN_FAILURES
+                Text(pluralStringResource(R.plurals.theme_contrast_more, remaining, remaining), style = MaterialTheme.typography.bodySmall)
             }
             Text(
-                "You can still save this theme, but some text may be hard to read.",
+                stringResource(R.string.theme_contrast_warn),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(top = 4.dp),
             )
             if (sample != null) Text(imageNote, style = MaterialTheme.typography.bodySmall)
             val current = fix?.takeIf { it.first == theme }
             if (current == null) {
-                Text("Looking for a fix…", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.theme_contrast_search), style = MaterialTheme.typography.bodySmall)
                 return@Column
             }
             val (_, seedFix, dim) = current
             if (seedFix.remaining.size < failures.size) {
-                val changed = SeedRole.entries.filter { seedFix.seed[it] != theme.seed[it] }.joinToString(", ") { it.label }
+                val changed = SeedRole.entries.filter { seedFix.seed[it] != theme.seed[it] }
+                    .map { stringResource(it.labelResource) }.joinToString(", ")
                 Text(
-                    if (seedFix.resolvesAll) "Fix contrast changes: $changed."
-                    else "Improve contrast changes $changed and fixes ${failures.size - seedFix.remaining.size} of ${failures.size} " +
-                        "pairs. Advanced colors and the image are not changed; adjust the rest by hand.",
+                    if (seedFix.resolvesAll) stringResource(R.string.theme_contrast_fix_summary, changed)
+                    else stringResource(R.string.theme_contrast_improve_summary, changed,
+                        failures.size - seedFix.remaining.size, failures.size),
                     style = MaterialTheme.typography.bodySmall,
                 )
                 OutlinedButton(onClick = { onApply(seedFix.theme) }) {
-                    Text(if (seedFix.resolvesAll) "Fix contrast" else "Improve contrast")
+                    Text(if (seedFix.resolvesAll) stringResource(R.string.theme_contrast_fix) else stringResource(R.string.theme_contrast_improve))
                 }
             }
             if (dim != null) {
-                Text("More dimming makes the text over the image readable.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = { onApply(theme.copy(dim = dim)) }) { Text("Set dimming to $dim %") }
+                Text(stringResource(R.string.theme_contrast_dim_summary), style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = { onApply(theme.copy(dim = dim)) }) { Text(stringResource(R.string.theme_contrast_set_dim, stringResource(R.string.theme_dim_scale, dim))) }
             }
             if (seedFix.remaining.size >= failures.size && dim == null) {
-                Text("No automatic fix found; change the colors by hand.", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.theme_contrast_no_fix), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

@@ -125,10 +125,12 @@ class ClipAudioSource(
     }
 }
 
+internal const val LEVEL_PER_RMS = 6f
+
 /** Root-mean-square level of [samples], scaled so normal speech fills most of 0..1. */
 fun levelOf(samples: FloatArray): Float {
     if (samples.isEmpty()) return 0f
     var sum = 0.0
     for (s in samples) sum += s * s
-    return (sqrt(sum / samples.size).toFloat() * 6f).coerceIn(0f, 1f)
+    return (sqrt(sum / samples.size).toFloat() * LEVEL_PER_RMS).coerceIn(0f, 1f)
 }

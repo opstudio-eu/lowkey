@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +61,7 @@ fun RowScope.SuggestionStrip(
                     }
                 }
                 ClipHistoryRow(clips, session, actions, Modifier.weight(1f).fillMaxHeight(), chipHeight = 34.dp)
-                StripIconButton(SlimIcons.Trash, "Clear clipboard history", onTap = actions::onClearClipHistory)
+                StripIconButton(SlimIcons.Trash, stringResource(R.string.ime_clipboard_clear), onTap = actions::onClearClipHistory)
             }
             strip.note != null -> Text(
                 strip.note.text,
@@ -71,7 +73,7 @@ fun RowScope.SuggestionStrip(
             )
             strip.addPrompt != null -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 PressTarget(
-                    "Add ${strip.addPrompt} to dictionary",
+                    stringResource(R.string.ime_dictionary_add_spoken, strip.addPrompt),
                     Modifier.weight(1f).fillMaxHeight(),
                     onTap = { actions.onAddToDictionary(strip.addPrompt) },
                 ) { pressed ->
@@ -83,19 +85,19 @@ fun RowScope.SuggestionStrip(
                         Icon(SlimIcons.Plus, null, tint = c.enter, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            "Add “${strip.addPrompt}” to dictionary",
+                            stringResource(R.string.ime_dictionary_add, strip.addPrompt),
                             color = c.chipText, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
-                StripIconButton(SlimIcons.Close, "Dismiss", onTap = actions::onDismissStripPrompt)
+                StripIconButton(SlimIcons.Close, stringResource(R.string.ime_prompt_dismiss), onTap = actions::onDismissStripPrompt)
             }
             !strip.enabled -> Spacer(Modifier.fillMaxSize())
             !strip.typingWord && undoClear -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
                     ClipboardChip(strip.clipboard, strip.imagePasteSupported, actions)
                 }
-                StripIconButton(SlimIcons.Undo, "Undo clearing the clipboard history", onTap = actions::onUndoClearClipHistory)
+                StripIconButton(SlimIcons.Undo, stringResource(R.string.ime_clipboard_undo_clear), onTap = actions::onUndoClearClipHistory)
             }
             !strip.typingWord -> ClipboardChip(strip.clipboard, strip.imagePasteSupported, actions)
             else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
@@ -115,17 +117,17 @@ private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, a
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(SlimIcons.Clipboard, null, tint = c.muted, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Clipboard empty", color = c.muted, fontSize = 13.sp)
+            Text(stringResource(R.string.ime_clipboard_empty), color = c.muted, fontSize = 13.sp)
         }
         return
     }
     val label = when (content) {
-        is ClipboardContent.Text -> if (content.sensitive) "Copied text" else content.text
-        is ClipboardContent.Image -> if (imageSupported) "Paste image" else "Image · unsupported here"
+        is ClipboardContent.Text -> if (content.sensitive) stringResource(R.string.ime_clipboard_text) else content.text
+        is ClipboardContent.Image -> if (imageSupported) stringResource(R.string.ime_clipboard_paste_image) else stringResource(R.string.ime_clipboard_image_unsupported)
     }
     val description = when (content) {
-        is ClipboardContent.Text -> if (content.sensitive) "Paste copied text" else "Paste clipboard text: ${content.text.take(120)}"
-        is ClipboardContent.Image -> if (imageSupported) "Paste clipboard image" else "Clipboard image. This field doesn't accept images"
+        is ClipboardContent.Text -> if (content.sensitive) stringResource(R.string.ime_clipboard_paste_text) else stringResource(R.string.ime_clipboard_paste_content, content.text.take(120))
+        is ClipboardContent.Image -> if (imageSupported) stringResource(R.string.ime_clipboard_paste_image_spoken) else stringResource(R.string.ime_clipboard_image_unsupported_spoken)
     }
     PressTarget(
         description, Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp),
@@ -140,7 +142,7 @@ private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, a
         ) {
             val thumbnail = (content as? ClipboardContent.Image)?.thumbnail
             if (thumbnail != null) {
-                Image(thumbnail.asImageBitmap(), "Clipboard image preview",
+                Image(thumbnail.asImageBitmap(), stringResource(R.string.ime_clipboard_preview),
                     Modifier.size(30.dp).clip(RoundedCornerShape(4.dp)), contentScale = ContentScale.Crop)
             } else {
                 Icon(SlimIcons.Clipboard, null, tint = c.muted, modifier = Modifier.size(18.dp))
@@ -160,10 +162,10 @@ private fun SuggestionChip(s: Suggestion?, modifier: Modifier, center: Boolean, 
         return
     }
     val desc = when {
-        s.emojiName != null -> "Insert emoji: ${s.emojiName}"
-        s.isLiteral -> "Typed word ${s.text}. Long-press to add to dictionary"
-        s.isPersonal -> "Insert ${s.text}, saved term"
-        else -> "Insert ${s.text}"
+        s.emojiName != null -> stringResource(R.string.ime_insert_emoji, s.emojiName)
+        s.isLiteral -> stringResource(R.string.ime_suggestion_typed, s.text)
+        s.isPersonal -> stringResource(R.string.ime_suggestion_saved, s.text)
+        else -> stringResource(R.string.ime_insert, s.text)
     }
     PressTarget(
         desc, modifier, gestureKey = s,

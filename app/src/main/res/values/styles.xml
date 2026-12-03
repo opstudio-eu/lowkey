@@ -1,9 +1,9 @@
 <resources>
-    <!-- OpStudio brand: dark (#101E2B) on light (#F4F8FB); see companion/theme/Theme.kt. -->
+    <!-- OpStudio brand: ink (#101B27) on paper (#FCFDFE); see companion/theme/Theme.kt. -->
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:colorAccent">#17659C</item>
-        <item name="android:windowBackground">#F4F8FB</item>
-        <item name="android:colorBackground">#F4F8FB</item>
+        <item name="android:colorAccent">#104768</item>
+        <item name="android:windowBackground">#FCFDFE</item>
+        <item name="android:colorBackground">#FCFDFE</item>
     </style>
 
     <!-- The keyboard's image prompt window: a transparent layer over the app, undimmed, with its card

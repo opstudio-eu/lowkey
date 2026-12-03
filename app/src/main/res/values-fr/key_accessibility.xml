@@ -1,0 +1,28 @@
+<resources>
+    <string name="key_shift">Maj</string>
+    <string name="key_shift_on">Maj activée</string>
+    <string name="key_caps_lock">Majuscules verrouillées</string>
+    <string name="key_letters">Lettres</string>
+    <string name="key_symbols">Chiffres et symboles</string>
+    <string name="key_more_symbols">Plus de symboles</string>
+    <string name="key_number_pad">Pavé numérique</string>
+    <string name="key_next_keyboard">Clavier suivant. Maintenez pour choisir une autre application de clavier</string>
+    <string name="key_space">Espace, %1$s. Maintenez pour choisir une autre application de clavier</string>
+    <string name="key_enter_new_line">Entrée, nouvelle ligne</string>
+    <string name="key_enter">Entrée</string>
+    <string name="key_go">Aller</string>
+    <string name="key_send">Envoyer</string>
+    <string name="key_search">Chercher</string>
+    <string name="key_next">Suivant</string>
+    <string name="key_previous">Précédent</string>
+    <string name="key_create">Créer</string>
+    <string name="key_add_key">Ajouter une clé</string>
+    <string name="key_add_server">Ajouter un serveur</string>
+    <string name="key_fix_server">Corriger le serveur</string>
+    <string name="key_fix_key">Corriger la clé</string>
+    <string name="key_fix_token">Corriger le jeton</string>
+    <string name="key_emoji">Émoji</string>
+    <string name="key_emoji_languages">Émoji. Maintenez pour choisir la langue du clavier</string>
+    <string name="key_one_handed_side">Changer de côté</string>
+    <string name="key_full_width">Utiliser le clavier pleine largeur</string>
+</resources>

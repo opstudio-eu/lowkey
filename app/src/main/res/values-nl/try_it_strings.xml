@@ -1,0 +1,22 @@
+<resources>
+    <string name="try_prompt_coroutine">Leg deze Kotlin-coroutine uit</string>
+    <string name="try_prompt_refactor">Pas het ViewModel aan zodat de repository wordt geïnjecteerd</string>
+    <string name="try_prompt_install">Waarom mislukt adb install?</string>
+    <string name="try_current_keyboard">Huidig toetsenbord: %1$s</string>
+    <string name="try_other_keyboard">een ander toetsenbord</string>
+    <string name="try_switch">Wisselen</string>
+    <string name="try_here">Probeer het hier</string>
+    <string name="try_field_hint">Typ, gebruik suggesties of tik op de microfoon om te dicteren</string>
+    <string name="try_clear_text">Tekst wissen</string>
+    <string name="try_advanced">Geavanceerde testvelden</string>
+    <string name="try_advanced_info">Android-tekstveld, zoeken en verzenden, en voorbeeldvragen</string>
+    <string name="try_prompts">Voorbeeldvragen</string>
+    <string name="try_edittext">Android-tekstveld (EditText)</string>
+    <string name="try_edittext_hint">Typ hier en schuif dan van Backspace naar de tekst</string>
+    <string name="try_edittext_label">Android-tekstveld</string>
+    <string name="try_search_result">Zoeken: ‘%1$s’</string>
+    <string name="try_send_message">Verstuur een bericht</string>
+    <string name="try_sent_result">Verstuurd: ‘%1$s’</string>
+    <string name="try_sent">Verstuurde berichten</string>
+    <string name="try_clear_all">Alle velden wissen</string>
+</resources>

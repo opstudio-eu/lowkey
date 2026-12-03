@@ -1,0 +1,22 @@
+<resources>
+    <string name="models_storage">%1$d Mo utilisés sur cet appareil · %2$s libres. Tout nouveau modèle est activé à la fin du téléchargement.</string>
+    <string name="models_multilingual">Multilingue</string>
+    <string name="models_english">Anglais uniquement</string>
+    <string name="models_provenance">Les modèles sont téléchargés depuis Hugging Face dans une version précise et vérifiés par SHA-256. Ils sont stockés dans l’espace privé de l’application et fonctionnent hors ligne.</string>
+    <string name="models_delete_title">Supprimer %1$s ?</string>
+    <string name="models_delete_space">Cela libère %1$s. Vous pourrez télécharger le modèle à nouveau.</string>
+    <string name="models_deleted">%1$s a été supprimé.</string>
+    <string name="models_protected">Choisissez un autre modèle avant de supprimer %1$s.</string>
+    <string name="models_hide_details">Masquer les détails</string>
+    <string name="models_show_details">Afficher les détails</string>
+    <string name="models_active">Actif</string>
+    <string name="models_installed">Sur cet appareil</string>
+    <string name="models_progress">Téléchargement · %1$d %% sur %2$s</string>
+    <string name="models_not_downloaded">Non téléchargé</string>
+    <string name="models_recommended">Recommandé</string>
+    <string name="models_delete">Supprimer %1$s</string>
+    <string name="models_download">Télécharger %1$s, %2$s</string>
+    <string name="models_retry">Réessayer pour %1$s, %2$s</string>
+    <string name="models_source">%1$s. %2$s. Licence : %3$s.</string>
+    <string name="models_active_info">C’est le modèle utilisé pour la dictée. Choisissez-en un autre avant de le supprimer.</string>
+</resources>

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +24,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -52,7 +53,7 @@ fun ModelPicker(models: ModelStoreState, height: Dp, actions: KeyboardActions) {
         Modifier
             .fillMaxWidth()
             .height(height)
-            .clickable(interactionSource = null, indication = null, onClickLabel = "Close model picker") {
+            .clickable(interactionSource = null, indication = null, onClickLabel = stringResource(R.string.picker_close)) {
                 actions.onClosePicker()
             }
             .padding(start = 8.dp, end = 8.dp, top = 8.dp),
@@ -69,25 +70,25 @@ fun ModelPicker(models: ModelStoreState, height: Dp, actions: KeyboardActions) {
                 .clickable(interactionSource = null, indication = null, enabled = true) {},
         ) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
-                SectionLabel("Installed")
+                SectionLabel(stringResource(R.string.picker_installed))
                 if (installed.isEmpty()) {
                     Text(
-                        "No models yet. Download one below.",
+                        stringResource(R.string.picker_empty),
                         color = c.muted, fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                     )
                 }
                 installed.forEach { InstalledRow(it, active = it.id == models.activeId, actions) }
                 if (available.isNotEmpty()) {
-                    SectionLabel("Available")
+                    SectionLabel(stringResource(R.string.picker_available))
                     available.forEach { AvailableRow(it, models.downloads[it.id], models.errors[it.id], actions) }
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.popupBorder))
-            Row(Modifier.fillMaxWidth().height(40.dp)) {
-                FooterAction("Manage models", SlimIcons.Models, Modifier.weight(1f), actions::onOpenModels)
+            Row(Modifier.fillMaxWidth().height(48.dp)) {
+                FooterAction(stringResource(R.string.picker_manage), SlimIcons.Models, Modifier.weight(1f), actions::onOpenModels)
                 Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(c.popupBorder))
-                FooterAction("Voice settings", SlimIcons.Settings, Modifier.weight(1f), actions::onOpenVoiceSettings)
+                FooterAction(stringResource(R.string.picker_voice_settings), SlimIcons.Settings, Modifier.weight(1f), actions::onOpenVoiceSettings)
             }
         }
     }
@@ -104,13 +105,16 @@ private fun SectionLabel(text: String) {
 }
 
 /** One-line hint, e.g. `Live · 246 MB`. */
-private fun hint(m: ModelInfo): String = "${m.language} · ${m.sizeShort}"
+@Composable
+private fun hint(m: ModelInfo): String =
+    stringResource(if (m.languages.isEmpty()) R.string.models_english else R.string.models_multilingual) +
+        " · " + stringResource(R.string.picker_size_mb, m.sizeMb)
 
 @Composable
 private fun InstalledRow(m: ModelInfo, active: Boolean, actions: KeyboardActions) {
     val c = LocalKeyboardColors.current
     PickerRow(
-        if (active) "${m.name}, active" else "Use ${m.name}",
+        stringResource(if (active) R.string.picker_active else R.string.languages_use, m.name),
         onTap = { actions.onSelectModel(m.id) },
     ) {
         NameAndHint(m.name, hint(m), bold = active)
@@ -124,11 +128,15 @@ private fun InstalledRow(m: ModelInfo, active: Boolean, actions: KeyboardActions
 private fun AvailableRow(m: ModelInfo, progress: Float?, error: String?, actions: KeyboardActions) {
     val c = LocalKeyboardColors.current
     PickerRow(
-        if (progress != null) "Downloading ${m.name}" else "Download ${m.name}, ${m.sizeLabel}",
+        when {
+            progress != null -> stringResource(R.string.picker_downloading, m.name)
+            error != null -> stringResource(R.string.models_retry, m.name, stringResource(R.string.picker_size_mb, m.sizeMb))
+            else -> stringResource(R.string.models_download, m.name, stringResource(R.string.picker_size_mb, m.sizeMb))
+        },
         onTap = if (progress == null) ({ actions.onDownloadModel(m.id) }) else null,
     ) {
         if (progress == null) {
-            NameAndHint(m.name, if (error != null) "Download failed · tap to retry" else hint(m), bold = false)
+            NameAndHint(m.name, if (error != null) stringResource(R.string.picker_retry) else hint(m), bold = false)
             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
                 Icon(SlimIcons.Download, null, tint = c.muted, modifier = Modifier.size(18.dp))
             }
@@ -142,7 +150,7 @@ private fun AvailableRow(m: ModelInfo, progress: Float?, error: String?, actions
                 color = c.muted, fontSize = 12.5.sp, maxLines = 1,
                 modifier = Modifier.width(40.dp).padding(start = 6.dp),
             )
-            PressTarget("Cancel download of ${m.name}", Modifier.size(32.dp), onTap = { actions.onCancelDownload(m.id) }) { pressed ->
+            PressTarget(stringResource(R.string.languages_cancel_download, m.name), Modifier.size(48.dp), onTap = { actions.onCancelDownload(m.id) }) { pressed ->
                 Box(
                     Modifier.size(28.dp).background(if (pressed) c.keyPressed else c.pill, RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center,
@@ -158,15 +166,14 @@ private fun AvailableRow(m: ModelInfo, progress: Float?, error: String?, actions
 @Composable
 private fun androidx.compose.foundation.layout.RowScope.NameAndHint(name: String, hint: String?, bold: Boolean) {
     val c = LocalKeyboardColors.current
-    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
         Text(
             name,
             color = c.keyText, fontSize = 14.5.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Normal,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
         if (hint != null) {
-            Spacer(Modifier.width(10.dp))
-            Text(hint, color = c.muted, fontSize = 12.5.sp, maxLines = 1)
+            Text(hint, color = c.muted, fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -178,7 +185,7 @@ private fun PickerRow(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val c = LocalKeyboardColors.current
-    PressTarget(description, Modifier.fillMaxWidth().height(40.dp), onTap = onTap) { pressed ->
+    PressTarget(description, Modifier.fillMaxWidth().height(48.dp), onTap = onTap) { pressed ->
         Row(
             Modifier
                 .fillMaxSize()
@@ -201,11 +208,10 @@ private fun FooterAction(label: String, icon: ImageVector, modifier: Modifier, o
                 .padding(4.dp)
                 .background(if (pressed) c.keyPressed else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(9.dp)),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
             Icon(icon, null, tint = c.muted, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, color = c.chipText, fontSize = 13.5.sp, maxLines = 1)
+            Text(label, color = c.chipText, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

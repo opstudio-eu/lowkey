@@ -1,6 +1,7 @@
 package com.rheerkens.androidkeyboard.companion
 
 import com.rheerkens.androidkeyboard.BuildConfig
+import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.keyboard.ui.ColorRole
 import com.rheerkens.androidkeyboard.updates.acceptsReleaseUpdates
 import java.text.Normalizer
@@ -20,14 +21,86 @@ data class SettingEntry(
 ) {
     /** Where the setting lives, e.g. "Settings › Keyboard", for the result's second line. */
     val location: String
-        get() = destinationPath(destination)
+        get() = locationWith { it.title }
+
+    internal fun locationWith(sectionOf: (String) -> String = { it }, titleOf: (Destination) -> String): String =
+        destinationPath(destination)
             // A page result names where the page is; anything on a page names the page.
             .let { if (highlight || section != null || title != destination.title) it else it.dropLast(1) }
             .ifEmpty { listOf(destination) }
-            .map { it.title }
-            .plus(listOfNotNull(section))
+            .map(titleOf)
+            .plus(listOfNotNull(section?.let(sectionOf)))
             .joinToString(" › ")
 }
+
+// Search and display use localized labels; the canonical English title still identifies the row.
+internal val settingLabelResources = mapOf(
+    "Auto-capitalize" to R.string.settings_capitalization,
+    "Autocorrect" to R.string.settings_autocorrect,
+    "Suggestion strip" to R.string.settings_suggestions,
+    "My words" to R.string.settings_my_words,
+    "Learn from my typing" to R.string.settings_learning,
+    "Forget what Lowkey learned" to R.string.settings_forget_learning,
+    "Number row" to R.string.settings_number_row,
+    "Pointing stick" to R.string.settings_pointing_stick,
+    "Pointing stick speed" to R.string.settings_pointing_speed,
+    "Key beside Space" to R.string.settings_space_neighbor,
+    "Vibrate on key press" to R.string.settings_vibrate,
+    "Resize and move" to R.string.settings_resize,
+    "Split on large screens" to R.string.settings_split,
+    "Reset size and position" to R.string.settings_geometry_reset,
+    "Show with a physical keyboard" to R.string.settings_show_physical,
+    "Voice typing" to R.string.tab_voice,
+    "Dictate from the keys" to R.string.voice_from_keys,
+    "Start recording right away" to R.string.voice_start_immediately,
+    "Remember keys or voice" to R.string.voice_remember_mode,
+    "Keep dictating" to R.string.voice_continue,
+    "Show words as you speak" to R.string.voice_live_text,
+    "Stop after silence" to R.string.voice_stop_silence,
+    "Voice language" to R.string.voice_language_label,
+    "Keep model loaded" to R.string.voice_memory_keep,
+    "Match the spelling of my words" to R.string.dictionary_match_case,
+    "Use speech rules" to R.string.dictionary_rules_use,
+    "Speech rules" to R.string.dictionary_rules,
+    "Theme" to R.string.settings_theme,
+    "Shaded number row" to R.string.settings_number_shaded,
+    "Keep copied clips" to R.string.settings_keep_clips,
+    "Recent screenshots" to R.string.settings_screenshots,
+    "Magnifier position" to R.string.settings_magnifier,
+    "Export words and settings" to R.string.settings_export,
+    "Import words and settings" to R.string.settings_import,
+    "Layouts" to R.string.search_layouts_label,
+    "Updates" to R.string.updates_title,
+    "Check for updates automatically" to R.string.updates_auto,
+    "Custom" to R.string.theme_custom_option,
+    "Colors" to R.string.theme_colors,
+    "Background image" to R.string.theme_background_image,
+    "Advanced colors" to R.string.theme_advanced,
+    "Contrast" to R.string.theme_contrast,
+    "Restore default colors" to R.string.theme_restore_colors,
+)
+
+internal val settingKeywordResources = mapOf(
+    "Theme" to R.string.search_theme_keywords,
+    "Vibrate on key press" to R.string.search_vibration_keywords,
+    "Keep copied clips" to R.string.search_clipboard_keywords,
+    "Clipboard & images" to R.string.search_clipboard_keywords,
+    "Export words and settings" to R.string.search_backup_keywords,
+    "Import words and settings" to R.string.search_restore_keywords,
+    "Languages & layouts" to R.string.search_languages_keywords,
+    "Voice typing" to R.string.search_voice_keywords,
+    "My words" to R.string.search_dictionary_keywords,
+    "Autocorrect" to R.string.search_autocorrect_keywords,
+    "Auto-capitalize" to R.string.search_caps_keywords,
+    "Number row" to R.string.search_digits_keywords,
+    "Layouts" to R.string.search_languages_keywords,
+    "Pointing stick" to R.string.search_cursor_keywords,
+    "Resize and move" to R.string.search_resize_keywords,
+    "Stop after silence" to R.string.search_silence_keywords,
+    "Keep model loaded" to R.string.search_memory_keywords,
+    "Learn the gestures" to R.string.search_gestures_keywords,
+    "Updates" to R.string.search_updates_keywords,
+)
 
 private fun page(title: String, destination: Destination, vararg keywords: String) =
     SettingEntry(title, destination, keywords.toList(), highlight = false)
@@ -150,14 +223,20 @@ private fun matchesToken(text: String, token: String): Boolean =
  * title, a keyword or the page it's on, so "dark" finds Theme and "key vib" finds Vibrate on key
  * press. Title matches rank above keyword matches, which rank above page matches.
  */
-fun searchSettings(query: String, entries: List<SettingEntry> = settingsIndex): List<SettingEntry> {
+fun searchSettings(
+    query: String,
+    entries: List<SettingEntry> = settingsIndex,
+    labelOf: (SettingEntry) -> String = { it.title },
+    locationOf: (SettingEntry) -> String = { it.location },
+    extraKeywordsOf: (SettingEntry) -> List<String> = { emptyList() },
+): List<SettingEntry> {
     val q = normalizeForSearch(query)
     if (q.isEmpty()) return emptyList()
     val tokens = q.split(' ')
     return entries.mapIndexedNotNull { index, entry ->
-        val title = normalizeForSearch(entry.title)
-        val keywords = entry.keywords.map(::normalizeForSearch)
-        val location = normalizeForSearch(entry.location)
+        val title = normalizeForSearch(labelOf(entry))
+        val keywords = (entry.keywords + entry.title + extraKeywordsOf(entry)).map(::normalizeForSearch)
+        val location = normalizeForSearch(locationOf(entry))
         val fields = listOf(title) + keywords + location
         if (!tokens.all { token -> fields.any { matchesToken(it, token) } }) return@mapIndexedNotNull null
         val score = when {

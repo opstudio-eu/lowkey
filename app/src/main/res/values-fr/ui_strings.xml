@@ -1,0 +1,15 @@
+<resources>
+    <string name="ui_cancel">Annuler</string>
+    <string name="ui_done">Terminé</string>
+    <string name="ui_delete">Supprimer</string>
+    <string name="ui_save">Enregistrer</string>
+    <string name="ui_edit">Modifier</string>
+    <string name="ui_keep">Conserver</string>
+    <string name="ui_use">Utiliser</string>
+    <string name="ui_retry">Réessayer</string>
+    <string name="ui_download">Télécharger</string>
+    <string name="ui_clear_search">Effacer la recherche</string>
+    <string name="ui_change">Modifier</string>
+    <string name="ui_expanded">Développé</string>
+    <string name="ui_collapsed">Réduit</string>
+</resources>

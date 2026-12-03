@@ -1,5 +1,9 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,8 +80,8 @@ fun DictionaryScreen(modifier: Modifier) {
     }
     Column(modifier) {
         PrimaryTabRow(selectedTabIndex = tab) {
-            DICTIONARY_TABS.forEachIndexed { index, label ->
-                Tab(selected = tab == index, onClick = { choose(index) }, text = { Text(label) })
+            listOf(R.string.settings_my_words, R.string.dictionary_rules).forEachIndexed { index, label ->
+                Tab(selected = tab == index, onClick = { choose(index) }, text = { Text(stringResource(label)) })
             }
         }
         if (tab == 0) WordsTab() else RulesTab()
@@ -121,13 +125,13 @@ private fun WordsTab() {
     RevealSettingHighlight(list) { (list.layoutInfo.totalItemsCount - 2).takeIf { it >= 0 } }
     LazyColumn(Modifier.fillMaxWidth(), state = list) {
         item(key = "summary") {
-            SummaryWithAction(wordsSummary(shown.size, state.terms.size, query), "Add word") { adding = true }
+            SummaryWithAction(wordsSummary(shown.size, state.terms.size, query), stringResource(R.string.dictionary_add_word)) { adding = true }
         }
         if (state.terms.isEmpty()) {
             item(key = "empty") {
                 EmptyState(
-                    "No words yet",
-                    "Add names, brands or terms. Suggestions and autocorrect keep their exact spelling and capitals.",
+                    stringResource(R.string.dictionary_no_words),
+                    stringResource(R.string.dictionary_words_intro),
                 )
             }
         } else {
@@ -135,10 +139,10 @@ private fun WordsTab() {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search my words") },
+                    placeholder = { Text(stringResource(R.string.dictionary_search)) },
                     leadingIcon = { Icon(SlimIcons.Search, null) },
                     trailingIcon = if (query.isNotEmpty()) ({
-                        IconButton(onClick = { query = "" }) { Icon(SlimIcons.Close, "Clear search") }
+                        IconButton(onClick = { query = "" }) { Icon(SlimIcons.Close, stringResource(R.string.ui_clear_search)) }
                     }) else null,
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -149,7 +153,7 @@ private fun WordsTab() {
             val term = shown[index]
             Row(
                 Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = "Edit") { editing = term }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_edit)) { editing = term }
                     .padding(start = 20.dp, end = 8.dp)
                     .heightIn(min = 56.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -161,26 +165,26 @@ private fun WordsTab() {
                     modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                 )
                 IconButton(onClick = { deleting = term }) {
-                    Icon(SlimIcons.Trash, "Delete ${term.text}", tint = muted)
+                    Icon(SlimIcons.Trash, stringResource(R.string.models_delete, term.text), tint = muted)
                 }
             }
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
         if (state.terms.isNotEmpty()) item(key = "meaning") {
             Text(
-                "Suggestions and autocorrect keep these exact spellings. Tap a word to edit it.",
+                stringResource(R.string.dictionary_edit_hint),
                 style = MaterialTheme.typography.bodySmall,
                 color = muted,
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp),
             )
         }
         item(key = "dictation") {
-            SettingsGroup("When you dictate", Modifier.padding(top = 4.dp)) {
+            SettingsGroup(stringResource(R.string.dictionary_when_dictating), Modifier.padding(top = 4.dp)) {
                 SwitchRow(
-                    "Match the spelling of my words", settings.matchTermCase,
+                    stringResource(R.string.dictionary_match_case), settings.matchTermCase,
                     { on -> AppGraph.settings.update { it.copy(matchTermCase = on) } },
-                    subtitle = "Dictated text gets the exact capitals of your words, e.g. t3 code → T3 Code. " +
-                        "Speech recognition itself isn't trained.",
+                    subtitle = stringResource(R.string.dictionary_match_case_info),
+                    highlightTitle = "Match the spelling of my words",
                 )
             }
         }
@@ -189,20 +193,27 @@ private fun WordsTab() {
 
     if (adding || editing != null) {
         val original = editing
+        val resources = LocalResources.current
+        fun validationError(text: String): String? = when (termError(text, state.terms, original?.id)) {
+            TermError.MISSING -> resources.getString(R.string.dictionary_word_missing)
+            TermError.TOO_LONG -> resources.getString(R.string.dictionary_word_too_long, MAX_WORD_LENGTH)
+            TermError.DUPLICATE -> resources.getString(R.string.dictionary_duplicate, text.trim())
+            null -> null
+        }
         TermDialog(
             initial = original?.text.orEmpty(),
-            title = if (original == null) "Add a word" else "Edit word",
-            validate = { termError(it, state.terms, original?.id) },
+            title = if (original == null) stringResource(R.string.dictionary_add_word_title) else stringResource(R.string.dictionary_edit_word),
+            validate = ::validationError,
             onDismiss = { adding = false; editing = null },
             onSave = { text ->
                 if (original == null) {
                     when (store.addTerm(text)) {
                         is DictionaryStore.AddResult.Added -> null
-                        DictionaryStore.AddResult.AlreadyExists -> "“${text.trim()}” is already in your words."
-                        DictionaryStore.AddResult.Invalid -> "Enter 1 to ${MAX_WORD_LENGTH} characters."
+                        DictionaryStore.AddResult.AlreadyExists -> resources.getString(R.string.dictionary_duplicate, text.trim())
+                        DictionaryStore.AddResult.Invalid -> resources.getString(R.string.dictionary_invalid, MAX_WORD_LENGTH)
                     }
                 } else {
-                    if (store.editTerm(original.id, text)) null else termError(text, state.terms, original.id) ?: "Couldn't save this word."
+                    if (store.editTerm(original.id, text)) null else validationError(text) ?: resources.getString(R.string.dictionary_save_failed)
                 }
             },
             onDelete = original?.let { term -> { editing = null; deleting = term } },
@@ -210,8 +221,8 @@ private fun WordsTab() {
     }
     deleting?.let { term ->
         ConfirmDeleteDialog(
-            title = "Delete “${term.text}”?",
-            text = "Suggestions, autocorrect and dictation stop keeping its exact spelling.",
+            title = stringResource(R.string.dictionary_delete_word, term.text),
+            text = stringResource(R.string.dictionary_delete_word_info),
             onConfirm = { store.deleteTerm(term.id); deleting = null },
             onDismiss = { deleting = null },
         )
@@ -241,25 +252,25 @@ private fun TermDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it; error = null },
-                    label = { Text("Word or phrase") },
-                    placeholder = { Text("e.g. Gradle wrapper") },
+                    label = { Text(stringResource(R.string.dictionary_word_phrase)) },
+                    placeholder = { Text(stringResource(R.string.dictionary_word_example)) },
                     singleLine = true,
                     isError = error != null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                     supportingText = {
-                        Text(error ?: "Saved exactly as typed. ${text.trim().length}/${MAX_WORD_LENGTH} characters.")
+                        Text(error ?: stringResource(R.string.dictionary_word_limit, text.trim().length, MAX_WORD_LENGTH))
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
-        confirmButton = { TextButton(onClick = ::save) { Text("Save") } },
+        confirmButton = { TextButton(onClick = ::save) { Text(stringResource(R.string.ui_save)) } },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.ui_delete), color = MaterialTheme.colorScheme.error) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
             }
         },
     )
@@ -282,37 +293,40 @@ private fun RulesTab() {
         item(key = "master") {
             SettingsGroup(
                 modifier = Modifier.padding(top = 8.dp),
-                footer = if (active) null else "Off: dictation is inserted exactly as recognized. Each rule keeps its own choice.",
+                footer = if (active) null else stringResource(R.string.dictionary_rules_off_info),
             ) {
                 SwitchRow(
-                    title = "Use speech rules",
-                    subtitle = "After you stop dictating, replace what you said with how you write it. Live text stays as heard.",
+                    title = stringResource(R.string.dictionary_rules_use),
+                    subtitle = stringResource(R.string.dictionary_rules_info),
+                    highlightTitle = "Use speech rules",
                     checked = active,
                     onCheckedChange = { on -> AppGraph.settings.update { it.copy(applyPhraseRules = on) } },
                 )
             }
         }
         item(key = "add") {
-            SummaryWithAction(rulesSummary(state.rules.size, state.rules.count { it.enabled }, active), "Add rule") { adding = true }
+            SummaryWithAction(rulesSummary(state.rules.size, state.rules.count { it.enabled }, active), stringResource(R.string.dictionary_add_rule)) { adding = true }
         }
         if (state.rules.isEmpty()) {
             item(key = "empty") {
-                EmptyState("No speech rules yet", "A rule turns a spoken phrase into the text you want, e.g. view model → ViewModel.")
+                EmptyState(stringResource(R.string.dictionary_no_rules_yet), stringResource(R.string.dictionary_rules_intro))
             }
         }
         items(state.rules.size, key = { state.rules[it].id }) { index ->
             val rule = state.rules[index]
+            val stateLabel = stringResource(ruleStatus(rule.enabled, active))
+            val toggleLabel = stringResource(R.string.dictionary_rule_toggle, rule.spoken, rule.written)
             Row(
                 Modifier.fillMaxWidth()
-                    .clickable(role = Role.Button, onClickLabel = "Edit") { editing = rule }
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.ui_edit)) { editing = rule }
                     .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(rule.written, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
-                    Text("When you say “${rule.spoken}”", style = MaterialTheme.typography.bodyMedium, color = muted)
+                    Text(stringResource(R.string.dictionary_rule_spoken, rule.spoken), style = MaterialTheme.typography.bodyMedium, color = muted)
                     Text(
-                        ruleStatus(rule.enabled, active),
+                        stateLabel,
                         style = MaterialTheme.typography.labelMedium,
                         color = if (rule.enabled && active) MaterialTheme.colorScheme.primary else muted,
                     )
@@ -322,11 +336,11 @@ private fun RulesTab() {
                     checked = rule.enabled,
                     onCheckedChange = { store.setRuleEnabled(rule.id, it) },
                     modifier = Modifier.semantics {
-                        contentDescription = "Use rule ${rule.spoken} to ${rule.written}"
-                        stateDescription = ruleStatus(rule.enabled, active)
+                        contentDescription = toggleLabel
+                        stateDescription = stateLabel
                     },
                 )
-                IconButton(onClick = { deleting = rule }) { Icon(SlimIcons.Trash, "Delete rule ${rule.spoken}", tint = muted) }
+                IconButton(onClick = { deleting = rule }) { Icon(SlimIcons.Trash, stringResource(R.string.dictionary_rule_delete_label, rule.spoken), tint = muted) }
             }
             HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
@@ -346,8 +360,8 @@ private fun RulesTab() {
     }
     deleting?.let { rule ->
         ConfirmDeleteDialog(
-            title = "Delete this rule?",
-            text = "“${rule.spoken}” will be inserted as heard instead of “${rule.written}”.",
+            title = stringResource(R.string.dictionary_rule_delete),
+            text = stringResource(R.string.dictionary_rule_delete_info, rule.spoken, rule.written),
             onConfirm = { store.deleteRule(rule.id); deleting = null },
             onDismiss = { deleting = null },
         )
@@ -363,21 +377,21 @@ private fun RuleDialog(initial: PhraseRule?, onDismiss: () -> Unit, onSave: (Str
     val writtenMissing = tried && written.isBlank()
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (initial == null) "Add a speech rule" else "Edit speech rule") },
+        title = { Text(if (initial == null) stringResource(R.string.dictionary_rule_add_title) else stringResource(R.string.dictionary_rule_edit_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     spoken, { spoken = it },
-                    label = { Text("When you say") }, placeholder = { Text("view model") }, singleLine = true,
+                    label = { Text(stringResource(R.string.dictionary_rule_say)) }, placeholder = { Text("view model") }, singleLine = true,
                     isError = spokenMissing,
-                    supportingText = { Text(if (spokenMissing) "Enter what you say." else "Matched without regard to capitals.") },
+                    supportingText = { Text(if (spokenMissing) stringResource(R.string.dictionary_rule_enter_spoken) else stringResource(R.string.dictionary_rule_ignore_case)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     written, { written = it },
-                    label = { Text("Write") }, placeholder = { Text("ViewModel") }, singleLine = true,
+                    label = { Text(stringResource(R.string.dictionary_rule_write)) }, placeholder = { Text("ViewModel") }, singleLine = true,
                     isError = writtenMissing,
-                    supportingText = { Text(if (writtenMissing) "Enter what to write." else "Inserted exactly as typed.") },
+                    supportingText = { Text(if (writtenMissing) stringResource(R.string.dictionary_rule_enter_written) else stringResource(R.string.dictionary_rule_exact)) },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -387,14 +401,14 @@ private fun RuleDialog(initial: PhraseRule?, onDismiss: () -> Unit, onSave: (Str
             TextButton(onClick = {
                 tried = true
                 if (spoken.isNotBlank() && written.isNotBlank() && onSave(spoken, written)) onDismiss()
-            }) { Text("Save") }
+            }) { Text(stringResource(R.string.ui_save)) }
         },
         dismissButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (onDelete != null) {
-                    TextButton(onClick = onDelete) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+                    TextButton(onClick = onDelete) { Text(stringResource(R.string.ui_delete), color = MaterialTheme.colorScheme.error) }
                 }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) }
             }
         },
     )
@@ -406,8 +420,8 @@ private fun ConfirmDeleteDialog(title: String, text: String, onConfirm: () -> Un
         onDismissRequest = onDismiss,
         title = { Text(title) },
         text = { Column(Modifier.verticalScroll(rememberScrollState())) { Text(text) } },
-        confirmButton = { TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.ui_delete), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ui_cancel)) } },
     )
 }
 
@@ -420,25 +434,27 @@ internal fun filterTerms(terms: List<PersonalTerm>, query: String): List<Persona
     return terms.filter { q.isEmpty() || it.text.contains(q, ignoreCase = true) }.sortedByDescending { it.addedAt }
 }
 
+@Composable
 internal fun wordsSummary(shown: Int, total: Int, query: String): String {
     val q = query.trim()
     return when {
-        q.isEmpty() -> countLabel(total, "word", "words")
-        shown == 0 -> "No words match “$q”"
-        else -> "${countLabel(shown, "match", "matches")} for “$q”"
+        q.isEmpty() -> pluralStringResource(R.plurals.dictionary_words, total, total)
+        shown == 0 -> stringResource(R.string.dictionary_no_match, q)
+        else -> pluralStringResource(R.plurals.dictionary_matches, shown, shown, q)
     }
 }
 
+@Composable
 internal fun rulesSummary(total: Int, enabled: Int, active: Boolean): String = when {
-    total == 0 -> "No rules"
-    !active -> "${countLabel(total, "rule", "rules")} · inactive"
-    else -> "${countLabel(total, "rule", "rules")} · $enabled on"
+    total == 0 -> stringResource(R.string.dictionary_no_rules)
+    !active -> stringResource(R.string.dictionary_inactive, pluralStringResource(R.plurals.dictionary_rule_count, total, total))
+    else -> stringResource(R.string.dictionary_rules_enabled, pluralStringResource(R.plurals.dictionary_rule_count, total, total), enabled)
 }
 
-internal fun ruleStatus(enabled: Boolean, active: Boolean): String = when {
-    !enabled -> "Off"
-    active -> "On"
-    else -> "On, inactive while speech rules are off"
+internal fun ruleStatus(enabled: Boolean, active: Boolean): Int = when {
+    !enabled -> R.string.languages_off
+    active -> R.string.languages_on
+    else -> R.string.dictionary_rule_inactive
 }
 
 /**
@@ -446,12 +462,14 @@ internal fun ruleStatus(enabled: Boolean, active: Boolean): String = when {
  * [DictionaryStore.editTerm]: trimmed, 1 to [MAX_WORD_LENGTH] characters, and no
  * other saved word with exactly this spelling. Null when it can be saved.
  */
-internal fun termError(text: String, terms: List<PersonalTerm>, editingId: Long?): String? {
+internal enum class TermError { MISSING, TOO_LONG, DUPLICATE }
+
+internal fun termError(text: String, terms: List<PersonalTerm>, editingId: Long?): TermError? {
     val clean = text.trim()
     return when {
-        clean.isEmpty() -> "Enter a word or phrase."
-        clean.length > MAX_WORD_LENGTH -> "Use at most ${MAX_WORD_LENGTH} characters."
-        terms.any { it.text == clean && it.id != editingId } -> "“$clean” is already in your words."
+        clean.isEmpty() -> TermError.MISSING
+        clean.length > MAX_WORD_LENGTH -> TermError.TOO_LONG
+        terms.any { it.text == clean && it.id != editingId } -> TermError.DUPLICATE
         else -> null
     }
 }

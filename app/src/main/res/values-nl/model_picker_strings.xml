@@ -1,0 +1,12 @@
+<resources>
+    <string name="picker_close">Sluit modelkiezer</string>
+    <string name="picker_installed">Geïnstalleerd</string>
+    <string name="picker_available">Beschikbaar</string>
+    <string name="picker_empty">Nog geen modellen. Download er hieronder een.</string>
+    <string name="picker_manage">Modellen beheren</string>
+    <string name="picker_voice_settings">Dicteerinstellingen</string>
+    <string name="picker_active">%1$s, actief</string>
+    <string name="picker_downloading">%1$s downloaden</string>
+    <string name="picker_retry">Download mislukt · tik om opnieuw te proberen</string>
+    <string name="picker_size_mb">%1$d MB</string>
+</resources>

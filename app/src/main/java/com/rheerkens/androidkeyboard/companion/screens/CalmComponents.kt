@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import androidx.compose.ui.res.stringResource
+import com.rheerkens.androidkeyboard.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -132,14 +135,16 @@ internal fun <T> ChoiceDialogRow(
     subtitle: String? = null,
     detail: (T) -> String? = { null },
     enabled: Boolean = true,
+    highlightTitle: String = title,
+    changeLabel: String = stringResource(R.string.ui_change),
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        settingHighlight(title)
+        settingHighlight(highlightTitle)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = "Change") { open = true }
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = changeLabel) { open = true }
             .semantics { stateDescription = label(selected) }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -186,7 +191,7 @@ internal fun <T> ChoiceDialogRow(
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { open = false }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { open = false }) { Text(stringResource(R.string.choice_cancel)) } },
         )
     }
 }
@@ -196,24 +201,25 @@ internal fun <T> ChoiceDialogRow(
 internal fun DiscardThemeChangesDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     AlertDialog(
         onDismissRequest = onKeepEditing,
-        title = { Text("Discard changes?") },
-        text = { Text("Your theme changes have not been saved.") },
+        title = { Text(stringResource(R.string.theme_discard_title)) },
+        text = { Text(stringResource(R.string.theme_discard_info)) },
         confirmButton = {
-            TextButton(onClick = onDiscard) { Text("Discard", color = MaterialTheme.colorScheme.error) }
+            TextButton(onClick = onDiscard) { Text(stringResource(R.string.theme_discard), color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onKeepEditing) { Text("Keep editing") } },
+        dismissButton = { TextButton(onClick = onKeepEditing) { Text(stringResource(R.string.theme_keep_editing)) } },
     )
 }
 
 /** A row that shows or hides optional detail below it. */
 @Composable
 internal fun DisclosureRow(title: String, open: Boolean, onToggle: () -> Unit, summary: String? = null) {
+    val expandedState = stringResource(if (open) R.string.ui_expanded else R.string.ui_collapsed)
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clickable(role = Role.Button, onClick = onToggle)
-            .semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
+            .semantics { stateDescription = expandedState }
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

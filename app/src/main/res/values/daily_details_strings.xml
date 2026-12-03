@@ -1,0 +1,20 @@
+<resources>
+    <string name="backup_saved">Saved %1$s, %2$s and your settings.</string>
+    <string name="backup_save_failed">Could not save the backup.</string>
+    <string name="backup_added">Added %1$s and %2$s.</string>
+    <string name="backup_restored">Added %1$s and %2$s; settings restored.</string>
+    <string name="backup_redownload">Download %1$s again under Languages &amp; layouts.</string>
+    <string name="backup_read_failed">Could not read this file.</string>
+    <string name="models_english_detail">Text at each pause. English only.</string>
+    <string name="models_multilingual_detail">Text at each pause. Detects the language or uses the one you choose.</string>
+    <string name="models_distil_detail">Large-model accuracy, faster than Turbo.</string>
+    <string name="models_turbo_detail">Close to Whisper large-v3 accuracy.</string>
+    <string name="theme_discard_title">Discard changes?</string>
+    <string name="theme_discard_info">Your theme changes have not been saved.</string>
+    <string name="theme_discard">Discard</string>
+    <string name="theme_keep_editing">Keep editing</string>
+    <plurals name="backup_speech_rules">
+        <item quantity="one">%1$d speech rule</item>
+        <item quantity="other">%1$d speech rules</item>
+    </plurals>
+</resources>

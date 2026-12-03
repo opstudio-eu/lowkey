@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion
 
+import androidx.annotation.StringRes
+import com.rheerkens.androidkeyboard.R
 import com.rheerkens.androidkeyboard.keyboard.KeyboardGesture
 import com.rheerkens.androidkeyboard.voice.VoiceSessionRecord
 import kotlin.math.abs
@@ -9,36 +11,18 @@ import kotlin.math.abs
  * can do that nothing on it shows, by having the user do it in a practice field.
  */
 enum class TourStep(
-    val title: String,
-    val intro: String,
-    /** What the practice field starts with, the cursor at its end. */
-    val practice: String,
+    @StringRes val title: Int,
+    @StringRes val intro: Int,
+    @StringRes val practice: Int?,
 ) {
-    CURSOR(
-        "Move the cursor",
-        "Put a finger on the red dot at G's bottom-right corner (on most layouts) and slide, up, down or sideways. The letters fade: the keyboard is now a trackpad for the cursor.",
-        "Slide from the red dot\nto move through these lines\nwithout lifting your finger.",
-    ),
-    SELECT(
-        "Select text",
-        "Tap Shift once, then slide from the red dot. What the cursor passes is selected. " +
-            "Cut and Copy are behind the three dots beside the microphone.",
-        "Select a part of this sentence.",
-    ),
-    DELETE(
-        "Delete whole words",
-        "Hold Backspace and slide up. Each step removes one more word. Slide back down to bring words back, then let go.",
-        "Delete the last words of this sentence sentence sentence.",
-    ),
-    DICTATE(
-        "Talk instead of typing",
-        "Tap the microphone and say a sentence, then tap the checkmark. Lowkey writes it out on your phone, without the internet.",
-        "",
-    ),
+    CURSOR(R.string.tour_title_cursor, R.string.tour_intro_cursor, R.string.tour_practice_cursor),
+    SELECT(R.string.tour_title_select, R.string.tour_intro_select, R.string.tour_practice_select),
+    DELETE(R.string.tour_title_delete, R.string.tour_intro_delete, R.string.tour_practice_delete),
+    DICTATE(R.string.tour_title_dictate, R.string.tour_intro_dictate, null),
 }
 
 /** One thing the current step asks for, and whether it has been done. */
-data class TourGoal(val text: String, val done: Boolean)
+data class TourGoal(@StringRes val text: Int, val done: Boolean)
 
 /**
  * Where the tour is and what the user has done in the current step. The keyboard reports what
@@ -57,12 +41,12 @@ data class TourProgress(
     val goals: List<TourGoal>
         get() = when (step) {
             TourStep.CURSOR -> listOf(
-                TourGoal("Slide left or right to move through the text", chars >= SIDEWAYS),
-                TourGoal("Slide up or down to change line", lines >= 1),
+                TourGoal(R.string.tour_goal_side, chars >= SIDEWAYS),
+                TourGoal(R.string.tour_goal_line, lines >= 1),
             )
-            TourStep.SELECT -> listOf(TourGoal("Tap Shift, then slide to select a few letters", selected >= SELECTED))
-            TourStep.DELETE -> listOf(TourGoal("Hold Backspace and slide up to delete a word", wordsDeleted >= 1))
-            TourStep.DICTATE -> listOf(TourGoal("Dictate a sentence", dictatedWords >= 1))
+            TourStep.SELECT -> listOf(TourGoal(R.string.tour_goal_select, selected >= SELECTED))
+            TourStep.DELETE -> listOf(TourGoal(R.string.tour_goal_delete, wordsDeleted >= 1))
+            TourStep.DICTATE -> listOf(TourGoal(R.string.tour_goal_dictate, dictatedWords >= 1))
         }
 
     val done: Boolean get() = goals.all { it.done }

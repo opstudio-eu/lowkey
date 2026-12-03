@@ -1,0 +1,12 @@
+<resources>
+    <string name="picker_close">Fermer le sélecteur de modèles</string>
+    <string name="picker_installed">Installés</string>
+    <string name="picker_available">Disponibles</string>
+    <string name="picker_empty">Aucun modèle pour l’instant. Téléchargez-en un ci-dessous.</string>
+    <string name="picker_manage">Gérer les modèles</string>
+    <string name="picker_voice_settings">Réglages de dictée</string>
+    <string name="picker_active">%1$s, actif</string>
+    <string name="picker_downloading">Téléchargement de %1$s</string>
+    <string name="picker_retry">Échec du téléchargement · touchez pour réessayer</string>
+    <string name="picker_size_mb">%1$d Mo</string>
+</resources>

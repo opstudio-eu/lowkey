@@ -1,0 +1,12 @@
+<resources>
+    <string name="ime_edit_unsupported">This field doesn\'t support that editing action</string>
+    <string name="ime_attach_failed">This app didn\'t take the image · it\'s on the clipboard</string>
+    <string name="ime_clear_failed">This app couldn\'t clear the field</string>
+    <string name="ime_deselect_first">Deselect the text first</string>
+    <string name="ime_nothing_before_cursor">Nothing before the cursor</string>
+    <string name="ime_deleted_before_cursor">Deleted everything before the cursor</string>
+    <string name="ime_delete_failed">This app couldn\'t delete the text</string>
+    <string name="ime_images_unsupported">This field doesn\'t accept images</string>
+    <string name="ime_clip_paste_failed">This clip couldn\'t be pasted</string>
+    <string name="ime_screenshot_paste_failed">This screenshot couldn\'t be pasted</string>
+</resources>

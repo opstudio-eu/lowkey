@@ -15,6 +15,14 @@ class ResolveLanguageTest {
     }
 
     @Test
+    fun fixedTranscriptLanguageUsesTheModelsActualLanguageRatherThanTheKeyboard() {
+        assertEquals("en", model("whisper-tiny.en").fixedTranscriptLanguage("nl"))
+        assertEquals("en", model("whisper-distil-large-v3.5").fixedTranscriptLanguage("fr"))
+        assertEquals("fr", model("whisper-base").fixedTranscriptLanguage("fr"))
+        assertNull(model("whisper-base").fixedTranscriptLanguage("auto"))
+    }
+
+    @Test
     fun largeWhisperModelsHaveTheRightLanguagePolicy() {
         // Distil-Large v3.5 uses the multilingual tokenizer but is English only.
         val distil = model("whisper-distil-large-v3.5")

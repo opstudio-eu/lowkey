@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import com.rheerkens.androidkeyboard.R
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -165,30 +168,34 @@ fun BackspaceKey(
     var coords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val hasFan = fan != null
     val hasSwipeDown = onSwipeDown != null
+    val fanAction = fan?.action?.localizedLabel() ?: stringResource(R.string.key_enter)
+    val description = when {
+        !slider -> stringResource(R.string.backspace_search)
+        fan != null -> stringResource(R.string.backspace_fan, fanAction)
+        hasSwipeDown -> stringResource(R.string.backspace_minimize_hint)
+        else -> stringResource(R.string.backspace_slider)
+    }
+    val clearAllLabel = stringResource(R.string.backspace_clear_all)
+    val beforeCursorLabel = stringResource(R.string.backspace_before_cursor)
+    val minimizeLabel = stringResource(R.string.backspace_minimize)
+    val fanActions = fan?.sectors.orEmpty().map { it.command }.filter {
+        it != FanCommand.WORDS && fan?.enabled(it) == true
+    }.map { it to localizedFanDescription(it, fanAction) }
     Box(
         modifier.onGloballyPositioned {
             keyTop = it.positionInRoot().y
             keyLift = it.findRootCoordinates().size.height - bottomInset - keyTop
             coords = it
         }.semantics {
-            contentDescription = when {
-                !slider -> "Backspace. Tap to delete a letter of the search"
-                fan != null -> "Backspace. Tap to delete a character. Hold or drag for more: up erases words, " +
-                    "then left into the text deletes from the word under your finger, " +
-                    "up-left types a space, left is ${fan.actionLabel}"
-                onSwipeDown != null -> "Backspace. Tap to delete a character. Hold and slide up to erase word by word, " +
-                    "then left into the text field to delete from the word under your finger, or slide down to minimize the keyboard"
-                else -> "Backspace. Tap to delete a character. Hold and slide up to erase word by word, " +
-                    "or to the top to erase everything before the cursor"
-            }
+            contentDescription = description
             role = Role.Button
             onClick { latest.onBackspace(); true }
-            val clearAll = CustomAccessibilityAction("Clear all text") {
+            val clearAll = CustomAccessibilityAction(clearAllLabel) {
                 latest.onBackspaceHoldStarted()
                 try { latest.onClearAllText() } finally { latest.onBackspaceHoldEnded() }
                 true
             }
-            val beforeCursor = CustomAccessibilityAction("Delete text before cursor") {
+            val beforeCursor = CustomAccessibilityAction(beforeCursorLabel) {
                 latest.onBackspaceHoldStarted()
                 try { latest.onDeleteBeforeCursor() } finally { latest.onBackspaceHoldEnded() }
                 true
@@ -197,10 +204,10 @@ fun BackspaceKey(
             customActions = if (!slider) emptyList() else buildList {
                 add(beforeCursor)
                 add(clearAll)
-                fan?.sectors?.map { it.command }?.filter { it != FanCommand.WORDS && fan.enabled(it) }?.forEach { command ->
-                    add(CustomAccessibilityAction(fan.description(command)) { latest.onFanCommand(command); true })
+                fanActions.forEach { (command, label) ->
+                    add(CustomAccessibilityAction(label) { latest.onFanCommand(command); true })
                 }
-                onSwipeDown?.let { add(CustomAccessibilityAction("Minimize keyboard") { latestSwipeDown?.invoke(); true }) }
+                onSwipeDown?.let { add(CustomAccessibilityAction(minimizeLabel) { latestSwipeDown?.invoke(); true }) }
             }
         }.pointerInput(sliderInPopup, hasFan, hasSwipeDown, slider) {
             coroutineScope {
@@ -466,7 +473,7 @@ fun BackspaceKey(
                 contentAlignment = Alignment.Center,
             ) { Icon(SlimIcons.Backspace, null, tint = if (pressed) c.enter else c.keyText, modifier = Modifier.size(22.dp)) }
         } else {
-            if (minimizeArmed) Icon(SlimIcons.ChevronDown, "Release to minimize", tint = c.enter, modifier = Modifier.size(22.dp))
+            if (minimizeArmed) Icon(SlimIcons.ChevronDown, stringResource(R.string.backspace_release_minimize), tint = c.enter, modifier = Modifier.size(22.dp))
             else Icon(SlimIcons.Backspace, null, tint = if (pressed) c.enter else c.keyText, modifier = Modifier.size(22.dp))
         }
         if (hasAimed) {
@@ -610,11 +617,10 @@ private fun SlideGauge(
             }
         }
         val label = when {
-            scrub != null && scrub.top == 0 -> "Nothing before cursor"
-            scrub == null || level <= 0 -> "Slide up"
-            all -> if (scrub?.topClearsAll == true) "Clear all" else "All before cursor"
-            level == 1 -> "1 word"
-            else -> "$level words"
+            scrub != null && scrub.top == 0 -> stringResource(R.string.backspace_nothing_before)
+            scrub == null || level <= 0 -> stringResource(R.string.backspace_slide_up)
+            all -> if (scrub.topClearsAll) stringResource(R.string.backspace_clear_chip) else stringResource(R.string.backspace_before_chip)
+            else -> pluralStringResource(R.plurals.backspace_word_count, level, level)
         }
         val chipShape = RoundedCornerShape(10.dp)
         Text(
@@ -651,14 +657,13 @@ private class AboveKey(private val gap: Int) : PopupPositionProvider {
 private fun AimChip(aim: WordAim?, modifier: Modifier) {
     val c = LocalKeyboardColors.current
     val label = when (aim) {
-        null -> "Release to cancel"
-        WordAim.Searching -> "Finding words…"
+        null -> stringResource(R.string.backspace_release_cancel)
+        WordAim.Searching -> stringResource(R.string.backspace_finding_words)
         is WordAim.Cut -> when {
-            aim.words == 0 -> "Nothing to delete"
-            aim.words == 1 -> "Delete 1 word"
-            else -> "Delete ${aim.words} words"
+            aim.words == 0 -> stringResource(R.string.backspace_nothing_to_delete)
+            else -> pluralStringResource(R.plurals.backspace_delete_word_count, aim.words, aim.words)
         }
-        WordAim.Unsupported -> "Not supported here"
+        WordAim.Unsupported -> stringResource(R.string.backspace_unsupported)
     }
     val hot = aim is WordAim.Cut && aim.words > 0
     val shape = RoundedCornerShape(10.dp)

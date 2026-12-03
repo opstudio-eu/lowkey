@@ -33,6 +33,24 @@ class SettingsSearchTest {
         assertEquals("Learn the gestures", titles("tutorial")[0])
     }
 
+    @Test fun findsLocalizedLabelWhileKeepingTheCanonicalNavigationTarget() {
+        val correction = settingsIndex.first { it.title == "Autocorrect" }
+        val label: (SettingEntry) -> String = { if (it == correction) "Correction automatique" else it.title }
+        for (query in listOf("correction auto", "autocorrect")) {
+            val result = searchSettings(query, labelOf = label).first()
+            assertEquals(correction, result)
+            assertEquals(Destination.SETTINGS_KEYBOARD, result.destination)
+            assertTrue(result.highlight)
+        }
+    }
+
+    @Test fun findsRowsUnderALocalizedDestination() {
+        val entries = searchSettings("klembord", locationOf = { entry ->
+            entry.locationWith { if (it == Destination.SETTINGS_CLIPBOARD) "Klembord en afbeeldingen" else it.title }
+        })
+        assertTrue(entries.any { it.title == "Keep copied clips" && it.destination == Destination.SETTINGS_CLIPBOARD })
+    }
+
     @Test fun everyWordMustMatch() {
         assertEquals(listOf("Vibrate on key press"), titles("key vib"))
         assertEquals(emptyList<String>(), titles("vibrate zebra"))
@@ -91,7 +109,8 @@ class SettingsSearchTest {
         val missing = settingsIndex.filter { it.highlight }.filterNot { entry ->
             val source = screenOf(entry.destination)
             rowCall.findAll(source).any { it.groupValues[2] == entry.title } ||
-                "settingHighlight(\"${entry.title}\")" in source
+                "settingHighlight(\"${entry.title}\")" in source ||
+                "highlightTitle = \"${entry.title}\"" in source
         }.map { "${it.title} on ${it.destination}" }
         assertTrue("Not a row on its screen: $missing", missing.isEmpty())
     }
@@ -100,7 +119,8 @@ class SettingsSearchTest {
         val source = File("src/main/java/com/rheerkens/androidkeyboard/companion").walk()
             .filter { it.extension == "kt" && it.name != "SettingsSearch.kt" }.joinToString("\n") { it.readText() }
         val missing = settingsIndex.filterNot { it.highlight }
-            .filterNot { it.title == it.destination.title || "\"${it.title}\"" in source }.map { it.title }
+            .filterNot { it.title == it.destination.title || it.title in settingLabelResources || "\"${it.title}\"" in source }
+            .map { it.title }
         assertTrue("Not found in the companion screens: $missing", missing.isEmpty())
     }
 
@@ -138,5 +158,26 @@ class SettingsSearchTest {
         assertEquals("Advanced colors", titles("space bar label")[0])
         assertEquals("Restore default colors", titles("restore")[0])
         assertEquals("Settings › Appearance › Keyboard theme › Custom", settingsIndex.first { it.title == "Contrast" }.location)
+    }
+
+    @Test fun layoutAndEverydayAliasesAreWiredToResources() {
+        assertTrue("Layouts" in settingLabelResources)
+        for (title in listOf(
+            "Layouts", "Auto-capitalize", "Number row", "Pointing stick", "Resize and move",
+            "Stop after silence", "Keep model loaded", "Learn the gestures", "Updates"
+        )) {
+            assertTrue(title, title in settingKeywordResources && settingsIndex.any { it.title == title })
+        }
+    }
+
+    @Test fun localizedAliasesParticipateInRanking() {
+        fun result(query: String, title: String): String? =
+            searchSettings(query, extraKeywordsOf = { entry ->
+                if (entry.title == title) listOf(query) else emptyList()
+            }).firstOrNull()?.title
+        assertEquals("Theme", result("sombre", "Theme"))
+        assertEquals("Vibrate on key press", result("trillen", "Vibrate on key press"))
+        assertEquals("Keep copied clips", result("coller", "Keep copied clips"))
+        assertEquals("Export words and settings", result("sauvegarde", "Export words and settings"))
     }
 }

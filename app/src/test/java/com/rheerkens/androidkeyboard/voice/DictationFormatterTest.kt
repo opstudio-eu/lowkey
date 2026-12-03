@@ -17,8 +17,22 @@ class DictationFormatterTest {
     }
 
     @Test
-    fun lowercasesPlainSentenceCaseMidSentence() {
-        assertEquals("explain what this does.", DictationFormatter.format("Explain what this does.", capitalize = false).text)
+    fun keepsRecognizerCasingMidSentenceRatherThanGuessingWhichWordsAreNames() {
+        for (text in listOf("Bruxelles demain", "Rotterdam morgen", "London tomorrow", "explain what this does.")) {
+            assertEquals(text, DictationFormatter.format(text, capitalize = false).text)
+        }
+    }
+
+    @Test
+    fun lowercasesOnlyKnownCommonWordsMidSentence() {
+        fun format(text: String) = DictationFormatter.format(text, capitalize = false,
+            canLowercaseFirstWord = { it.lowercase() in setOf("explain", "c'est", "that's") }).text
+        assertEquals("explain why", format("Explain why"))
+        assertEquals("c’est simple", format("C’est simple"))
+        assertEquals("that's fine", format("That's fine"))
+        assertEquals("Bruxelles demain", format("Bruxelles demain"))
+        assertEquals("I agree", format("I agree"))
+        assertEquals("ADB works", format("ADB works"))
     }
 
     @Test

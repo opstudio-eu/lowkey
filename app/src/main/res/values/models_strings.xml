@@ -1,0 +1,22 @@
+<resources>
+    <string name="models_storage">%1$d MB used on this phone · %2$s free. A new download becomes active when it finishes.</string>
+    <string name="models_multilingual">Multilingual</string>
+    <string name="models_english">English only</string>
+    <string name="models_provenance">Models download from Hugging Face, pinned to exact versions and checked with SHA-256 checksums. They are stored privately in the app and work offline.</string>
+    <string name="models_delete_title">Delete %1$s?</string>
+    <string name="models_delete_space">This frees %1$s. You can download it again later.</string>
+    <string name="models_deleted">%1$s deleted.</string>
+    <string name="models_protected">Choose another model before deleting %1$s.</string>
+    <string name="models_hide_details">Hide details</string>
+    <string name="models_show_details">Show details</string>
+    <string name="models_active">Active</string>
+    <string name="models_installed">On this phone</string>
+    <string name="models_progress">Downloading · %1$d%% of %2$s</string>
+    <string name="models_not_downloaded">Not downloaded</string>
+    <string name="models_recommended">Recommended</string>
+    <string name="models_delete">Delete %1$s</string>
+    <string name="models_download">Download %1$s, %2$s</string>
+    <string name="models_retry">Retry %1$s, %2$s</string>
+    <string name="models_source">%1$s. %2$s. License: %3$s.</string>
+    <string name="models_active_info">This is the model you dictate with. Choose another one before deleting it.</string>
+</resources>

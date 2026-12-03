@@ -111,10 +111,10 @@ object Updates {
     const val NOTIFICATION_ID = 1
     const val PROGRESS_NOTIFICATION_ID = 2
 
-    fun ensureChannel(manager: NotificationManager) {
+    fun ensureChannel(context: Context, manager: NotificationManager) {
         manager.createNotificationChannel(
-            NotificationChannel(CHANNEL_ID, "App updates", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "New versions of Lowkey"
+            NotificationChannel(CHANNEL_ID, context.getString(R.string.updates_title), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = context.getString(R.string.updates_channel_note)
             },
         )
     }
@@ -178,15 +178,16 @@ object Updates {
     fun notifyConfirmation(context: Context, update: AvailableUpdate?, confirm: Intent): Boolean {
         if (!canNotify(context)) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        ensureChannel(manager)
+        ensureChannel(context, manager)
         val open = PendingIntent.getActivity(
             context, 1, Intent(confirm).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle(update?.let { "Lowkey ${it.versionName} is ready to install" } ?: "Lowkey update ready to install")
-            .setContentText("Tap to install the update.")
+            .setContentTitle(update?.let { context.getString(R.string.updates_ready, it.versionName) }
+                ?: context.getString(R.string.updates_ready_generic))
+            .setContentText(context.getString(R.string.updates_tap_install))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -331,15 +332,15 @@ private class AndroidUpdatePlatform(private val context: Context) : UpdatePlatfo
     override fun notifyAvailable(update: AvailableUpdate): Boolean {
         if (!Updates.canNotify(context)) return false
         val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-        Updates.ensureChannel(manager)
+        Updates.ensureChannel(context, manager)
         val open = PendingIntent.getActivity(
             context, 0, CompanionLinks.intent(context, Destination.HOME),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(context, Updates.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle("Lowkey ${update.versionName} is available")
-            .setContentText("Tap to update.")
+            .setContentTitle(context.getString(R.string.updates_available, update.versionName))
+            .setContentText(context.getString(R.string.updates_tap_update))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()
@@ -380,7 +381,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                 if (confirm == null) {
                     Updates.clearConfirmation(context)
-                    AppGraph.updates.onInstallResult(InstallResult.Failed("Android's installer didn't open. Try again."))
+                    AppGraph.updates.onInstallResult(InstallResult.Failed(UpdateFailure.InstallerUnavailable))
                     return
                 }
                 Updates.confirmIntent = confirm
@@ -405,12 +406,12 @@ class UpdateInstallReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun installFailure(status: Int): String = when (status) {
-        PackageInstaller.STATUS_FAILURE_STORAGE -> "Not enough storage to install the update."
+    private fun installFailure(status: Int): UpdateFailure = when (status) {
+        PackageInstaller.STATUS_FAILURE_STORAGE -> UpdateFailure.InstallSpace
         PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-            "Android refused the update: it doesn't match the installed app."
-        PackageInstaller.STATUS_FAILURE_BLOCKED -> "Android blocked the update."
-        else -> "The update couldn't be installed. Try again."
+            UpdateFailure.Mismatch
+        PackageInstaller.STATUS_FAILURE_BLOCKED -> UpdateFailure.Blocked
+        else -> UpdateFailure.Install
     }
 
     companion object {
@@ -434,7 +435,7 @@ class UpdateDownloadService : Service() {
         lastStartId = startId
         AppGraph.init(this)
         val manager = getSystemService(NotificationManager::class.java)
-        manager?.let(Updates::ensureChannel)
+        manager?.let { Updates.ensureChannel(this, it) }
         val type = if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC else 0
         try {
             ServiceCompat.startForeground(this, Updates.PROGRESS_NOTIFICATION_ID, progress(AppGraph.updates.state.value), type)
@@ -497,11 +498,11 @@ class UpdateDownloadService : Service() {
             )
         if (status is UpdateStatus.Downloading && update != null) {
             val total = (update.sizeBytes / MB).toInt().coerceAtLeast(1)
-            builder.setContentTitle("Downloading Lowkey ${update.versionName}")
-                .setContentText("${status.bytes / MB} of $total MB")
+            builder.setContentTitle(getString(R.string.updates_downloading, update.versionName))
+                .setContentText(getString(R.string.updates_progress, status.bytes / MB, total))
                 .setProgress(total, (status.bytes / MB).toInt(), false)
         } else {
-            builder.setContentTitle(update?.let { "Installing Lowkey ${it.versionName}" } ?: "Updating Lowkey")
+            builder.setContentTitle(update?.let { getString(R.string.updates_installing, it.versionName) } ?: getString(R.string.updates_install_generic))
                 .setProgress(0, 0, true)
         }
         return builder.build()
@@ -566,11 +567,11 @@ class UpdatedReceiver : BroadcastReceiver() {
             context, 0, CompanionLinks.intent(context, Destination.HOME),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        Updates.ensureChannel(manager)
+        Updates.ensureChannel(context, manager)
         val notification = NotificationCompat.Builder(context, Updates.CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_update)
-            .setContentTitle("Lowkey updated to ${BuildConfig.VERSION_NAME}")
-            .setContentText("Tap to open Lowkey.")
+            .setContentTitle(context.getString(R.string.updates_completed, BuildConfig.VERSION_NAME))
+            .setContentText(context.getString(R.string.updates_tap_open))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

@@ -93,6 +93,20 @@ class VoiceSessionControllerTest {
     }
 
     @Test
+    fun quietRecognizedSpeechIsNotDiscardedOnStop() = runTest {
+        val (h, engine) = manual()
+        h.controller.start(); runCurrent()
+        val id = h.controller.currentSessionId!!
+        engine.emit(SpeechEvent.Level(id, 0.065f))
+        engine.emit(SpeechEvent.Partial(id, "hello"))
+        runCurrent()
+        h.controller.stop()
+        engine.emit(SpeechEvent.Final(id, "hello"))
+        runCurrent()
+        assertEquals(listOf("hello"), h.sink.commits)
+    }
+
+    @Test
     fun stoppedDictationSurvivesEditorLossWithoutWritingUntilExplicitRecovery() = runTest {
         val (h, engine) = manual()
         h.controller.start(); runCurrent()
@@ -426,7 +440,7 @@ class VoiceSessionControllerTest {
         h.sink.editorKeepsText = true
         val outcome = h.controller.cancel(CancelReason.EDITOR_CHANGED)!!
         assertTrue(outcome.leftInEditor)
-        assertEquals("Stopped · 4 words left in the field", VoiceNotes.outcome(outcome))
+        assertEquals(4, outcome.wordsDiscarded)
         assertEquals("cancelled (editor changed, words left in field)", h.records.single().transitions.last())
     }
 
@@ -442,7 +456,7 @@ class VoiceSessionControllerTest {
         // Opening the picker cancels like switching to keys.
         val outcome = h.controller.cancel(CancelReason.MODEL_PICKER)!!
         assertEquals(4, outcome.wordsDiscarded)
-        assertEquals("Cancelled · 4 words discarded", VoiceNotes.outcome(outcome))
+        assertFalse(outcome.leftInEditor)
         assertNull(h.sink.provisional)
         // Selecting a model: a second cancel is a no-op, then a fresh capture starts.
         assertNull(h.controller.cancel(CancelReason.MODEL_CHANGED))
@@ -464,16 +478,11 @@ class VoiceSessionControllerTest {
         engine.emit(SpeechEvent.Final(second, "run the lint task"))
         runCurrent()
         assertEquals(listOf("run the lint task"), h.sink.commits)
-        assertEquals("4 words", VoiceNotes.outcome((h.controller.state.value as VoiceState.Idle).last!!))
+        assertEquals(VoiceState.Idle(VoiceOutcome.Inserted(4, 0)), h.controller.state.value)
     }
 
     @Test
-    fun voiceNotesAreShort() {
-        assertEquals("1 word", VoiceNotes.outcome(VoiceOutcome.Inserted(1, 0)))
-        assertEquals("6 words · 2 rules", VoiceNotes.outcome(VoiceOutcome.Inserted(6, 2)))
-        assertEquals("No speech", VoiceNotes.outcome(VoiceOutcome.NoSpeech))
-        assertEquals("Cancelled", VoiceNotes.cancelled(0))
-        assertEquals("Cancelled · 1 word discarded", VoiceNotes.cancelled(1))
+    fun elapsedTimeShowsMinutesAndSeconds() {
         assertEquals("0:07", VoiceNotes.elapsed(7_900))
         assertEquals("1:05", VoiceNotes.elapsed(65_000))
         assertEquals("0:00", VoiceNotes.elapsed(-5))

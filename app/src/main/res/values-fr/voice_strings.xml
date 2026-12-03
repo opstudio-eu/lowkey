@@ -1,0 +1,47 @@
+<resources>
+    <string name="voice_note_cancelled">Annulé</string>
+    <string name="voice_note_failed">Échec de la dictée · %1$s</string>
+    <string name="voice_note_ready_to_type">Prêt à saisir</string>
+    <string name="voice_note_crash_named">%1$s s’est arrêté de façon inattendue. Utilisez le micro pour réessayer.</string>
+    <string name="voice_note_crash">Le modèle s’est arrêté de façon inattendue. Utilisez le micro pour réessayer.</string>
+    <string name="voice_note_with_rules">%1$s · %2$s</string>
+    <string name="voice_stop_off">Désactivé</string>
+    <string name="voice_stop_after_seconds">%1$d s</string>
+    <string name="voice_memory_release">Libérer après la dictée</string>
+    <string name="voice_memory_until_closed">Jusqu’à la fermeture de l’application</string>
+    <string name="voice_memory_details_body">Le délai commence à la fin de la dictée, même si le clavier reste ouvert. Android peut libérer le modèle plus tôt si la mémoire manque. La fermeture de l’application le libère toujours.</string>
+    <string name="voice_memory_in_use">%1$s en cours d’utilisation</string>
+    <string name="voice_memory_active">Modèle en cours d’utilisation</string>
+    <string name="voice_memory_loaded">%1$s chargé en mémoire</string>
+    <string name="voice_memory_empty">Aucun modèle chargé en mémoire</string>
+    <string name="voice_memory_load_on_use">Le modèle se charge au début de la dictée. Les téléchargements restent installés.</string>
+    <string name="voice_memory_busy">L’enregistrement et la transcription ne sont pas interrompus.</string>
+    <string name="voice_memory_ready">Prêt pour votre prochaine dictée.</string>
+    <plurals name="voice_note_cancelled_words">
+        <item quantity="one">Annulé · %1$d mot écarté</item>
+        <item quantity="other">Annulé · %1$d mots écartés</item>
+    </plurals>
+    <plurals name="voice_note_left_in_field">
+        <item quantity="one">Arrêté · %1$d mot conservé dans le champ</item>
+        <item quantity="other">Arrêté · %1$d mots conservés dans le champ</item>
+    </plurals>
+    <plurals name="voice_note_word_count">
+        <item quantity="one">%1$d mot</item>
+        <item quantity="other">%1$d mots</item>
+    </plurals>
+    <plurals name="voice_note_rules">
+        <item quantity="one">%1$d règle</item>
+        <item quantity="other">%1$d règles</item>
+    </plurals>
+    <plurals name="voice_memory_seconds">
+        <item quantity="one">%1$d seconde</item>
+        <item quantity="other">%1$d secondes</item>
+    </plurals>
+    <plurals name="voice_memory_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <string name="voice_entry">Passer à la dictée</string>
+    <string name="voice_entry_no_model">Aucun modèle sélectionné</string>
+    <string name="voice_entry_ready">Prêt</string>
+</resources>

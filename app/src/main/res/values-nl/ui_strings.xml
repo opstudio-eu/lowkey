@@ -1,0 +1,15 @@
+<resources>
+    <string name="ui_cancel">Annuleren</string>
+    <string name="ui_done">Klaar</string>
+    <string name="ui_delete">Verwijderen</string>
+    <string name="ui_save">Opslaan</string>
+    <string name="ui_edit">Bewerken</string>
+    <string name="ui_keep">Behouden</string>
+    <string name="ui_use">Gebruiken</string>
+    <string name="ui_retry">Opnieuw</string>
+    <string name="ui_download">Downloaden</string>
+    <string name="ui_clear_search">Zoekopdracht wissen</string>
+    <string name="ui_change">Wijzigen</string>
+    <string name="ui_expanded">Uitgeklapt</string>
+    <string name="ui_collapsed">Ingeklapt</string>
+</resources>

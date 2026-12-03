@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class EditorContextTest {
+    @Test fun typographicApostrophesStayInsideWords() {
+        for (word in listOf("l’école", "d’accord", "don’t", "l'école")) {
+            assertEquals(word, EditorContext("Before $word").word)
+        }
+    }
+
     @Test fun oneSnapshotSuppliesWordTokenAndSentenceWithoutFurtherEditorCalls() {
         var reads = 0
         val connection = Proxy.newProxyInstance(InputConnection::class.java.classLoader, arrayOf(InputConnection::class.java)) { _, method, _ ->
