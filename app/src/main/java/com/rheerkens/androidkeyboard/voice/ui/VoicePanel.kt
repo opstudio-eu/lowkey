@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import com.rheerkens.androidkeyboard.keyboard.ui.KeyboardActions
 import com.rheerkens.androidkeyboard.keyboard.ui.LocalKeyboardColors
 import com.rheerkens.androidkeyboard.keyboard.ui.PressTarget
+import com.rheerkens.androidkeyboard.keyboard.ui.RecoverDictationButton
 import com.rheerkens.androidkeyboard.keyboard.ui.VoiceEntryButton
 import com.rheerkens.androidkeyboard.keyboard.ui.BackspaceKey
 import com.rheerkens.androidkeyboard.keyboard.ui.FanSpec
@@ -67,6 +68,7 @@ fun RowScope.VoiceRow(
     fan: FanSpec = FanSpec(action = null, newLine = false),
     onMore: () -> Unit = actions::onOpenVoicePicker,
     moreLabel: String = "Change voice model",
+    canRecoverDictation: Boolean = false,
 ) {
     val c = LocalKeyboardColors.current
     val recording = state is VoiceState.Listening || state is VoiceState.Finalizing
@@ -84,7 +86,8 @@ fun RowScope.VoiceRow(
             onMore = onMore, moreLabel = moreLabel)
     }
     val modelName = models.activeModel?.name ?: "Choose model"
-    Box(
+    if (canRecoverDictation) RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
+    else Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()

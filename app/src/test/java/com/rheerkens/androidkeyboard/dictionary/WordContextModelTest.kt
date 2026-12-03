@@ -47,6 +47,17 @@ class WordContextModelTest {
         assertFalse(model.isRejected("lowkeys"))
     }
 
+    @Test fun undoAtSentenceStartDoesNotUnlearnAnUnrelatedOccurrence() {
+        val model = WordContextModel()
+        assertTrue(model.learn(listOf("please"), "read"))
+        for (restored in listOf("raed", "Done. raed")) {
+            val previous = PersonalPredictions.sentenceWords(restored)
+            assertFalse(model.learn(previous, "read"))
+            model.unlearn(previous, "read")
+        }
+        assertEquals(listOf("read"), model.next(listOf("please")))
+    }
+
     @Test fun pastTheLimitOldCountsFadeAndFrequentOnesStay() {
         val model = WordContextModel(maxEntries = 100)
         repeat(5) { model.learn(listOf("good"), "morning") }

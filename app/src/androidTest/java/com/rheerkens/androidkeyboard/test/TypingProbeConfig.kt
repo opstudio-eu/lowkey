@@ -56,6 +56,20 @@ object TypingProbeConfig {
     /** Forgets what the learning probe taught, so the device keeps nothing from it. */
     @JvmStatic fun forgetLearning() { AppGraph.personalModel.forget() }
 
+    @JvmStatic fun awaitLearningModel() {
+        val deadline = android.os.SystemClock.uptimeMillis() + 10_000
+        while (AppGraph.personalModel.model() == null) {
+            check(android.os.SystemClock.uptimeMillis() < deadline) { "Personal model not ready" }
+            android.os.SystemClock.sleep(50)
+        }
+    }
+
+    @JvmStatic fun learnedAfter(previous: String, word: String): Boolean =
+        word in checkNotNull(AppGraph.personalModel.model()).next(listOf(previous))
+
+    @JvmStatic fun learningSnapshot(): ByteArray =
+        java.io.ByteArrayOutputStream().also(checkNotNull(AppGraph.personalModel.model())::write).toByteArray()
+
     /**
      * Exports through the app's own backup code to a file, deletes a saved word and flips a
      * setting, imports the file again, and reports whether both came back. Cleans up after.
@@ -104,7 +118,7 @@ object TypingProbeConfig {
      * Dictation from the debug test clips with Whisper tiny (English), downloading it once if
      * needed (about 100 MB), live text on, no silence stop.
      */
-    @JvmStatic fun configureDictation(): Settings {
+    @JvmStatic fun configureDictation(recovery: Boolean): Settings {
         val before = AppGraph.settings.current
         val model = "whisper-tiny.en"
         if (model !in AppGraph.models.state.value.installed) {
@@ -118,7 +132,7 @@ object TypingProbeConfig {
         check(AppGraph.models.setActive(model)) { "Could not use $model" }
         AppGraph.settings.update {
             it.copy(audioInput = com.rheerkens.androidkeyboard.settings.AudioInput.TEST_CLIPS, keyboardFirstDictation = true,
-                autoStartVoice = false, liveTextInEditor = true, autoStop = com.rheerkens.androidkeyboard.settings.AutoStop.OFF)
+                autoStartVoice = false, liveTextInEditor = !recovery, autoStop = com.rheerkens.androidkeyboard.settings.AutoStop.OFF)
         }
         return before
     }

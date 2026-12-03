@@ -382,7 +382,7 @@ private fun LazyListScope.voicePage(s: Settings, models: ModelStoreState, update
             )
         }
     }
-    item { SettingsGroup("Language") { VoiceLanguage(s, models, update) } }
+    item { SettingsGroup("Language") { VoiceLanguage(s, models.activeModel, update) } }
     item { ModelMemory(s, update) }
     item {
         SettingsGroup("Related") {
@@ -414,8 +414,9 @@ private fun ModelMemory(s: Settings, update: Update) {
 }
 
 @Composable
-private fun VoiceLanguage(s: Settings, models: ModelStoreState, update: Update) {
-    val active = models.activeModel
+internal fun VoiceLanguage(
+    s: Settings, active: com.rheerkens.androidkeyboard.models.ModelInfo?, update: ((Settings) -> Settings) -> Unit,
+) {
     val chosen = active?.resolveLanguage(AppGraph.speechLanguage(s))
     if (active != null && chosen != null) {
         val keyboardLanguage = AppGraph.currentLanguage(s)

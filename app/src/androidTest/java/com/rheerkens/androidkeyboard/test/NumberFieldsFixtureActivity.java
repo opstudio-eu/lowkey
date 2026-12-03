@@ -10,13 +10,16 @@ import android.widget.TextView;
 /** One editor per kind of field the keyboard opens differently: text, number, phone, date and PIN. */
 public final class NumberFieldsFixtureActivity extends Activity {
     /** Field descriptions, each with its input type. */
-    static final String[] FIELDS = {"Text field", "Number field", "Phone field", "Date field", "PIN field"};
+    static final String[] FIELDS = {"Text field", "Number field", "Phone field", "Date field", "PIN field",
+        "URL field", "No suggestions field"};
     private static final int[] TYPES = {
         InputType.TYPE_CLASS_TEXT,
         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED | InputType.TYPE_NUMBER_FLAG_DECIMAL,
         InputType.TYPE_CLASS_PHONE,
         InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE,
         InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD,
+        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
     };
 
     @Override public void onCreate(Bundle state) {

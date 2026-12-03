@@ -140,7 +140,7 @@ data class Settings(
      * Preferred speech language code for multilingual models (`auto` = detect,
      * [FOLLOW_KEYBOARD] = the current keyboard language's).
      */
-    val speechLanguage: String = "en",
+    val speechLanguage: String = FOLLOW_KEYBOARD,
     val modelRetention: ModelRetention = ModelRetention.TWO_MINUTES,
     // Appearance
     val theme: ThemeMode = ThemeMode.SYSTEM,

@@ -28,6 +28,7 @@ enum class VoicePhase(val label: String) { LISTENING("Listening"), FINALIZING("F
 /** Result of the most recent capture, shown briefly in the voice row (see [VoiceNotes]). */
 sealed interface VoiceOutcome {
     data class Inserted(val words: Int, val rulesApplied: Int) : VoiceOutcome
+    data class Recoverable(val words: Int) : VoiceOutcome
     data object NoSpeech : VoiceOutcome
     /** A message for the voice row that isn't about a capture (for example a held-back model). */
     data class Notice(val text: String) : VoiceOutcome
@@ -134,11 +135,16 @@ class VoiceSessionController(
     private val clock: () -> Long,
     firstSessionId: Long = 1,
     private val onSessionFinished: (VoiceSessionRecord) -> Unit = {},
-    /** After final insertion/no-speech, with the session already idle. Never called on cancel. */
+    /** After a final result, with the session already idle. Never called on explicit cancel. */
     private val onDictationCompleted: (VoiceOutcome) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle())
     val state: StateFlow<VoiceState> = _state.asStateFlow()
+    private val _canRecover = MutableStateFlow(false)
+    val canRecover: StateFlow<Boolean> = _canRecover.asStateFlow()
+    private var recoveryText: String? = null
+    private var recoveryExpiry: Job? = null
+    private var detached = false
 
     private var nextSessionId = firstSessionId
     private var captureJob: Job? = null
@@ -170,7 +176,9 @@ class VoiceSessionController(
             VoiceReadiness.NO_MODEL -> { _state.value = VoiceState.NoModel; return false }
             VoiceReadiness.READY -> Unit
         }
+        dismissRecovery()
         val id = nextSessionId++
+        detached = false
         val now = clock()
         transitions = mutableListOf("listening")
         sessionStartedAtMs = now
@@ -203,6 +211,43 @@ class VoiceSessionController(
         return true
     }
 
+    /** A stopped capture can still finish, but can no longer write in its old editor. */
+    fun editorInterrupted(reason: CancelReason): VoiceOutcome.Cancelled? {
+        if (_state.value !is VoiceState.Finalizing) return cancel(reason)
+        if (!detached) {
+            detached = true
+            sink.clearProvisional()
+        }
+        return null
+    }
+
+    /** The caller must validate the current insertion target and ask the user first. */
+    fun recover(insert: (String) -> Boolean): Boolean {
+        val text = recoveryText ?: return false
+        if (!insert(text)) return false
+        dismissRecovery()
+        return true
+    }
+
+    private fun keepForRecovery(text: String) {
+        dismissRecovery()
+        recoveryText = text
+        _canRecover.value = true
+        recoveryExpiry = scope.launch {
+            delay(60_000)
+            recoveryText = null
+            _canRecover.value = false
+            recoveryExpiry = null
+        }
+    }
+
+    fun dismissRecovery() {
+        recoveryExpiry?.cancel()
+        recoveryExpiry = null
+        recoveryText = null
+        _canRecover.value = false
+    }
+
     /**
      * Cancels Listening or Finalizing, discarding provisional text.
      * Returns the outcome (with discarded word count), or null if nothing was running.
@@ -219,7 +264,7 @@ class VoiceSessionController(
         silenceJob?.cancel()
         engine.cancel(id)
         val words = countWords(text)
-        val left = !sink.clearProvisional() && words > 0
+        val left = !detached && !sink.clearProvisional() && words > 0
         val outcome = VoiceOutcome.Cancelled(reason, phase, words, error, leftInEditor = left)
         _state.value = VoiceState.Idle(outcome)
         finish(id, "cancelled (${reason.label}${if (left) ", words left in field" else ""})", words, null)
@@ -292,7 +337,7 @@ class VoiceSessionController(
             rules = cfg.rules,
             matchTermCase = cfg.matchTermCase,
             terms = cfg.terms,
-            capitalize = if (cfg.autoCapitalize) sink.capitalizeAtInsertion() else null,
+            capitalize = if (cfg.autoCapitalize && !detached) sink.capitalizeAtInsertion() else null,
         )
         // The input level never reached speech: models can invent words ("You", "Thank you.")
         // from silence, so insert nothing.
@@ -302,15 +347,21 @@ class VoiceSessionController(
         val latency = (s as? VoiceState.Finalizing)?.let { clock() - it.stoppedAtMs }
         val outcome: VoiceOutcome
         if (text.isEmpty()) {
-            sink.clearProvisional()
+            if (!detached) sink.clearProvisional()
             outcome = VoiceOutcome.NoSpeech
             finish(event.sessionId, "no speech", 0, latency)
-        } else if (!sink.commitFinal(text)) {
-            sink.clearProvisional()
-            val dropped = VoiceOutcome.Cancelled(CancelReason.CURSOR_MOVED, VoicePhase.FINALIZING, countWords(text))
-            finish(event.sessionId, "cancelled (${CancelReason.CURSOR_MOVED.label})", dropped.wordsDiscarded, latency)
-            _state.value = VoiceState.Idle(dropped)
-            return
+        } else if (detached || !sink.commitFinal(text)) {
+            if (!detached) sink.clearProvisional()
+            val words = countWords(text)
+            if (s !is VoiceState.Finalizing) {
+                val dropped = VoiceOutcome.Cancelled(CancelReason.CURSOR_MOVED, VoicePhase.LISTENING, words)
+                finish(event.sessionId, "cancelled (cursor moved)", words, latency)
+                _state.value = VoiceState.Idle(dropped)
+                return
+            }
+            keepForRecovery(text)
+            outcome = VoiceOutcome.Recoverable(words)
+            finish(event.sessionId, "ready for manual insertion", words, latency)
         } else {
             val words = countWords(text)
             outcome = VoiceOutcome.Inserted(words, rulesApplied)
@@ -319,7 +370,7 @@ class VoiceSessionController(
         }
         _state.value = VoiceState.Idle(outcome)
         onDictationCompleted(outcome)
-        if (cfg.continuous) start()
+        if (cfg.continuous && outcome !is VoiceOutcome.Recoverable && !detached) start()
     }
 
     /**

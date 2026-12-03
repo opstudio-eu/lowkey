@@ -17,6 +17,9 @@ class LanguageSettingsTest {
         assertEquals("no", speechLanguageCode(Settings.FOLLOW_KEYBOARD, TestLanguages.language("nb")))
         assertEquals("auto", speechLanguageCode(Settings.FOLLOW_KEYBOARD, polish.copy(speech = null)))
         val base = ModelCatalog.byId("whisper-base")!!
+        val dutch = TestLanguages.language("nl")
+        assertEquals("nl", base.resolveLanguage(speechLanguageCode(Settings().speechLanguage, dutch))?.code)
+        assertEquals("en", base.resolveLanguage(speechLanguageCode(Settings(speechLanguage = "en").speechLanguage, dutch))?.code)
         assertEquals("pl", base.resolveLanguage(speechLanguageCode(Settings.FOLLOW_KEYBOARD, polish))?.code)
         assertEquals("hr", base.resolveLanguage(speechLanguageCode(Settings.FOLLOW_KEYBOARD, TestLanguages.language("hr")))?.code)
         // An English-only model ignores the keyboard language.

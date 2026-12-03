@@ -134,6 +134,8 @@ data class EmojiSearchState(
 
 /** Callbacks from the keyboard UI into the input method. */
 interface KeyboardActions {
+    fun onRecoverDictation() {}
+    fun onDismissRecoveredDictation() {}
     /**
      * Moves the cursor [chars] characters right and [lines] lines down (negative: left, up), from
      * a slide that began on the pointing stick (the red dot by G).

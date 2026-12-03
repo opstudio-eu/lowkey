@@ -9,6 +9,7 @@ object VoiceNotes {
             if (outcome.rulesApplied > 0) append(" · ").append(plural(outcome.rulesApplied, "rule"))
         }
         VoiceOutcome.NoSpeech -> "No speech"
+        is VoiceOutcome.Recoverable -> "Dictation ready to insert"
         is VoiceOutcome.Notice -> outcome.text
         is VoiceOutcome.Cancelled -> when {
             outcome.error != null -> "Error · ${outcome.error}"

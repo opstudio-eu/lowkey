@@ -16,7 +16,7 @@ Lowkey transcribes while you speak. With **Show words as you speak** on, provisi
 
 With **Voice → Dictation settings → Dictate from the keys** enabled, keys return after transcription so you can make corrections. This is the default. Turn it off to use a separate voice mode; its settings for mode recall, auto-start and continuous dictation then appear on that page.
 
-Switching to keys, hiding the keyboard, changing editor, moving the cursor, or opening the model picker cancels capture.
+Switching to keys or opening the model picker cancels the capture. Hiding the keyboard, changing fields or moving the cursor also stops a live capture. If you already tapped **Stop** and Lowkey can no longer insert the finished text safely, use **Insert recovered dictation** in a normal text field, or tap **×** to discard it. The finished text stays in memory for up to a minute or until your next dictation. It never goes to the clipboard, and deliberately cancelling does not keep it.
 
 Under **Voice → Dictation settings → Keep model loaded**, choose how long to keep an idle model in memory. The default is two minutes. Releasing it does not delete the downloaded files. Recording and transcription do not expire, but changing the model or language can release it, as can Android memory pressure.
 
@@ -28,7 +28,7 @@ Tap a language's name to switch to it. Lowkey remembers the choice and turns the
 
 Each language has its own suggestions, autocorrect, layout and accents. Words typed without their accents get them back (`zolw` becomes `żółw`, `konnen` becomes `können`), and suggestions ignore missing accents. Polish also restores the accents of common words such as `juz` → `już`, and German capitalizes nouns typed in lowercase (`zeit` → `Zeit`). In Dutch, two common words written as one, with or without a linking `s`, `e` or `en`, count as a word even when the word list lacks the compound (`thuiswerkdag`, `verjaardagsfeest`), and a slip in one of its parts is repaired (`toetsenbrodinstellingen` → `toetsenbordinstellingen`).
 
-To dictate in the language you type in, set **Voice → Dictation settings → Voice language** to **Same as keyboard**. Switching languages then reloads the speech model in the new language.
+**Voice** shows the effective dictation language. New setups use **Same as keyboard**; you can also choose a fixed language where the model supports it. Switching keyboard languages in **Same as keyboard** mode reloads a compatible speech model when its language changes.
 
 If Dutch was enabled in an earlier version, where it was built in, it downloads again by itself after the update.
 
@@ -48,7 +48,7 @@ Number, phone, date and PIN fields open on a number pad: large digits with 0 bel
 
 When typing with two thumbs, touching the next key accepts an earlier pending tap, so letters stay in press order. A letter you still hold is typed before Shift, ?123, Backspace, the emoji key or the globe key acts. A tap counts even if your finger slides off the key before you lift it, and a tap in the space beside A or L types that letter. To use an accent while another finger types, wait for the accent popup to open first.
 
-Space and punctuation apply ready autocorrections. If you type faster than the correction is calculated, the word stays as typed so the next key does not have to wait. Press Backspace immediately after a correction to restore what you typed. Add terms to the personal dictionary to use them in suggestions and preserve their casing in dictated text. Spoken-phrase replacement rules are opt-in.
+Space and punctuation apply ready autocorrections in ordinary text fields. URL, email and no-suggestions fields do not show suggestions or apply autocorrection, and selecting text pauses both. If you type faster than the correction is calculated, the word stays as typed so the next key does not have to wait. Press Backspace immediately after a correction to restore what you typed. Tapping a suggestion with the caret inside a word replaces the whole word and keeps any surrounding spaces and punctuation. Add terms to the personal dictionary to use them in suggestions and preserve their casing in dictated text. Spoken-phrase replacement rules are opt-in.
 
 Press Space twice quickly after a word to insert a period and a space. Backspace immediately afterwards undoes the period. This shortcut does not run in password, address, numeric or private fields.
 

@@ -197,6 +197,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private var stripJob: Job? = null
     private var stripGeneration = 0L
     private var stripRequest: StripRequest? = null
+    private var publishedSuggestionBefore: String? = null
+    private val recoveryField = MutableStateFlow(false)
     private lateinit var clipboardManager: ClipboardManager
     private lateinit var clipboardReader: ClipboardReader
     private var clipboardJob: Job? = null
@@ -325,17 +327,37 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     /** Autocorrection computed with the latest suggestions; a cached null is a valid answer. */
     private var cachedCorrection: CachedCorrection? = null
 
-    /** An autocorrection that an immediate Backspace undoes, only in the same editor and spot. */
-    private inner class Undo(val original: String, val corrected: String, val separator: String, val editor: String?, val cursor: Int) {
+    private data class LearnedWord(val model: WordContextModel, val previous: List<String>, val word: String)
+
+    /** A correction or double-space period that immediate Backspace can undo in the same spot. */
+    private inner class Undo(
+        val original: String,
+        val corrected: String,
+        val separator: String,
+        val target: EditorBridge.Target,
+        val cursor: Int,
+        val automaticPeriod: Boolean = false,
+        val learned: LearnedWord? = null,
+    ) {
+        val restoredCursor: Int
+            get() = cursor - corrected.length - separator.length + original.length
+
         fun stillAtCursor(): Boolean {
-            if (bridge.editorKey() != editor) return false
+            if (!bridge.isCurrent(target)) return false
             val sel = bridge.currentSelection() ?: return false
             if (sel.first != sel.second || sel.first != cursor) return false
             return bridge.textBeforeCursor(corrected.length + separator.length) == corrected + separator
         }
+
+        fun restoredWord(): RestoredWord? {
+            val length = original.takeLastWhile(EditorBridge::isWordChar).length
+            if (length == 0) return null
+            return RestoredWord(restoredCursor - length)
+        }
     }
 
     private var lastCorrection: Undo? = null
+    private var restoredWord: RestoredWord? = null
     /** Words the user un-corrected with Backspace; not autocorrected again this session. */
     private val rejectedCorrections = HashSet<String>()
 
@@ -451,6 +473,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 val kb by keyboard.state.collectAsState()
                 val st by strip.collectAsState()
                 val vs by voice.state.collectAsState()
+                val canRecoverDictation by voice.canRecover.collectAsState()
+                val canInsertRecovery by recoveryField.collectAsState()
                 val models by AppGraph.models.state.collectAsState()
                 val ek by enterKind.collectAsState()
                 val aim by wordAim.collectAsState()
@@ -512,6 +536,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                         layout = layout,
                         strip = st.copy(enabled = s.suggestionStrip && !sensitive),
                         voice = vs,
+                        canRecoverDictation = canRecoverDictation && canInsertRecovery && !inPrompt,
                         models = models,
                         pickerOpen = picker && m == InputMode.VOICE,
                         // In the image prompt window, Enter is its Create button.
@@ -609,6 +634,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (!inputViewActive) return
         clearNote()
         lastCorrection = null
+        restoredWord = null
         autoSpaced = false
         doubleSpacePeriod.reset()
         // No tick where the cursor can't go: at the end of the text, or up and down in a one-line field.
@@ -753,6 +779,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      */
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         doubleSpacePeriod.reset()
+        lastCorrection = null
+        restoredWord = null
         super.onStartInput(attribute, restarting)
         val attachment = PendingAttachment.take(EditorBridge.keyOf(attribute), System.currentTimeMillis()) ?: return
         bridge.editorInfo = attribute
@@ -784,6 +812,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         onBackspaceHoldEnded()
         physicalKeyboard.value = hasPhysicalKeyboard(resources.configuration)
         bridge.editorInfo = info
+        recoveryField.value = bridge.allowsTextShortcuts
         // "Keyboard this time" lasts while the same field stays focused (a fold or unfold restarts it).
         if (keyboardOnce.value && bridge.editorKey() != keyboardOnceEditor) keyboardOnce.value = false
         fanSpec.value = FanSpec(bridge.fanAction(), bridge.fanNewLine(), undoClear = lastClear != null)
@@ -800,6 +829,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         placementBounds = null
         expectedEchoes.clear()
         inputSession.value++
+        publishedSuggestionBefore = null
         bridge.editorKey().let { editor ->
             if (editor == null || editor != shownEditor) {
                 shownSession.value++
@@ -813,10 +843,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         // A restart keeps the session only if it's still the same editor at the owned position;
         // otherwise (another field in the same view) the old capture must never write here.
         val keepSession = restarting && voice.currentSessionId != null &&
-            voiceSink.ownsEditor(bridge.editorKey(), info.initialSelStart, info.initialSelEnd)
+            voiceSink.rebindSameEditor(info.initialSelStart, info.initialSelEnd)
         if (!keepSession && voice.currentSessionId != null) {
             voiceSink.editorGone = true
-            voice.cancel(CancelReason.EDITOR_CHANGED)?.let { showVoiceOutcomeNote(it) }
+            voice.editorInterrupted(CancelReason.EDITOR_CHANGED)?.let { showVoiceOutcomeNote(it) }
         }
         if (!keepSession) {
             selStart = info.initialSelStart
@@ -850,16 +880,19 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
     override fun onFinishInputView(finishingInput: Boolean) {
         doubleSpacePeriod.reset()
+        lastCorrection = null
+        restoredWord = null
         AppGraph.personalModel.flush()
         shownEditor = null
         menuBackHandler = null
         onLayoutBackHandler(null)
         inputViewActive = false
+        recoveryField.value = false
         clipboardJob?.cancel()
         invalidateStrip()
         strip.value = strip.value.copy(clipboard = null, slots = listOf(null, null, null))
-        // Hiding the keyboard or moving to another editor cancels any capture.
-        voice.cancel(if (finishingInput) CancelReason.EDITOR_CHANGED else CancelReason.KEYBOARD_HIDDEN)
+        // Stop an active microphone; an already stopped capture may finish for manual recovery.
+        voice.editorInterrupted(if (finishingInput) CancelReason.EDITOR_CHANGED else CancelReason.KEYBOARD_HIDDEN)
         onBackspaceHoldEnded()
         pickerOpen.value = false
         emojiOpen.value = false
@@ -876,6 +909,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart
         selEnd = newSelEnd
+        if (newSelStart != newSelEnd) restoredWord = null
         if (inputViewActive) retireAiCardOnSend()
         if (inputViewActive && inAiPrompt.value && !promptStateFromWindow) aiPromptEmpty.value = editorEmpty()
         if (voice.currentSessionId == null) {
@@ -884,7 +918,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         } else if (!voiceSink.ownership.owns(newSelStart, newSelEnd, candidatesStart, candidatesEnd)) {
             // The cursor must stay where dictation started (or at the end of its composing text).
             // Any other move cancels, so late results can't land where the user didn't expect.
-            voice.cancel(CancelReason.CURSOR_MOVED)
+            voice.editorInterrupted(CancelReason.CURSOR_MOVED)
         }
         if (mode.value != InputMode.KEYS) return
         // The echo of a letter we typed, where we expected it: Shift and the strip are up to date.
@@ -899,7 +933,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (SystemClock.uptimeMillis() - lastOwnEditAt > OWN_EDIT_WINDOW_MS) {
             doubleSpacePeriod.reset()
             autoSpaced = false
+            restoredWord = null
             updateShift()
+        } else if (restoredWord?.let { oldSelStart > it.start && newSelStart <= it.start } == true) {
+            // A fast host-side clear (e.g. Send) can also move the caret out of the word.
+            restoredWord = null
         }
         refreshStrip()
     }
@@ -966,22 +1004,31 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
         doubleSpacePeriod.reset()
         clearNote()
-        markOwnEdit()
+        markOwnEdit(continueRestoredWord = true)
         autoSpaced = false
         // Backspace right after an autocorrection restores what was typed, and that word is
         // left alone for the rest of this keyboard session.
         val undo = lastCorrection
         lastCorrection = null
         if (undo != null && undo.stillAtCursor()) {
+            // This edit can get a delayed selection echo, just like a typed letter.
+            expectedEchoes.clear()
+            expectedEchoes.addLast(undo.restoredCursor)
             bridge.replaceBeforeCursor(undo.corrected.length + undo.separator.length, undo.original)
-            rejectedCorrections += undo.original.lowercase()
-            unlearnCorrection(undo.original, undo.corrected)
-            showNote("Kept “${undo.original}”")
+            restoredWord = undo.restoredWord()
+            if (undo.automaticPeriod) {
+                showNote("Removed automatic period")
+            } else {
+                rejectCorrection(undo)
+                showNote("Kept “${undo.original}”")
+            }
         } else {
             bridge.deleteBackward(emojiCatalog.value?.suffixOf(bridge.textBeforeCursor(64)))
         }
         updateShift()
-        refreshStrip()
+        val snapshot = if (restoredWord != null) bridge.readContext() else null
+        if (snapshot?.word?.isEmpty() == true) restoredWord = null
+        refreshStrip(snapshot)
     }
 
     override fun onBackspaceHoldStarted() {
@@ -1355,6 +1402,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
 
     override fun onSuggestion(suggestion: Suggestion) {
+        if (!inputViewActive || !bridge.allowsSuggestions || !settings.current.suggestionStrip ||
+            selStart != selEnd || bridge.hasSelection()) return
+        if (suggestion.emojiName == null &&
+            (suggestion !in strip.value.slots || publishedSuggestionBefore != bridge.readContext().before)) return
         doubleSpacePeriod.reset()
         if (suggestion.emojiName != null) {
             if (!inputViewActive || bridge.isSensitiveField || !settings.current.suggestionStrip) return
@@ -1364,12 +1415,9 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             if (available != suggestion) return
         }
         val emoticon = suggestion.emojiName != null && suggestion.replaceChars > 0
-        // Replacing before the cursor would leave a selection standing.
-        if (emoticon && bridge.hasSelection()) return
         clearNote()
         lastCorrection = null
         markOwnEdit()
-        val typed = bridge.currentWordBeforeCursor()
         val phrase = if (!emoticon && suggestion.replaceChars > 0) {
             savedPhrase(suggester(), dictionary.state.value.terms)
         } else {
@@ -1380,16 +1428,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             val n = suggestion.replaceChars
             val lead = if (bridge.textBeforeCursor(n + 1).let { it.length > n && !it[0].isWhitespace() }) " " else ""
             bridge.replaceBeforeCursor(n, lead + suggestion.text + " ")
-        } else if (phrase != null && phrase == suggestion.replaceChars to suggestion.text) {
-            bridge.replaceBeforeCursor(phrase.first, phrase.second + " ")
-        } else if (typed.isEmpty()) {
-            val before = bridge.textBeforeCursor(1)
-            val lead = if (before.isNotEmpty() && !before.last().isWhitespace()) " " else ""
-            bridge.commitText(lead + suggestion.text + " ")
+            autoSpaced = true
         } else {
-            bridge.replaceCurrentWord(suggestion.text + " ")
+            val phraseLength = phrase?.takeIf { it == suggestion.replaceChars to suggestion.text }?.first ?: 0
+            autoSpaced = bridge.applySuggestion(suggestion.text, phraseLength) ?: return
         }
-        autoSpaced = true
         if (suggestion.emojiName != null) {
             settings.update { it.copy(recentEmoji = EmojiHistory.record(it.recentEmoji, suggestion.text)) }
         } else {
@@ -1569,7 +1612,30 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     override fun onOpenDictionary() = openCompanion(Destination.DICTIONARY)
     override fun onOpenVoiceSettings() = openCompanion(Destination.SETTINGS_VOICE)
     override fun onOpenModels() = openCompanion(Destination.SPEECH_MODELS)
-    override fun onOpenSetup() = openCompanion(Destination.HOME)
+    override fun onOpenSetup() = openCompanion(Destination.MODELS)
+
+    override fun onDismissRecoveredDictation() {
+        voice.dismissRecovery()
+        voice.clearOutcome()
+        clearNote()
+        refreshStrip()
+    }
+
+    override fun onRecoverDictation() {
+        if (!inputViewActive || !bridge.allowsTextShortcuts || inAiPrompt.value) return
+        val target = bridge.captureTarget() ?: return
+        if (!voice.recover { text ->
+                val lead = if (bridge.textBeforeCursor(1).lastOrNull()?.let { !it.isWhitespace() } == true) " " else ""
+                val tail = if (bridge.textAfterCursor(1).firstOrNull()?.let(EditorBridge::isWordChar) == true) " " else ""
+                bridge.pasteText(target, "$lead$text$tail")
+            }) return
+        lastCorrection = null
+        autoSpaced = false
+        markOwnEdit()
+        updateShift()
+        refreshStrip()
+        showNote("Dictation inserted")
+    }
 
     override fun onDismissExpandHint() {
         if (!settings.current.compactExpandHintSeen) settings.update { it.copy(compactExpandHintSeen = true) }
@@ -1703,12 +1769,15 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
     private fun typeChar(output: String) {
         doubleSpacePeriod.reset()
-        markOwnEdit()
+        val continuesWord = output.all(EditorBridge::isWordChar)
         val punctuation = output.length == 1 && output[0] in ".,!?;:"
+        markOwnEdit(continueRestoredWord = continuesWord || punctuation)
         if (punctuation && autoSpaced && bridge.textBeforeCursor(1) == " ") {
             // "word |" + "." → "word. |"
             bridge.deleteBackward()
             bridge.commitText("$output ")
+            restoredWord = null
+            learnLastWord()
         } else if (punctuation) {
             commitWordBoundary(output)
         } else {
@@ -1716,7 +1785,6 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             expectEcho(text.length)
             bridge.commitText(text)
         }
-        if (punctuation) learnLastWord()
         autoSpaced = false
         keyboard.onCharTyped()
         // One read of the text before the cursor serves both Shift and the strip.
@@ -1738,18 +1806,17 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
 
     private fun typeSpace() {
-        markOwnEdit()
+        markOwnEdit(continueRestoredWord = true)
         val shortcuts = bridge.allowsTextShortcuts && !bridge.hasSelection()
         if (!shortcuts) doubleSpacePeriod.reset()
         if (shortcuts && doubleSpacePeriod.onSpace(bridge.textBeforeCursor(DoubleSpacePeriod.CONTEXT_LIMIT), SystemClock.uptimeMillis())) {
+            restoredWord = null
             bridge.replaceBeforeCursor(1, ". ")
-            val cursor = bridge.currentSelection()?.takeIf { it.first == it.second }?.first
-            lastCorrection = cursor?.let { Undo(" ", ".", " ", bridge.editorKey(), it) }
+            lastCorrection = makeUndo(" ", ".", " ", automaticPeriod = true)
         } else {
             commitWordBoundary(" ")
             if (shortcuts) doubleSpacePeriod.spaceCommitted(bridge.textBeforeCursor(DoubleSpacePeriod.CONTEXT_LIMIT))
         }
-        learnLastWord()
         autoSpaced = false
         keyboard.leaveSymbols()
         updateShift()
@@ -1758,13 +1825,17 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
     /** Correct the completed word and append Space or punctuation, keeping one-step undo. */
     private fun commitWordBoundary(separator: String) {
+        val protected = restoredWord
+        restoredWord = null
         val s = settings.current
-        if (s.autocorrect && !bridge.isSensitiveField) {
+        var applied: Pair<String, String>? = null
+        if (s.autocorrect && bridge.allowsSuggestions) {
             val terms = dictionary.state.value.terms
             val snapshot = bridge.readContext()
-            val phrase = savedPhrase(suggester(), terms, snapshot.before)
             val word = snapshot.word
-            val key = correctionKey(snapshot, suggestionKey(snapshot))
+            val keepLiteral = protected?.isAtCursor(snapshot, bridge.currentSelection()) == true
+            val phrase = if (keepLiteral) null else savedPhrase(suggester(), terms, snapshot.before)
+            val key = if (keepLiteral) null else correctionKey(snapshot, suggestionKey(snapshot))
             val fix = when {
                 phrase != null || key == null -> null
                 cachedCorrection?.key == key -> cachedCorrection?.fix
@@ -1773,26 +1844,32 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 // word; never correct it after later edits.
                 else -> suggester().leading(key.lead).quickAutocorrection(word, terms, key.atSentenceStart)
             }
-            var applied: Pair<String, String>? = null
-            if (phrase != null) {
+            if (phrase != null && bridge.canCorrectAtCursor()) {
                 val original = snapshot.before.takeLast(phrase.first)
                 bridge.replaceBeforeCursor(phrase.first, phrase.second)
                 applied = original to phrase.second
-            } else if (fix != null) {
+            } else if (fix != null && bridge.canCorrectAtCursor()) {
                 bridge.replaceBeforeCursor(word.length, fix)
                 applied = word to fix
             }
-            bridge.commitText(separator)
-            if (applied != null) {
-                // Undo only where the editor reports an exact cursor; otherwise a matching word
-                // elsewhere could be changed.
-                val cursor = bridge.currentSelection()?.takeIf { it.first == it.second }?.first
-                lastCorrection = cursor?.let { Undo(applied.first, applied.second, separator, bridge.editorKey(), it) }
-                showNote(if (cursor != null) "Autocorrected to “${applied.second}” · Backspace to undo" else "Autocorrected to “${applied.second}”")
-            }
-        } else {
-            bridge.commitText(separator)
         }
+        bridge.commitText(separator)
+        val learned = learnLastWord()
+        if (applied != null) {
+            lastCorrection = makeUndo(applied.first, applied.second, separator, learned = learned)
+            val note = "Autocorrected to “${applied.second}”"
+            showNote(if (lastCorrection != null) "$note · Backspace to undo" else note)
+        }
+    }
+
+    private fun makeUndo(
+        original: String, corrected: String, separator: String,
+        automaticPeriod: Boolean = false, learned: LearnedWord? = null,
+    ): Undo? {
+        val target = bridge.captureTarget() ?: return null
+        // Undo only where the editor reports an exact cursor.
+        val cursor = bridge.currentSelection()?.takeIf { it.first == it.second }?.first ?: return null
+        return Undo(original, corrected, separator, target, cursor, automaticPeriod, learned)
     }
 
     /**
@@ -1831,28 +1908,28 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private var lastLearned: String? = null
 
     /** Teaches the learned model the word just completed before the cursor, with the words before it. */
-    private fun learnLastWord() {
-        val model = learnedModel() ?: return
+    private fun learnLastWord(): LearnedWord? {
+        val model = learnedModel() ?: return null
         val before = bridge.textBeforeCursor(PersonalPredictions.CONTEXT_CHARS)
-        val (previous, word) = PersonalPredictions.justTyped(before) ?: return
+        val (previous, word) = PersonalPredictions.justTyped(before) ?: return null
         val trailing = before.length - 1 - before.indexOfLast { it.isLetter() || it == '\'' || it == '’' }
-        val end = bridge.currentSelection()?.first?.minus(trailing) ?: return
+        val end = bridge.currentSelection()?.first?.minus(trailing) ?: return null
         val at = "${bridge.editorKey()}|$end|$word"
-        if (at == lastLearned) return
+        if (at == lastLearned || !model.learn(previous, word)) return null
         lastLearned = at
-        model.learn(previous, word)
         AppGraph.personalModel.changed()
+        return LearnedWord(model, previous, word)
     }
 
-    /** An undone autocorrection: forget the learned [corrected] word, and never correct [original] again. */
-    private fun unlearnCorrection(original: String, corrected: String) {
-        if (!settings.current.learnFromTyping) return
-        val model = AppGraph.personalModel.model() ?: return
-        model.reject(original)
-        if (learnedModel() != null) {
-            model.unlearn(PersonalPredictions.sentenceWords(bridge.textBeforeCursor(PersonalPredictions.CONTEXT_CHARS)).takeLast(2), corrected)
+    /** Remember the rejection and undo only the learning that accompanied this correction. */
+    private fun rejectCorrection(undo: Undo) {
+        rejectedCorrections += undo.original.lowercase()
+        val model = learnedModel() ?: return
+        model.reject(undo.original)
+        undo.learned?.takeIf { it.model === model }?.let {
+            model.unlearn(it.previous, it.word)
+            lastLearned = null
         }
-        lastLearned = null
         AppGraph.personalModel.changed()
     }
 
@@ -1866,6 +1943,13 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     /** Recomputes suggestion slots. Notes stay until they expire or the user types. */
     private fun refreshStrip(read: EditorContext? = null) {
         if (mode.value != InputMode.KEYS || isMinimized()) return
+        if (!bridge.allowsSuggestions || selStart != selEnd) {
+            publishedSuggestionBefore = null
+            invalidateStrip()
+            cachedCorrection = null
+            strip.value = strip.value.copy(slots = Suggester.arrangeForStrip("", emptyList()), typingWord = false)
+            return
+        }
         val snapshot = read ?: bridge.readContext()
         val typed = snapshot.word
         if (typed.isEmpty() || bridge.isSensitiveField) {
@@ -1882,6 +1966,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 !selection) EmojiSuggestions.emoticon(snapshot.before, emojiCatalog.value) else null
             val slots = Suggester.arrangeForStrip("", predictions)
             val image = strip.value.clipboard as? ClipboardContent.Image
+            publishedSuggestionBefore = snapshot.before
             strip.value = strip.value.copy(
                 slots = if (emoticon != null) slots.take(2) + emoticon else slots,
                 typingWord = predictions.isNotEmpty() || emoticon != null,
@@ -1927,6 +2012,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             }
             if (inputSession.value != session || stripGeneration != generation) return@launch
             val middle = phrase?.let { Suggestion(it.second, isPersonal = true, replaceChars = it.first) } ?: fix?.let { Suggestion(it) }
+            publishedSuggestionBefore = snapshot.before
             strip.value = strip.value.copy(slots = Suggester.arrangeForStrip(typed, ranked, middle, emoji))
         }
     }
@@ -2501,7 +2587,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (strip.value.addPrompt != null) strip.value = strip.value.copy(addPrompt = null)
     }
 
-    private fun markOwnEdit() {
+    private fun markOwnEdit(continueRestoredWord: Boolean = false) {
+        if (!continueRestoredWord) restoredWord = null
         lastOwnEditAt = SystemClock.uptimeMillis()
         invalidateStrip()
     }
@@ -2533,10 +2620,12 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (!settings.current.keyboardFirstDictation || mode.value != InputMode.VOICE) return
         pickerOpen.value = false
         setMode(InputMode.KEYS)
+        if (!inputViewActive) return
         updateShift()
         refreshStrip()
         showNote(when (outcome) {
             is VoiceOutcome.Inserted -> "${outcome.words} words inserted"
+            is VoiceOutcome.Recoverable -> "Dictation ready to insert"
             VoiceOutcome.NoSpeech -> "No speech detected"
             else -> "Ready to type"
         })
@@ -2591,23 +2680,27 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         /** Caps mode at the insertion point, read before any composing text is shown. */
         private var capsAtStart = false
         /** Editor the session started in; writes anywhere else are refused. */
-        private var sessionEditor: String? = null
+        private var sessionEditor: EditorBridge.Target? = null
         /** Set when the session's editor was replaced; the old one can no longer be edited. */
         var editorGone = false
         val ownership = InsertionOwnership()
 
         override fun sessionStarted() {
             ownership.begin(selStart, selEnd)
-            sessionEditor = bridge.editorKey()
+            sessionEditor = bridge.captureTarget()
             editorGone = false
         }
 
-        /** True if a restarted input is still this session's editor, at the position it owns. */
-        fun ownsEditor(key: String?, initialSelStart: Int, initialSelEnd: Int): Boolean =
-            key != null && key == sessionEditor &&
-                (initialSelStart to initialSelEnd) == ownership.expectedSelection()
+        /** A restart can supply a new connection for the same field and owned selection. */
+        fun rebindSameEditor(initialSelStart: Int, initialSelEnd: Int): Boolean {
+            val target = bridge.captureTarget() ?: return false
+            if (editorGone || target.key != sessionEditor?.key ||
+                (initialSelStart to initialSelEnd) != ownership.expectedSelection()) return false
+            sessionEditor = target
+            return true
+        }
 
-        private fun sameEditor() = !editorGone && bridge.editorKey() == sessionEditor
+        private fun sameEditor() = !editorGone && sessionEditor?.let(bridge::isCurrent) == true
 
         private fun computePrefix(): String {
             val before = bridge.textBeforeCursor(1)
@@ -2632,7 +2725,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
 
         override fun clearProvisional(): Boolean {
             if (!ownership.composing) return true
-            if (editorGone) return false
+            if (!sameEditor()) return false
             markOwnEdit()
             val ok = bridge.clearComposingText()
             ownership.clearedComposing()
@@ -2649,7 +2742,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             val lead = if (ownership.composing) prefix else computePrefix()
             // Trailing space so typing can continue; a following "." or "," swaps with it.
             val inserted = "$lead$text "
-            bridge.commitText(inserted)
+            val target = sessionEditor ?: return false
+            if (!bridge.pasteText(target, inserted)) return false
             ownership.committed(inserted.length)
             autoSpaced = true
             markOwnEdit()

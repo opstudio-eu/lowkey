@@ -52,9 +52,15 @@ public final class KeyboardTouchProbe extends Instrumentation {
                 TypingProbeConfig.awaitLexicon("en_US");
                 TypingProbeConfig.awaitLexicon("nl");
             }
-            if (arguments.getString("probe", "burst").equals("learning")) {
+            if (arguments.getString("probe", "burst").equals("learning")
+                    || arguments.getString("probe", "burst").equals("autocomplete-undo")) {
+                if (arguments.getString("probe", "burst").equals("autocomplete-undo")
+                        && !getTargetContext().getPackageName().endsWith(".uipreview")) {
+                    throw new AssertionError("Run autocomplete-undo on an isolated -PuiPreview=true build");
+                }
                 runOnMainSync(() -> savedSettings = TypingProbeConfig.configureLearning());
                 TypingProbeConfig.awaitDictionary();
+                TypingProbeConfig.awaitLearningModel();
             }
             if (arguments.getString("probe", "burst").equals("backup")) {
                 String[] report = new String[1];
@@ -67,9 +73,9 @@ public final class KeyboardTouchProbe extends Instrumentation {
                 runOnMainSync(() -> savedSettings = TypingProbeConfig.configureDutch());
                 TypingProbeConfig.awaitDutch();
             }
-            if (arguments.getString("probe", "burst").equals("dictation")) {
+            if (arguments.getString("probe", "burst").startsWith("dictation")) {
                 runOnMainSync(() -> {});
-                savedSettings = TypingProbeConfig.configureDictation();
+                savedSettings = TypingProbeConfig.configureDictation(!arguments.getString("probe").equals("dictation"));
             }
             if (arguments.getString("probe", "burst").equals("registration")) { registration(result); return; }
             if (arguments.getString("probe", "burst").equals("correction")) { correctionBudget(result); return; }
@@ -83,6 +89,8 @@ public final class KeyboardTouchProbe extends Instrumentation {
             if (arguments.getString("probe", "burst").equals("clipboard")) { clipboard(result); return; }
             if (arguments.getString("probe", "burst").equals("number-fields")) { numberFields(result); return; }
             if (arguments.getString("probe", "burst").equals("clip-hygiene")) { clipHygiene(result); return; }
+            if (arguments.getString("probe", "burst").equals("dictation-recovery")) { dictationRecovery(result, true); return; }
+            if (arguments.getString("probe", "burst").equals("dictation-restart")) { dictationRecovery(result, false); return; }
             startActivitySync(new Intent().setClassName(getTargetContext(), "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AccessibilityNodeInfo launch = waitLabel("Try your keyboard");
             while (launch != null && !launch.performAction(AccessibilityNodeInfo.ACTION_CLICK)) launch = launch.getParent();
@@ -838,6 +846,49 @@ public final class KeyboardTouchProbe extends Instrumentation {
         result.putString("stream", report.toString());
         finish(0, result);
     }
+
+    private void dictationRecovery(Bundle result, boolean reject) {
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(
+            getContext().getPackageName(), "com.rheerkens.androidkeyboard.test.LatencyFixtureActivity")
+            .putExtra("readDelayMs", 0).putExtra("voiceFixture", true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Latency fixture");
+        expandKeyboard();
+        setEditorText("Fixture marker");
+        tap(bounds(waitLabel("Switch to voice typing")));
+        waitLabel("Stop and insert text");
+        if (!reject) clickLabel("Restart input connection");
+        SystemClock.sleep(8_500);
+        if (reject) clickLabel("Move cursor on final check");
+        tap(bounds(waitLabel("Stop and insert text")));
+        if (reject) {
+            AccessibilityNodeInfo insert = waitLabel("Insert recovered dictation");
+            waitEditorText("Fixture marker");
+            tap(bounds(insert));
+        }
+        for (int i = 0; i < 80 && "Fixture marker".equals(editorText()); i++) SystemClock.sleep(100);
+        if (editorText().trim().equals("Fixture marker") ||
+                !(reject ? editorText().endsWith(" Fixture marker") : editorText().startsWith("Fixture marker "))) {
+            throw new AssertionError("Dictation was not inserted at the selected caret");
+        }
+        SystemClock.sleep(200);
+        if (descriptionContains("Insert recovered dictation")) throw new AssertionError("Recovery wasn't consumed");
+        result.putString("stream", reject
+            ? "probe=dictation-recovery PASS: moved caret, manual insertion, consumed once\n"
+            : "probe=dictation-restart PASS: same editor restarted, dictation inserted normally\n");
+        finish(0, result);
+    }
+
+    private void selectEditor(int start, int end) {
+        Bundle selection = new Bundle();
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, start);
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, end);
+        if (!waitEditable().performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection)) {
+            throw new AssertionError("Could not move cursor");
+        }
+    }
     /**
      * The keyboard as the system's font size and layout direction leave it: saves a screenshot and
      * checks that the letters run left to right (q left of p, a left of l).
@@ -892,6 +943,114 @@ public final class KeyboardTouchProbe extends Instrumentation {
         }
     }
     private void autocomplete(Bundle result) throws Exception {
+        if (arguments.getString("probe", "").equals("autocomplete-edit")) {
+            setEditorText("Meeting, tomorrow");
+            selectEditor(4, 4);
+            tap(bounds(waitLabel("Insert Meeting")));
+            waitEditorText("Meeting, tomorrow");
+            setEditorText("Meetings tomorrow");
+            selectEditor(4, 4);
+            tap(bounds(waitLabel("Insert Meeting")));
+            waitEditorText("Meeting tomorrow");
+            setEditorText("Hello");
+            selectEditor(2, 5);
+            SystemClock.sleep(300);
+            assertNoSuggestions();
+            tap(bounds(waitLabel(".")));
+            waitEditorText("He.");
+
+            getTargetContext().startActivity(new Intent().setClassName(
+                getContext().getPackageName(), "com.rheerkens.androidkeyboard.test.NumberFieldsFixtureActivity")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            waitLabel("Number fields fixture");
+            for (String field : new String[]{"URL field", "No suggestions field"}) {
+                tap(bounds(waitLabel(field)));
+                expandKeyboard();
+                typeByKeys("dont.", new Rect[1]);
+                AccessibilityNodeInfo editor = waitLabel(field);
+                editor.refresh();
+                if (!"dont.".equals(String.valueOf(editor.getText()))) {
+                    throw new AssertionError("Literal field changed the typed address: " + editor.getText());
+                }
+                if (descriptionContains("Insert Don't") || descriptionContains("Insert don't")) {
+                    throw new AssertionError("Literal field exposed a correction");
+                }
+            }
+            result.putString("stream", "probe=autocomplete-edit PASS: whole word, selection, punctuation, existing space, and literal editors\n");
+            finish(0, result);
+            return;
+        }
+        if (arguments.getString("probe", "").equals("autocomplete-undo")) {
+            // First word: the personal model has nothing to unlearn, but undo must still work.
+            setEditorText("Tyoing");
+            waitLabel("Insert Typing");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("Typing ");
+            tap(bounds(waitLabel("Backspace")));
+            waitEditorText("Tyoing");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("Tyoing ");
+
+            // Simulate the host app clearing a sent message without switching input fields.
+            setEditorText("Fucntion");
+            waitLabel("Insert Function");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("Function ");
+            tap(bounds(waitLabel("Backspace")));
+            waitEditorText("Fucntion");
+            setEditorText("");
+            setEditorText("Teh");
+            waitLabel("Insert The");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("The ");
+
+            // Both "teh" and "tehe" would normally be corrected to "the".
+            setEditorText("please teh");
+            waitLabel("Insert the");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("please the ");
+            if (!TypingProbeConfig.learnedAfter("please", "the")) throw new AssertionError("Correction was not learned");
+            tap(bounds(waitLabel("Backspace")));
+            waitEditorText("please teh");
+            if (TypingProbeConfig.learnedAfter("please", "the")) throw new AssertionError("Undone correction is still learned");
+            tap(bounds(waitLabel("e")));
+            waitEditorText("please tehe");
+            waitLabel("Insert the");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("please tehe ");
+
+            for (char c : "recieve".toCharArray()) tap(bounds(waitLabel(String.valueOf(c))));
+            waitLabel("Insert receive");
+            tap(bounds(waitLabel("Space")));
+            waitEditorText("please tehe receive ");
+
+            setEditorText("please adress");
+            waitLabel("Insert address");
+            tap(bounds(waitLabel(".")));
+            waitEditorText("please address.");
+            tap(bounds(waitLabel("Backspace")));
+            waitEditorText("please adress");
+            tap(bounds(waitLabel("s")));
+            waitLabel("Insert address");
+            tap(bounds(waitLabel(".")));
+            waitEditorText("please adresss.");
+
+            // Undoing a double-space period after a number must not reject or unlearn a word.
+            byte[] modelBefore = TypingProbeConfig.learningSnapshot();
+            setEditorText("5");
+            Rect space = bounds(waitLabel("Space"));
+            tap(space);
+            tap(space);
+            waitEditorText("5. ");
+            tap(bounds(waitLabel("Backspace")));
+            waitEditorText("5 ");
+            if (!java.util.Arrays.equals(modelBefore, TypingProbeConfig.learningSnapshot())) {
+                throw new AssertionError("Double-space period changed learned words or rejections");
+            }
+            result.putString("stream", "probe=autocomplete-undo PASS: sentence start, host reset, continued edit, next word, punctuation, and double-space period\n");
+            finish(0, result);
+            return;
+        }
         if (arguments.getString("probe", "").equals("autocomplete-miss")) {
             setEditorText("please ");
             try (AutoCloseable blocked = TypingProbeConfig.blockSuggestions()) {
