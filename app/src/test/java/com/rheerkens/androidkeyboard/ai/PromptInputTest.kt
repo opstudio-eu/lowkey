@@ -81,12 +81,13 @@ class PromptInputTest {
 
     @Test
     fun improveAsksTheTextModel() {
-        val job = promptJob(on, "  cat on a skateboard ", { "sk-test" }, false, imageCount = 0).job!!
+        val job = promptJob(on.copy(promptServerModel = "custom-model"), "  cat on a skateboard ", { "sk-test" }, false, imageCount = 0).job!!
         assertEquals("https://api.openai.com/v1/chat/completions", job.endpoint)
-        assertEquals(PromptApi.OPENAI_MODEL, job.model)
+        assertEquals("gpt-6-luna", job.model)
         val body = JSONObject(PromptApi.requestBody(job.prompt, job.model, job.openAi, job.imageCount))
-        assertEquals(PromptApi.OPENAI_MODEL, body.getString("model"))
+        assertEquals("gpt-6-luna", body.getString("model"))
         assertEquals("none", body.getString("reasoning_effort"))
+        assertEquals(400, body.getInt("max_completion_tokens"))
         val messages = body.getJSONArray("messages")
         assertEquals("system", messages.getJSONObject(0).getString("role"))
         assertFalse(messages.getJSONObject(0).getString("content").contains("can't see"))

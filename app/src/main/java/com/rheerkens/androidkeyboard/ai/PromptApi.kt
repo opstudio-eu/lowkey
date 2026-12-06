@@ -17,8 +17,8 @@ sealed interface PromptReply {
  * or network code here, so it is tested on the JVM.
  */
 object PromptApi {
-    /** OpenAI's small, fast text model; an own server uses [com.rheerkens.androidkeyboard.settings.Settings.promptServerModel]. */
-    const val OPENAI_MODEL = "gpt-5.6-luna"
+    /** Text model for Improve on OpenAI. An own server uses [com.rheerkens.androidkeyboard.settings.Settings.promptServerModel]. */
+    const val OPENAI_MODEL = "gpt-6-luna"
 
     /** Enough for the rewritten prompt, which [INSTRUCTIONS] keeps short. */
     private const val MAX_TOKENS = 400
@@ -37,7 +37,7 @@ object PromptApi {
 
     /**
      * The JSON request for [prompt]. [openAi] adds what only OpenAI's own models take (no reasoning
-     * pass, for a quick answer, and a length cap); [imageCount] pictures go along with the prompt.
+     * pass, for a quick answer, and a length cap). The model only sees the picture count [imageCount].
      */
     fun requestBody(prompt: String, model: String?, openAi: Boolean, imageCount: Int): String {
         val system = INSTRUCTIONS + if (imageCount > 0) picturesNote(imageCount) else ""

@@ -275,22 +275,22 @@ class AiPromptActivity : ComponentActivity() {
             return
         }
         val words = prompt.text
-        val check = promptJob(settings, words, AppGraph.secrets::get, BuildConfig.DEBUG, host.promptImages.value.size)
-        val job = check.job ?: run {
-            note = StripNote(check.problem ?: "AI isn't set up", warn = true)
-            return
-        }
+        val imageCount = host.promptImages.value.size
         val client = AiClient()
         improver = client
         improving = true
         note = null
         lifecycleScope.launch {
-            val reply = withContext(Dispatchers.IO) { client.improve(job) }
+            val (reply, problem) = withContext(Dispatchers.IO) {
+                val check = promptJob(settings, words, AppGraph.secrets::get, BuildConfig.DEBUG, imageCount)
+                check.job?.let(client::improve) to check.problem
+            }
             // Stopped, undone or closed meanwhile.
             if (improver !== client) return@launch
             improver = null
             improving = false
             when (reply) {
+                null -> note = StripNote(problem ?: "AI isn't set up", warn = true)
                 is PromptReply.Text -> {
                     improved = reply.prompt
                     beforeImprove = words
