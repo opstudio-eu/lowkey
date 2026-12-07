@@ -191,17 +191,25 @@ class EditorBridge(private val connection: () -> InputConnection?) {
      */
     fun editorKey(): String? = editorInfo?.let(::keyOf)
 
-    /** Deletes the selection, a matching complete emoji sequence, or one code point. */
+    /**
+     * Deletes the selection, a matching complete emoji sequence, or one code point. Uses
+     * deleteSurroundingText, never deleteSurroundingTextInCodePoints: some editors (Samsung Notes)
+     * override only the former, and the inherited code-point version deletes nothing there.
+     */
     fun deleteBackward(sequence: String? = null) {
         val c = ic ?: return
         val selected = c.getSelectedText(0)
+        val before = c.getTextBeforeCursor(2, 0)
         when {
             !selected.isNullOrEmpty() -> c.commitText("", 1)
             sequence != null && sequence.isNotEmpty() &&
                 c.getTextBeforeCursor(sequence.length, 0)?.toString()?.endsWith(sequence) == true ->
                 c.deleteSurroundingText(sequence.length, 0)
-            c.getTextBeforeCursor(1, 0).isNullOrEmpty() -> sendKey(KeyEvent.KEYCODE_DEL)
-            else -> c.deleteSurroundingTextInCodePoints(1, 0)
+            before.isNullOrEmpty() -> sendKey(KeyEvent.KEYCODE_DEL)
+            else -> {
+                val pair = before.length == 2 && Character.isSurrogatePair(before[0], before[1])
+                c.deleteSurroundingText(if (pair) 2 else 1, 0)
+            }
         }
     }
 
