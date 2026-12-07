@@ -106,8 +106,8 @@ android {
         minSdk = 28
         targetSdk = 37
         testInstrumentationRunner = "com.rheerkens.androidkeyboard.test.KeyboardTouchProbe"
-        versionCode = 81
-        versionName = "0.16.1"
+        versionCode = 82
+        versionName = "0.16.2"
 
         // The release feed the in-app updater reads. -PupdateFeedUrl=https://… points a test build elsewhere.
         val updateFeedUrl = providers.gradleProperty("updateFeedUrl")
@@ -232,7 +232,9 @@ tasks.register("generateDependencyNotices") {
         }
         File(outDir, "manifest.txt").writeText(buildString {
             append("Java and Kotlin libraries in the release APK (resolved releaseRuntimeClasspath).\n")
-            append("Each line: group:artifact:version, then its source archive. NOTICE files they carry are in this folder.\n")
+            append("Each line: group:artifact:version, then its source archive.")
+            if (notices.isNotEmpty()) append(" NOTICE files they carry are in this folder.")
+            append("\n")
             append("\n")
             modules.forEach { append("${it.group}:${it.module}:${it.version}\n    ${sourcesUrl(it)}\n") }
         })

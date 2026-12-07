@@ -29,8 +29,7 @@ Unicode CLDR 48 emoji annotations (Unicode License V3)        UNICODE-LICENSE.tx
 
 Java and Kotlin libraries (Apache-2.0, Apache-2.0.txt)
   AndroidX, Jetpack Compose, Material 3, Kotlin standard library, kotlinx.coroutines and their
-  dependencies: the exact versions are in dependencies/manifest.txt, and the NOTICE files they carry
-  are next to it.
+  dependencies: the exact versions and source archives are in dependencies/manifest.txt.
 
 AOSP LatinIME word lists (Apache-2.0)                           Apache-2.0.txt, ../dict/NOTICE
   platform/packages/inputmethods/LatinIME, commit 127336e9f29d69607eab55982324b210279ae8c5
@@ -42,8 +41,9 @@ ONNX Runtime 1.31.0 (libonnxruntime.so), MIT                    onnxruntime/
   https://github.com/microsoft/onnxruntime/tree/v1.31.0, native-only Android build from
   https://github.com/csukuangfj/onnxruntime-libs/releases/tag/v1.31.0 (no Java telemetry transport,
   so ONNX Runtime's telemetry stays off on Android)
-  onnxruntime/LICENSE.txt, onnxruntime/ThirdPartyNotices.txt (lists every component ONNX Runtime
-  can use; not all are in the Android build)
+  onnxruntime/LICENSE.txt, onnxruntime/ThirdPartyNotices.txt (Microsoft's notices, without the
+  sections for components that this Android build does not contain, such as CUDA, Windows, web,
+  Python and training code)
   It contains its own copy of Eigen (MPL-2.0; sherpa-onnx/eigen-COPYING.MPL2.txt): commit
   1d8b82b0740839c0de7f1242a3585e3390ff5f33, source code:
   https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip
