@@ -252,7 +252,8 @@ SOFTWARE.
 _____
 
 Fekir's Blog: "std::span, the missing constructor"
-ONNX Runtime's AsSpan is inspired by this article, used under the blog's MIT license.
+ONNX Runtime's AsSpan is inspired by this article. The blog licenses its code under the MIT
+License below (its prose is under CC BY-SA 4.0).
 https://fekir.info/post/span-the-missing-constructor/ (license: https://fekir.info/mit-license.txt)
 
 MIT License
@@ -280,8 +281,8 @@ SOFTWARE.
 _____
 
 Semantic Versioning 2.0.0
-ONNX Runtime uses the version regular expression from the Semantic Versioning specification,
-originally authored by Tom Preston-Werner (https://semver.org), unchanged. Source:
+ONNX Runtime uses, unchanged, the regular expression suggested in the FAQ of the Semantic
+Versioning specification (https://semver.org), which Tom Preston-Werner originally authored. Source:
 https://github.com/semver/semver/blob/d58db1686379c8c6d52e32d42d3a530a964264e5/semver.md
 Licensed under Creative Commons Attribution 3.0 (CC BY 3.0):
 https://creativecommons.org/licenses/by/3.0/
