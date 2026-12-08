@@ -44,6 +44,9 @@ ONNX Runtime 1.31.0 (libonnxruntime.so), MIT                    onnxruntime/
   onnxruntime/LICENSE.txt, onnxruntime/ThirdPartyNotices.txt (Microsoft's notices, without the
   sections for components that this Android build does not contain, such as CUDA, Windows, web,
   Python and training code)
+  onnxruntime/AdditionalNotices.txt: notices that Microsoft's file leaves out, for ONNX Runtime
+  contributors other than Microsoft and for code bundled with or adapted from protobuf's
+  utf8_range, re2, nlohmann/json, date, LIBSVM, ggml, gsl-lite, Semantic Versioning and ONNX.
   It contains its own copy of Eigen (MPL-2.0; sherpa-onnx/eigen-COPYING.MPL2.txt): commit
   1d8b82b0740839c0de7f1242a3585e3390ff5f33, source code:
   https://github.com/eigen-mirror/eigen/archive/1d8b82b0740839c0de7f1242a3585e3390ff5f33.zip
