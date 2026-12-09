@@ -10,6 +10,7 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
+import com.rheerkens.androidkeyboard.ai.FieldText
 import com.rheerkens.androidkeyboard.keyboard.BackspaceScrub
 import com.rheerkens.androidkeyboard.keyboard.NumberPad
 import com.rheerkens.androidkeyboard.keyboard.ui.EditAction
@@ -210,6 +211,26 @@ class EditorBridge(private val connection: () -> InputConnection?) {
                 val pair = before.length == 2 && Character.isSurrogatePair(before[0], before[1])
                 c.deleteSurroundingText(if (pair) 2 else 1, 0)
             }
+        }
+    }
+
+    /** The field's text around the cursor, whole; null when it is too long to read whole ([FieldText.READ_LIMIT]). */
+    fun fieldText(): FieldText? {
+        val c = ic ?: return null
+        return FieldText.of(c.getTextBeforeCursor(FieldText.READ_LIMIT, 0), c.getSelectedText(0),
+            c.getTextAfterCursor(FieldText.READ_LIMIT, 0))
+    }
+
+    /** Replaces the text from [start] to [end] (the editor's positions) with [text], in one edit. */
+    fun replaceRange(target: Target, start: Int, end: Int, text: String): Boolean {
+        if (!isCurrent(target)) return false
+        val c = target.connection
+        c.beginBatchEdit()
+        return try {
+            c.finishComposingText()
+            c.setSelection(start, end) && c.commitText(text, 1)
+        } finally {
+            c.endBatchEdit()
         }
     }
 

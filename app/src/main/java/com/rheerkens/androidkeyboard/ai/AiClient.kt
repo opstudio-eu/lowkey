@@ -34,9 +34,19 @@ data class PromptJob(
     val imageCount: Int,
 )
 
+/** Read text or Rewrite in the prompt window: what to ask the text model, and where. */
+data class TextJob(
+    val endpoint: String,
+    val token: String?,
+    val model: String?,
+    /** OpenAI itself, which takes [TextApi]'s OpenAI-only options. */
+    val openAi: Boolean,
+    val request: TextRequest,
+)
+
 /**
- * Sends one request to the AI service: an image for a prompt ([generate]) or a better prompt
- * ([improve]). Blocking: call on an IO dispatcher. [cancel] drops the connection, which ends a
+ * Sends one request to the AI service: an image for a prompt ([generate]), a better prompt
+ * ([improve]), or text read from pictures or rewritten ([text]). Blocking: call on an IO dispatcher. [cancel] drops the connection, which ends a
  * blocking read; callers still drop late results themselves.
  */
 class AiClient(
@@ -96,6 +106,15 @@ class AiClient(
     fun improve(job: PromptJob): PromptReply = request({ PromptReply.Failed(failure(it, "AI service")) }) {
         val body = PromptApi.requestBody(job.prompt, job.model, job.openAi, job.imageCount).toByteArray(Charsets.UTF_8)
         post(job.endpoint, job.token, "application/json", body, MAX_PROMPT_RESPONSE_BYTES, PROMPT_READ_TIMEOUT_MS, PromptApi::parse)
+    }
+
+    /** The text in a picture, or the field's text rewritten, from the service's text model. */
+    fun text(job: TextJob): TextReply = request({ TextReply.Failed(failure(it, "AI service")) }) {
+        val body = TextApi.requestBody(job.request, job.model, job.openAi).toByteArray(Charsets.UTF_8)
+        val original = (job.request as? TextRequest.Rewrite)?.text
+        post(job.endpoint, job.token, "application/json", body, MAX_PROMPT_RESPONSE_BYTES, TEXT_READ_TIMEOUT_MS) { code, text ->
+            TextApi.parse(code, text, original)
+        }
     }
 
     /** Runs [send] for this thread's request, turning a failed connection into [failed]'s reply. */
@@ -199,6 +218,8 @@ class AiClient(
         private const val MAX_RESPONSE_BYTES = ImageApi.MAX_IMAGE_BYTES / 3 * 4 + 64 * 1024
         /** A short text answer; longer means the text model hangs. */
         private const val PROMPT_READ_TIMEOUT_MS = 60_000
+        /** Reading several pictures, or rewriting a long text, takes longer than Improve. */
+        private const val TEXT_READ_TIMEOUT_MS = 90_000
         /** A rewritten prompt is a few hundred bytes; the rest of a chat answer is small too. */
         private const val MAX_PROMPT_RESPONSE_BYTES = 256 * 1024
     }

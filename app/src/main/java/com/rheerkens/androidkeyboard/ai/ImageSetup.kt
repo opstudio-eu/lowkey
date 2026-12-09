@@ -45,6 +45,25 @@ fun promptJob(settings: Settings, prompt: String, secret: (Secret) -> String?, a
     return PromptJobCheck(PromptJob(endpoint, connection.token, model, openAi, text, imageCount), null)
 }
 
+/** Read text's or Rewrite's request, or why it can't be sent yet ([problem]). */
+data class TextJobCheck(val job: TextJob?, val problem: String?)
+
+/** Read text or Rewrite for [request]: the same connection and text model as Improve. */
+fun textJob(settings: Settings, request: TextRequest, secret: (Secret) -> String?, allowLocalHttp: Boolean): TextJobCheck {
+    when (request) {
+        is TextRequest.Read -> if (request.images.isEmpty()) return TextJobCheck(null, "Add a picture first")
+        is TextRequest.Rewrite -> {
+            if (request.text.isBlank()) return TextJobCheck(null, "Type some text in the app first")
+            if (request.text.length > TextApi.MAX_REWRITE_CHARS) return TextJobCheck(null, "Too long to rewrite. Select a part first")
+        }
+    }
+    val connection = aiConnection(settings, secret, allowLocalHttp)
+    val endpoint = connection.base?.endpoint(CHAT_PATH) ?: return TextJobCheck(null, connection.problem)
+    val openAi = settings.aiService == AiService.OPENAI
+    val model = if (openAi) PromptApi.OPENAI_MODEL else settings.promptServerModel.trim().ifEmpty { null }
+    return TextJobCheck(TextJob(endpoint, connection.token, model, openAi, request), null)
+}
+
 /** The shared connection for any AI action, or what is missing in Settings ([problem]). */
 data class AiConnectionCheck(val base: ApiBase?, val token: String?, val problem: String?)
 

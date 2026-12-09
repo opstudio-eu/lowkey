@@ -24,6 +24,8 @@ internal fun EnterKind.localizedLabel(): String? = when (this) {
     EnterKind.DONE -> stringResource(R.string.ui_done)
     EnterKind.PREVIOUS -> stringResource(R.string.key_previous)
     EnterKind.CREATE, EnterKind.CREATE_EMPTY -> stringResource(R.string.key_create)
+    EnterKind.READ, EnterKind.READ_EMPTY -> stringResource(R.string.key_read)
+    EnterKind.REWRITE, EnterKind.REWRITE_EMPTY -> stringResource(R.string.key_rewrite)
     EnterKind.ADD_KEY -> stringResource(R.string.key_add_key)
     EnterKind.ADD_SERVER -> stringResource(R.string.key_add_server)
     EnterKind.FIX_SERVER -> stringResource(R.string.key_fix_server)
@@ -37,10 +39,14 @@ enum class EnterKind(val label: String?) {
     CREATE("Create"),
     /** The prompt is empty: Create shows, dimmed, and does nothing yet. */
     CREATE_EMPTY("Create"),
+    /** Read text in the prompt window: Enter reads the pictures; dimmed without one. */
+    READ("Read"), READ_EMPTY("Read"),
+    /** Rewrite in the prompt window: Enter rewrites the field's text; dimmed without any. */
+    REWRITE("Rewrite"), REWRITE_EMPTY("Rewrite"),
     // The service isn't set up: Enter opens the setting that is missing, like the composer's button.
     ADD_KEY("Add key"), ADD_SERVER("Add server"), FIX_SERVER("Fix server"), FIX_KEY("Fix key"), FIX_TOKEN("Fix token");
 
-    val dimmed: Boolean get() = this == CREATE_EMPTY
+    val dimmed: Boolean get() = this == CREATE_EMPTY || this == READ_EMPTY || this == REWRITE_EMPTY
     /** Opens a setting the AI needs: the key shows a glyph, its label is what TalkBack says. */
     val opensSetup: Boolean get() = setupIsServer || this == ADD_KEY || this == FIX_KEY || this == FIX_TOKEN
     /** A setup key about the server's address (a server glyph); the others are about a key (a key glyph). */
@@ -84,6 +90,18 @@ data class AiUi(
     val improving: Boolean = false,
     /** The words before Improve, while the improved prompt is still unchanged: Undo brings them back. */
     val beforeImprove: String? = null,
+    /** What the prompt window does ([com.rheerkens.androidkeyboard.ai.AiAction.CHOICES]): create an image, read text, rewrite. */
+    val action: com.rheerkens.androidkeyboard.ai.AiAction = com.rheerkens.androidkeyboard.ai.AiAction.CREATE_IMAGE,
+    /** The action chip's list is open. */
+    val actionsOpen: Boolean = false,
+    /** Read text or Rewrite is waiting for the text model; its button shows Stop. */
+    val textRunning: Boolean = false,
+    /** Read text's or Rewrite's answer, offered with Insert (or Replace) and Copy. */
+    val textResult: String? = null,
+    /** The app field's text when ✨ opened, for Rewrite; null when it couldn't be read whole. */
+    val field: com.rheerkens.androidkeyboard.ai.FieldText? = null,
+    /** The text model on an own server, empty for the server's default. */
+    val textServerModel: String = "",
 )
 
 /** A failed action: what was asked, and why it failed, in a few words. */

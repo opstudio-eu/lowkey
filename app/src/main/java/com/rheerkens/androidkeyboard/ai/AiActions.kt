@@ -1,10 +1,10 @@
 package com.rheerkens.androidkeyboard.ai
 
 /**
- * What the keyboard's ✨ AI can do. Each action uses the composer above the strip (which gets an
- * action chip once there is more than one) and its own API path under the shared connection
- * ([AiConnection]); the service runs it as an [AiTask] and delivers its result. Planned next: cleaning up the text in the field, and commands on it ("make it
- * friendlier"); those will add a text result, delivered into the field.
+ * What the keyboard's ✨ AI can do. Each action uses the prompt window above the keyboard, whose action
+ * chip picks one ([CHOICES]), and its own API path under the shared connection ([AiConnection]). An
+ * image runs in the background as an [AiTask]; Read text and Rewrite answer in the window, which puts
+ * their text into the field it was opened from.
  */
 enum class AiAction(
     val label: String,
@@ -20,7 +20,53 @@ enum class AiAction(
     CREATE_IMAGE("Create image", "Describe it; it lands in your clipboard", "Describe an image…", "Create", "images/generations"),
     /** Create image with pictures added to the prompt: the service changes or combines them. */
     EDIT_IMAGE("Change image", "Add pictures and say what to change", "Describe the change…", "Create", "images/edits"),
+    /** Text in pictures (a code, a number, an address), with an optional instruction, for the field. */
+    READ_TEXT("Read text", "Get a code, number or text from a picture", "What to get from it? (optional)", "Read", CHAT_PATH),
+    /** The field's text, or its selection, changed as the user says ("more formal"), proposed before it replaces it. */
+    REWRITE("Rewrite", "Polish or change the text you wrote", "How to change it? (optional)", "Rewrite", CHAT_PATH);
+
+    /** Reads or rewrites text with the text model, in the window, instead of making an image. */
+    val text: Boolean get() = this == READ_TEXT || this == REWRITE
+
+    companion object {
+        /** The action chip's choices; [EDIT_IMAGE] is Create image with pictures added. */
+        val CHOICES = listOf(CREATE_IMAGE, READ_TEXT, REWRITE)
+    }
 }
+
+/**
+ * The app field's text when ✨ opened, around its cursor: Rewrite changes the selection ([selected]) if
+ * there is one, otherwise all of it. Replace checks the field still holds [full] before it writes.
+ */
+data class FieldText(val before: String, val selected: String, val after: String) {
+    val hasSelection: Boolean get() = selected.isNotEmpty()
+    val full: String get() = before + selected + after
+    /** What Rewrite sends. */
+    val source: String get() = if (hasSelection) selected else full
+    /** Where [source] sits in [full], as the editor's selection positions. */
+    val start: Int get() = if (hasSelection) before.length else 0
+    val end: Int get() = if (hasSelection) before.length + selected.length else full.length
+
+    companion object {
+        /** Read around the cursor; more than this either side, and the field isn't read whole. */
+        const val READ_LIMIT = 10_000
+
+        /** The field from what the editor gave; null when either side may have been cut at [READ_LIMIT]. */
+        fun of(before: CharSequence?, selected: CharSequence?, after: CharSequence?): FieldText? {
+            val b = before?.toString().orEmpty()
+            val a = after?.toString().orEmpty()
+            if (b.length >= READ_LIMIT || a.length >= READ_LIMIT) return null
+            return FieldText(b, selected?.toString().orEmpty(), a)
+        }
+    }
+}
+
+/**
+ * Where Read text's answer goes in the field: at the cursor, after a space when it would otherwise
+ * run into the word before it.
+ */
+fun insertionText(text: String, before: String): String =
+    if (before.isNotEmpty() && !before.last().isWhitespace() && text.isNotEmpty() && !text.first().isWhitespace()) " $text" else text
 
 /** Under the API base: Improve in the prompt window rewrites the prompt with a text model ([PromptApi]). */
 const val CHAT_PATH = "chat/completions"
