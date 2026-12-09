@@ -51,6 +51,19 @@ class ContentReportUploaderTest {
         assertFalse(ContentReports.ENDPOINT.contains("?"))
     }
 
+    @Test fun reasonsAreTheFourTheServerAccepts() {
+        assertEquals(listOf("SEXUAL", "VIOLENCE", "HATE", "OTHER"), ReportReason.entries.map { it.name })
+    }
+
+    @Test fun aQueuedReportWithTheRemovedChildReasonIsSentAsSexual() {
+        file(include = false, id = "old")
+        val stored = ContentReports.encode(store.reports.value).replace("\"VIOLENCE\"", "\"CHILD_SEXUAL\"")
+        val decoded = ContentReports.decode(stored).single()
+        assertEquals(ReportReason.SEXUAL, decoded.reason)
+        val body = JSONObject(ContentReports.payload(decoded, null, "9.9.9"))
+        assertEquals("SEXUAL", body.getString("reason"))
+    }
+
     @Test fun sendsAndThenForgetsTheContent() {
         val report = file(include = true, id = "r1")
         assertTrue(File(dir, "r1.img").isFile)

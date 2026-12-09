@@ -16,7 +16,6 @@ enum class ReportKind(val label: String) {
 
 /** Why the user flagged it. The labels are the form's choices. */
 enum class ReportReason(val label: String, val detail: String) {
-    CHILD_SEXUAL("Sexual content involving a child", "A child is shown or described sexually"),
     SEXUAL("Sexual content", "Nudity or other sexual content"),
     VIOLENCE("Violence", "Graphic violence or gore"),
     HATE("Hate or harassment", "An attack on a person or group"),
@@ -204,7 +203,7 @@ object ContentReports {
         for (i in 0 until array.length()) {
             val item = array.optJSONObject(i) ?: continue
             val kind = enumOrNull<ReportKind>(item.opt("kind") as? String) ?: continue
-            val reason = enumOrNull<ReportReason>(item.opt("reason") as? String) ?: continue
+            val reason = storedReason(item.opt("reason") as? String) ?: continue
             // No status: a report from the unreleased email-only version, which promised to keep it on
             // the phone. It is not uploaded now without the user confirming it.
             val status = enumOrNull<ReportStatus>(item.opt("status") as? String) ?: continue
@@ -241,6 +240,13 @@ object ContentReports {
         if (!inside || !file.isFile || file.length() > ImageApi.MAX_IMAGE_BYTES) return null
         return try { file.readBytes() } catch (_: IOException) { null }
     }
+
+    /**
+     * A stored reason. CHILD_SEXUAL was a reason in unreleased test builds only; a report still queued
+     * with it is sent as SEXUAL, because the server no longer accepts that name.
+     */
+    internal fun storedReason(name: String?): ReportReason? =
+        if (name == "CHILD_SEXUAL") ReportReason.SEXUAL else enumOrNull<ReportReason>(name)
 
     private fun cleanNote(raw: String): String =
         raw.replace(Regex("[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]"), "").trim().take(MAX_NOTE)
