@@ -207,7 +207,9 @@ class AiPromptActivity : ComponentActivity() {
                         AiSendNoticeCard(
                             notice,
                             onContinue = { acceptSendNotice(host) },
-                            onCancel = { pendingSend = null },
+                            // The prompt's text field comes back: give it the keyboard again. Until the
+                            // keyboard shows, a hidden one mustn't close the window (as after the picker).
+                            onCancel = { imeSeen = false; pendingSend = null; refocus++ },
                             modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth(),
                         )
                     } else AiPromptCard(ai, prompt, { next ->
@@ -239,7 +241,9 @@ class AiPromptActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
             val shown = insets.isVisible(WindowInsetsCompat.Type.ime())
             if (shown) imeSeen = true
-            else if (imeSeen && hasWindowFocus() && !isFinishing && !picking && !AiReportLink.reporting) finish()
+            // Not while the first-send notice is up: it replaces the text field, so the keyboard hides
+            // then, and closing would drop the notice and the request with it.
+            else if (imeSeen && pendingSend == null && hasWindowFocus() && !isFinishing && !picking && !AiReportLink.reporting) finish()
             ViewCompat.onApplyWindowInsets(view, insets)
         }
     }
@@ -287,7 +291,9 @@ class AiPromptActivity : ComponentActivity() {
         val key = AiDisclosure.acceptanceKey(settings.aiService, settings.aiServerUrl)
         AppGraph.settings.update { it.copy(aiSendNotice = key) }
         val pending = pendingSend
+        imeSeen = false
         pendingSend = null
+        refocus++
         when (pending) {
             AiSendKind.CREATE -> submit(host) {
                 if (AppGraph.settings.current.vibrateOnKeyPress) {

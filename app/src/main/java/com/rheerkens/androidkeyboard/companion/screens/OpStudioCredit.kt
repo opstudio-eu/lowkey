@@ -30,8 +30,8 @@ import androidx.compose.ui.unit.dp
 import com.rheerkens.androidkeyboard.companion.theme.isDark
 import com.rheerkens.androidkeyboard.companion.theme.opStudioLogo
 
-/** OpStudio's public site, linked from the credit. */
-const val OPSTUDIO_URL = "https://opstudio.eu"
+/** Lowkey's page on OpStudio's site, linked from the credit. Not live yet. */
+const val OPSTUDIO_URL = "https://lowkey.opstudio.eu"
 
 /** The installed app's version name, or "unknown". */
 fun appVersion(context: Context): String = try {
@@ -42,7 +42,7 @@ fun appVersion(context: Context): String = try {
 
 /**
  * "Made by OpStudio" credit: the OpStudio logo in the variant for the current theme (blue on light,
- * light blue on dark), the app version and a link to OpStudio's site.
+ * light blue on dark), the app version and a link to Lowkey's page on OpStudio's site.
  */
 @Composable
 fun OpStudioCredit(modifier: Modifier = Modifier) {
@@ -54,7 +54,7 @@ fun OpStudioCredit(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClickLabel = "Visit opstudio.eu") { uri.openUri(OPSTUDIO_URL) }
+            .clickable(role = Role.Button, onClickLabel = "Visit lowkey.opstudio.eu") { uri.openUri(OPSTUDIO_URL) }
             .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -67,7 +67,7 @@ fun OpStudioCredit(modifier: Modifier = Modifier) {
         Column(Modifier.weight(1f)) {
             Text("Made by OpStudio", style = MaterialTheme.typography.titleSmall)
             Text(
-                "Lowkey Keyboard $version · opstudio.eu",
+                "Lowkey Keyboard $version · lowkey.opstudio.eu",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

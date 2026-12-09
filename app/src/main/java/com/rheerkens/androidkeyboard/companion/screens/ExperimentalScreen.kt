@@ -53,6 +53,9 @@ fun ExperimentalScreen(modifier: Modifier) {
     val s by AppGraph.settings.settings.collectAsStateWithLifecycle()
     val saved by AppGraph.secrets.saved.collectAsStateWithLifecycle()
     val refused by AppGraph.secrets.refused.collectAsStateWithLifecycle()
+    val reports by AppGraph.reports.reports.collectAsStateWithLifecycle()
+    // Opening this page also retries reports that are waiting (the route changes without onResume).
+    androidx.compose.runtime.LaunchedEffect(Unit) { AppGraph.reportUploads.schedule(AppGraph.appScope) }
     val update: ((Settings) -> Settings) -> Unit = { AppGraph.settings.update(it) }
     // A search result for a row below the fold scrolls it into view.
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -134,7 +137,8 @@ fun ExperimentalScreen(modifier: Modifier) {
                 )
             }
         }
-        if (s.aiKeyboard) item { AiSafetySettings(s) }
+        // Reports that are still waiting stay reachable after AI is turned off.
+        if (s.aiKeyboard || reports.isNotEmpty()) item { AiSafetySettings(s) }
         if (s.aiKeyboard) item {
             SettingsGroup("What is sent") {
                 GroupText(
@@ -145,7 +149,8 @@ fun ExperimentalScreen(modifier: Modifier) {
                         "With OpenAI, Lowkey also sends that text, and a finished image, to OpenAI's safety check with your key " +
                         "before anything is shown or copied. Your own server is not asked to look at the picture; an on-device list " +
                         "checks the words. The first send to a service asks you to continue; What a request sends shows that again. " +
-                        "A report is posted from this app. If that fails, it stays on this phone. " +
+                        "A content report you confirm is sent to Op Studio from this app, with the content only if you include it. " +
+                        "Without a connection it waits on this phone and is sent automatically later. " +
                         "The key and token are encrypted on this phone and never included in a backup.",
                 )
                 if (s.aiService == AiService.OWN_SERVER) GroupText(
