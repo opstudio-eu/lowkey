@@ -1829,27 +1829,34 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
     }
 
+    /** The prompt window's Back callback while it is registered, and the one waiting to be. */
     private var promptBackCallback: Any? = null
+    private var promptBackPending: Any? = null
 
     /**
      * Back in the prompt window is noted ([AiComposerLink.backAt]) before the keyboard hides, so the
      * window closes with it even in its first second (Android 13+, where gesture Back skips onKeyDown).
-     * Panels opened later (emoji, the picker) register after it and take Back first.
+     * Registered on the next turn: the framework registers its own keyboard Back callback once
+     * onStartInputView returns, and the latest one registered takes Back. Panels opened later (emoji,
+     * the picker) register after it and take Back first.
      */
     private fun updatePromptBack(inPrompt: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = window.onBackInvokedDispatcher
-        val current = promptBackCallback as OnBackInvokedCallback?
-        if (inPrompt && current == null) {
-            val cb = OnBackInvokedCallback {
-                AiComposerLink.backAt = SystemClock.uptimeMillis()
-                requestHideSelf(0)
-            }
-            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+        (promptBackCallback as OnBackInvokedCallback?)?.let(dispatcher::unregisterOnBackInvokedCallback)
+        promptBackCallback = null
+        promptBackPending = null
+        if (!inPrompt) return
+        val cb = OnBackInvokedCallback {
+            AiComposerLink.backAt = SystemClock.uptimeMillis()
+            requestHideSelf(0)
+        }
+        promptBackPending = cb
+        Handler(Looper.getMainLooper()).post {
+            if (promptBackPending !== cb || !inAiPrompt.value || !inputViewActive) return@post
+            promptBackPending = null
+            window.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
             promptBackCallback = cb
-        } else if (!inPrompt && current != null) {
-            dispatcher.unregisterOnBackInvokedCallback(current)
-            promptBackCallback = null
         }
     }
 
