@@ -226,10 +226,11 @@ class EditorBridge(private val connection: () -> InputConnection?) {
 
     /**
      * Replaces [expected], from [start] to [end] (the editor's positions), with [text], only if the editor
-     * has [expected] there: a field that changed, or that gave less text than it has, is left alone. It
-     * checks the editor's own text first, as some editors (Chrome) apply a new selection only later.
+     * has [expected] there, and with [whole], nothing else: a field that changed, or that gave less text
+     * than it has, is left alone. It checks the editor's own text first, as some editors (Chrome) apply a
+     * new selection only later.
      */
-    fun replaceRange(target: Target, start: Int, end: Int, expected: String, text: String): Boolean {
+    fun replaceRange(target: Target, start: Int, end: Int, expected: String, text: String, whole: Boolean = false): Boolean {
         if (!isCurrent(target)) return false
         val c = target.connection
         c.finishComposingText()
@@ -238,6 +239,7 @@ class EditorBridge(private val connection: () -> InputConnection?) {
         val from = start - extracted.startOffset
         val to = end - extracted.startOffset
         if (from < 0 || to > all.length || from > to || all.substring(from, to) != expected) return false
+        if (whole && (extracted.startOffset != 0 || all != expected)) return false
         c.beginBatchEdit()
         return try {
             c.setSelection(start, end) && c.commitText(text, 1)

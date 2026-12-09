@@ -91,8 +91,10 @@ class TextActionsTest {
             TextApi.parse(200, """{"choices":[{"message":{"content":[{"type":"text","text":"4821 "},{"type":"text","text":"7730"}]}}]}"""))
         assertEquals(TextReply.Failed("No such text in the picture"), TextApi.parse(200, answer(" NO_TEXT ")))
         assertEquals(TextReply.Text("NO_TEXT"), TextApi.parse(200, answer("NO_TEXT"), original = "no text"))
-        assertEquals(TextReply.Failed("The answer was cut off. Try a shorter text"),
-            TextApi.parse(200, """{"choices":[{"finish_reason":"length","message":{"content":"Dear Sam, I"}}]}"""))
+        val cut = """{"choices":[{"finish_reason":"length","message":{"content":"Dear Sam, I"}}]}"""
+        assertEquals(TextReply.Failed("The answer was cut off. Try a shorter text"), TextApi.parse(200, cut, original = "hi sam"))
+        // Text read from a picture may stay partial: nothing in the field is replaced by it.
+        assertEquals(TextReply.Text("Dear Sam, I"), TextApi.parse(200, cut))
         assertEquals(TextReply.Failed("The AI service sent no text"), TextApi.parse(200, answer("  ")))
         assertEquals(TextReply.Failed("The API key or token was refused", refused = true), TextApi.parse(401, "{}"))
         assertEquals(TextReply.Failed("Not done: Invalid image"), TextApi.parse(400, """{"error":{"message":"Invalid image. Try another"}}"""))
@@ -129,6 +131,8 @@ class TextActionsTest {
         assertNull(FieldText.of("end of a long text", "", "", cursor = 25_000))
         // A selection far into a long field still works, at the editor's own position.
         assertEquals(FieldText("word", 25_000, true), FieldText.of("x".repeat(FieldText.READ_LIMIT), "word", "", cursor = 25_000))
+        // A selection whose position the editor doesn't say can't be placed safely.
+        assertNull(FieldText.of("xx report x ", "report", "", cursor = -1))
     }
 
     @Test

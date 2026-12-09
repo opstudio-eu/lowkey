@@ -51,7 +51,7 @@ class EditorReplaceRangeTest {
         val editor = Editor("hey can u send it", selStart = 17)
         val b = bridge(editor)
         val field = b.fieldText(cursor = 17)!!
-        assertTrue(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "Could you send it?"))
+        assertTrue(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "Could you send it?", whole = true))
         assertEquals("Could you send it?", editor.text)
     }
 
@@ -63,6 +63,16 @@ class EditorReplaceRangeTest {
         assertEquals("report", field.source)
         assertTrue(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "quarterly report"))
         assertEquals("Please send the quarterly report by Friday.", editor.text)
+    }
+
+    @Test
+    fun theWholeFieldIsReplacedOnlyWhileNothingWasAdded() {
+        val editor = Editor("hello", selStart = 5)
+        val b = bridge(editor)
+        val field = b.fieldText(cursor = 5)!!
+        editor.text = "hello world"
+        assertFalse(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "Hello.", whole = true))
+        assertEquals("hello world", editor.text)
     }
 
     @Test

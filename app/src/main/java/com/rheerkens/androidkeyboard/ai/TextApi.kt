@@ -103,8 +103,8 @@ object TextApi {
                 refused = code == 401)
         }
         val choice = json?.optJSONArray("choices")?.optJSONObject(0)
-        // Cut at the length limit: Replace would drop the rest of the text.
-        if (choice?.opt("finish_reason") == "length") return TextReply.Failed("The answer was cut off. Try a shorter text")
+        // Cut at the length limit: Replace would drop the rest of the text. Text read from a picture can stay partial.
+        if (original != null && choice?.opt("finish_reason") == "length") return TextReply.Failed("The answer was cut off. Try a shorter text")
         val message = choice?.optJSONObject("message")
         val text = when (val content = message?.opt("content")) {
             is String -> content

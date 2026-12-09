@@ -843,9 +843,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private fun takeTextEdit(info: EditorInfo): PendingTextEdit? {
         val edit = pendingTextEdit ?: return null
         // The prompt window's box, or no text box at all (a window getting the focus back before its field does).
-        if (AiComposerLink.isPromptField(info, packageName) || (info.inputType and InputType.TYPE_MASK_CLASS) == 0) return null
+        if (AiComposerLink.isPromptField(info, packageName)) return null
+        val same = EditorBridge.keyOf(info) == edit.editor
+        if (!same && (info.inputType and InputType.TYPE_MASK_CLASS) == 0) return null
         pendingTextEdit = null
-        if (EditorBridge.keyOf(info) == edit.editor && System.currentTimeMillis() - edit.atMs <= TEXT_EDIT_TTL_MS) return edit
+        if (same && System.currentTimeMillis() - edit.atMs <= TEXT_EDIT_TTL_MS) return edit
         copyText(edit.text)
         announce("The text box changed · the text is on the clipboard")
         return null
@@ -868,7 +870,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             bridge.pasteText(target, insertionText(edit.text, bridge.textBeforeCursor(1)))
         } else {
             // Only over the very text that was rewritten: the bridge checks it is still there.
-            bridge.replaceRange(target, field.start, field.end, field.source, replacementText(edit.text, field.source))
+            bridge.replaceRange(target, field.start, field.end, field.source, replacementText(edit.text, field.source),
+                whole = !field.hasSelection)
         }
         if (!done) {
             copyText(edit.text)
@@ -1845,6 +1848,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         (pickerOpen.value || emojiOpen.value || layoutBackHandler != null || menuBackHandler != null) && isInputViewShown
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        // Back in the prompt window: it closes with the keyboard, even just after it opened.
+        if (keyCode == KeyEvent.KEYCODE_BACK && inAiPrompt.value) AiComposerLink.backAt = SystemClock.uptimeMillis()
         if (keyCode == KeyEvent.KEYCODE_BACK && backClosesPanel()) {
             event.startTracking()
             return true
@@ -2242,7 +2247,9 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         val editor = bridge.editorKey()
         // Read now, while the app's field has the keyboard: Rewrite works on it, Replace checks it is unchanged.
         bridge.finishComposingText()
-        composerField = bridge.fieldText(if (selStart < 0 || selEnd < 0) -1 else minOf(selStart, selEnd))
+        // The editor's selection asked now; the last one it reported may not have arrived yet.
+        val selection = bridge.currentSelection() ?: (selStart to selEnd).takeIf { it.first >= 0 && it.second >= 0 }
+        composerField = bridge.fieldText(selection?.let { minOf(it.first, it.second) } ?: -1)
         pendingTextEdit = null
         val retry = if (fresh) null else retryPrompt?.takeIf { it.editor == editor }
         if (retry != null) retryPrompt = null

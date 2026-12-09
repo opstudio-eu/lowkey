@@ -48,16 +48,17 @@ data class FieldText(val source: String, val start: Int, val hasSelection: Boole
 
         /**
          * From what the editor gave around its cursor, which sits at [cursor] (the selection's start, or -1
-         * when the keyboard doesn't know). Null when the field can't be read whole and nothing is selected:
-         * either side may have been cut at [READ_LIMIT], or the editor gave less than there is before the
-         * cursor.
+         * when the keyboard doesn't know). Null when a selection's position is unknown, or when the field
+         * can't be read whole and nothing is selected: either side may have been cut at [READ_LIMIT], or the
+         * editor gave less than there is before the cursor. Replace checks the whole field again.
          */
         fun of(before: CharSequence?, selected: CharSequence?, after: CharSequence?, cursor: Int): FieldText? {
             val b = before?.toString().orEmpty()
             val a = after?.toString().orEmpty()
             val s = selected?.toString().orEmpty()
+            // A selection needs the editor's own position: text before it may be cut, or repeat what is selected.
+            if (s.isNotEmpty()) return if (cursor >= 0) FieldText(s, cursor, hasSelection = true) else null
             val at = if (cursor >= 0) cursor else if (b.length < READ_LIMIT) b.length else return null
-            if (s.isNotEmpty()) return FieldText(s, at, hasSelection = true)
             if (b.length != at || b.length >= READ_LIMIT || a.length >= READ_LIMIT) return null
             return FieldText(b + a, 0, hasSelection = false)
         }

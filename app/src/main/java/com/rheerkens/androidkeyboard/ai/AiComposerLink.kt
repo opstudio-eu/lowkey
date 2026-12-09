@@ -71,6 +71,10 @@ object AiComposerLink {
     @Volatile
     var host: AiComposerHost? = null
 
+    /** When Back last reached the keyboard in the prompt window ([android.os.SystemClock.uptimeMillis]). */
+    @Volatile
+    var backAt = 0L
+
     /** In the prompt box's `privateImeOptions`, so the keyboard knows it isn't an app's field. */
     const val PROMPT_FIELD = "lowkey.aiPrompt"
 
