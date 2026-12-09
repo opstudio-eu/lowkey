@@ -1,0 +1,90 @@
+package com.rheerkens.androidkeyboard.ime
+
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedText
+import android.view.inputmethod.InputConnection
+import com.rheerkens.androidkeyboard.ai.FieldText
+import java.lang.reflect.Proxy
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Rewrite's Replace: it writes only over the very text it rewrote. */
+class EditorReplaceRangeTest {
+    /** A text field; [shortBefore] makes it give less text before the cursor than it has, as some editors do. */
+    private class Editor(var text: String, var selStart: Int, var selEnd: Int = selStart, val shortBefore: Int? = null) {
+        val connection = Proxy.newProxyInstance(InputConnection::class.java.classLoader, arrayOf(InputConnection::class.java)) { _, method, args ->
+            when (method.name) {
+                "finishComposingText", "beginBatchEdit", "endBatchEdit" -> true
+                "setSelection" -> {
+                    selStart = args!![0] as Int
+                    selEnd = args[1] as Int
+                    true
+                }
+                "getSelectedText" -> if (selStart == selEnd) null else text.substring(selStart, selEnd)
+                "getTextBeforeCursor" -> text.substring(0, selStart).takeLast(minOf(args!![0] as Int, shortBefore ?: Int.MAX_VALUE))
+                "getTextAfterCursor" -> text.substring(selEnd).take(args!![0] as Int)
+                "getExtractedText" -> ExtractedText().also {
+                    it.text = text
+                    it.startOffset = 0
+                    it.selectionStart = selStart
+                    it.selectionEnd = selEnd
+                }
+                "commitText" -> {
+                    text = text.substring(0, selStart) + args!![0] + text.substring(selEnd)
+                    selStart = selStart + args[0].toString().length
+                    selEnd = selStart
+                    true
+                }
+                else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
+            }
+        } as InputConnection
+    }
+
+    private fun bridge(editor: Editor) = EditorBridge { editor.connection }.apply {
+        editorInfo = EditorInfo().apply { packageName = "test.editor"; fieldId = 1 }
+    }
+
+    @Test
+    fun replacesTheWholeField() {
+        val editor = Editor("hey can u send it", selStart = 17)
+        val b = bridge(editor)
+        val field = b.fieldText(cursor = 17)!!
+        assertTrue(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "Could you send it?"))
+        assertEquals("Could you send it?", editor.text)
+    }
+
+    @Test
+    fun replacesOnlyTheSelection() {
+        val editor = Editor("Please send the report by Friday.", selStart = 16, selEnd = 22)
+        val b = bridge(editor)
+        val field = b.fieldText(cursor = 16)!!
+        assertEquals("report", field.source)
+        assertTrue(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "quarterly report"))
+        assertEquals("Please send the quarterly report by Friday.", editor.text)
+    }
+
+    @Test
+    fun anEditorThatGivesLessTextIsNotReadAsWhole() {
+        // It has "Dear Sam, " before the cursor but gives only "Sam, ": the whole field can't be known.
+        val editor = Editor("Dear Sam, see you", selStart = 10, shortBefore = 5)
+        assertEquals(null, bridge(editor).fieldText(cursor = 10))
+    }
+
+    @Test
+    fun leavesTextAloneWhenItIsNoLongerThere() {
+        val editor = Editor("Please send the report by Friday.", selStart = 16, selEnd = 22)
+        val b = bridge(editor)
+        val field = b.fieldText(cursor = 16)!!
+        // Edited meanwhile: something else now sits at those positions.
+        editor.text = "Hi! Please send the report by Friday."
+        editor.selStart = 3
+        editor.selEnd = 3
+        assertFalse(b.replaceRange(b.captureTarget()!!, field.start, field.end, field.source, "quarterly report"))
+        assertEquals("Hi! Please send the report by Friday.", editor.text)
+        // Nothing moved: the cursor stays where the user left it.
+        assertEquals(3 to 3, editor.selStart to editor.selEnd)
+        assertEquals(FieldText("report", 16, true), field)
+    }
+}

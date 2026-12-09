@@ -214,20 +214,32 @@ class EditorBridge(private val connection: () -> InputConnection?) {
         }
     }
 
-    /** The field's text around the cursor, whole; null when it is too long to read whole ([FieldText.READ_LIMIT]). */
-    fun fieldText(): FieldText? {
+    /**
+     * What Rewrite works on: the selection, or the field's whole text; null when that can't be read whole.
+     * [cursor]: the selection's start as the editor last reported it, or -1.
+     */
+    fun fieldText(cursor: Int): FieldText? {
         val c = ic ?: return null
         return FieldText.of(c.getTextBeforeCursor(FieldText.READ_LIMIT, 0), c.getSelectedText(0),
-            c.getTextAfterCursor(FieldText.READ_LIMIT, 0))
+            c.getTextAfterCursor(FieldText.READ_LIMIT, 0), cursor)
     }
 
-    /** Replaces the text from [start] to [end] (the editor's positions) with [text], in one edit. */
-    fun replaceRange(target: Target, start: Int, end: Int, text: String): Boolean {
+    /**
+     * Replaces [expected], from [start] to [end] (the editor's positions), with [text], only if the editor
+     * has [expected] there: a field that changed, or that gave less text than it has, is left alone. It
+     * checks the editor's own text first, as some editors (Chrome) apply a new selection only later.
+     */
+    fun replaceRange(target: Target, start: Int, end: Int, expected: String, text: String): Boolean {
         if (!isCurrent(target)) return false
         val c = target.connection
+        c.finishComposingText()
+        val extracted = c.getExtractedText(ExtractedTextRequest(), 0) ?: return false
+        val all = extracted.text?.toString() ?: return false
+        val from = start - extracted.startOffset
+        val to = end - extracted.startOffset
+        if (from < 0 || to > all.length || from > to || all.substring(from, to) != expected) return false
         c.beginBatchEdit()
         return try {
-            c.finishComposingText()
             c.setSelection(start, end) && c.commitText(text, 1)
         } finally {
             c.endBatchEdit()

@@ -102,7 +102,10 @@ object TextApi {
             return TextReply.Failed(AiConnection.errorMessage(code, json?.optJSONObject("error")?.opt("message") as? String),
                 refused = code == 401)
         }
-        val message = json?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
+        val choice = json?.optJSONArray("choices")?.optJSONObject(0)
+        // Cut at the length limit: Replace would drop the rest of the text.
+        if (choice?.opt("finish_reason") == "length") return TextReply.Failed("The answer was cut off. Try a shorter text")
+        val message = choice?.optJSONObject("message")
         val text = when (val content = message?.opt("content")) {
             is String -> content
             // Some servers answer with parts: [{"type": "text", "text": "…"}].
@@ -111,22 +114,23 @@ object TextApi {
         }
         val clean = text?.let { clean(it, original) }?.takeIf { it.isNotEmpty() }
             ?: return TextReply.Failed("The AI service sent no text")
-        if (clean == NO_TEXT) return TextReply.Failed("No such text in the picture")
+        if (original == null && clean == NO_TEXT) return TextReply.Failed("No such text in the picture")
         return TextReply.Text(clean)
     }
 
     /**
      * The answer as text for the field: line breaks kept (code, addresses), outer blank lines and one
-     * wrapping code fence dropped, and quotation marks around it too unless [original] had them.
+     * wrapping code fence dropped. For Rewrite ([original]), quotation marks around it go too, unless the
+     * original had them; text read from a picture keeps its quotation marks.
      */
     internal fun clean(text: String, original: String? = null): String {
         var s = text.replace("\r\n", "\n").replace('\r', '\n').trim()
         Regex("^```[\\w+.#-]*\\n([\\s\\S]*?)\\n?```$").matchEntire(s)?.let { s = it.groupValues[1].trim('\n').trimEnd() }
         val pairs = listOf("\"" to "\"", "“" to "”", "'" to "'", "«" to "»")
-        val kept = original?.trim()
+        val kept = original?.trim() ?: return s.take(MAX_REPLY_CHARS)
         pairs.firstOrNull { (open, close) ->
-            s.length >= 2 && s.startsWith(open) && s.endsWith(close) && s.count { it == open[0] } <= 2 &&
-                (kept == null || !kept.startsWith(open))
+            s.length >= 2 && s.startsWith(open) && s.endsWith(close) && !kept.startsWith(open) &&
+                s.substring(1, s.length - 1).let { open !in it && close !in it }
         }?.let { (open, close) -> s = s.removePrefix(open).removeSuffix(close).trim() }
         return s.take(MAX_REPLY_CHARS)
     }

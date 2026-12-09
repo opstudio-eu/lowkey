@@ -4,6 +4,7 @@ import com.rheerkens.androidkeyboard.R
 
 import android.app.LocaleManager
 import android.content.ClipData
+import android.text.InputType
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -146,6 +147,7 @@ import com.rheerkens.androidkeyboard.ai.AiPromptActivity
 import com.rheerkens.androidkeyboard.ai.aiSetupOf
 import com.rheerkens.androidkeyboard.ai.FieldText
 import com.rheerkens.androidkeyboard.ai.insertionText
+import com.rheerkens.androidkeyboard.ai.replacementText
 
 /**
  * Slim Keyboard input method: keys mode with suggestions, and a one-row voice mode with an
@@ -840,7 +842,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      */
     private fun takeTextEdit(info: EditorInfo): PendingTextEdit? {
         val edit = pendingTextEdit ?: return null
-        if (AiComposerLink.isPromptField(info, packageName)) return null
+        // The prompt window's box, or no text box at all (a window getting the focus back before its field does).
+        if (AiComposerLink.isPromptField(info, packageName) || (info.inputType and InputType.TYPE_MASK_CLASS) == 0) return null
         pendingTextEdit = null
         if (EditorBridge.keyOf(info) == edit.editor && System.currentTimeMillis() - edit.atMs <= TEXT_EDIT_TTL_MS) return edit
         copyText(edit.text)
@@ -864,9 +867,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             bridge.finishComposingText()
             bridge.pasteText(target, insertionText(edit.text, bridge.textBeforeCursor(1)))
         } else {
-            // Only over the very text that was rewritten: if the field changed meanwhile, positions are off.
-            val now = bridge.fieldText()
-            now != null && now.full == field.full && bridge.replaceRange(target, field.start, field.end, edit.text)
+            // Only over the very text that was rewritten: the bridge checks it is still there.
+            bridge.replaceRange(target, field.start, field.end, field.source, replacementText(edit.text, field.source))
         }
         if (!done) {
             copyText(edit.text)
@@ -2240,7 +2242,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         val editor = bridge.editorKey()
         // Read now, while the app's field has the keyboard: Rewrite works on it, Replace checks it is unchanged.
         bridge.finishComposingText()
-        composerField = bridge.fieldText()
+        composerField = bridge.fieldText(if (selStart < 0 || selEnd < 0) -1 else minOf(selStart, selEnd))
         pendingTextEdit = null
         val retry = if (fresh) null else retryPrompt?.takeIf { it.editor == editor }
         if (retry != null) retryPrompt = null

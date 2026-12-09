@@ -35,30 +35,42 @@ enum class AiAction(
 }
 
 /**
- * The app field's text when ✨ opened, around its cursor: Rewrite changes the selection ([selected]) if
- * there is one, otherwise all of it. Replace checks the field still holds [full] before it writes.
+ * What Rewrite works on, read from the app's field when ✨ opened: the selection if there is one
+ * ([hasSelection]), otherwise all of the field's text. [start] is its position in the editor; Replace
+ * selects [start] to [end] and writes only if the editor still has [source] there.
  */
-data class FieldText(val before: String, val selected: String, val after: String) {
-    val hasSelection: Boolean get() = selected.isNotEmpty()
-    val full: String get() = before + selected + after
-    /** What Rewrite sends. */
-    val source: String get() = if (hasSelection) selected else full
-    /** Where [source] sits in [full], as the editor's selection positions. */
-    val start: Int get() = if (hasSelection) before.length else 0
-    val end: Int get() = if (hasSelection) before.length + selected.length else full.length
+data class FieldText(val source: String, val start: Int, val hasSelection: Boolean) {
+    val end: Int get() = start + source.length
 
     companion object {
         /** Read around the cursor; more than this either side, and the field isn't read whole. */
         const val READ_LIMIT = 10_000
 
-        /** The field from what the editor gave; null when either side may have been cut at [READ_LIMIT]. */
-        fun of(before: CharSequence?, selected: CharSequence?, after: CharSequence?): FieldText? {
+        /**
+         * From what the editor gave around its cursor, which sits at [cursor] (the selection's start, or -1
+         * when the keyboard doesn't know). Null when the field can't be read whole and nothing is selected:
+         * either side may have been cut at [READ_LIMIT], or the editor gave less than there is before the
+         * cursor.
+         */
+        fun of(before: CharSequence?, selected: CharSequence?, after: CharSequence?, cursor: Int): FieldText? {
             val b = before?.toString().orEmpty()
             val a = after?.toString().orEmpty()
-            if (b.length >= READ_LIMIT || a.length >= READ_LIMIT) return null
-            return FieldText(b, selected?.toString().orEmpty(), a)
+            val s = selected?.toString().orEmpty()
+            val at = if (cursor >= 0) cursor else if (b.length < READ_LIMIT) b.length else return null
+            if (s.isNotEmpty()) return FieldText(s, at, hasSelection = true)
+            if (b.length != at || b.length >= READ_LIMIT || a.length >= READ_LIMIT) return null
+            return FieldText(b + a, 0, hasSelection = false)
         }
     }
+}
+
+/**
+ * Rewrite's answer as it replaces [source]: the space or line breaks around [source] (Lowkey's own
+ * space after a word, say) stay, as the model's answer comes without them.
+ */
+fun replacementText(rewrite: String, source: String): String {
+    if (source.isBlank()) return rewrite
+    return source.takeWhile { it.isWhitespace() } + rewrite.trim() + source.takeLastWhile { it.isWhitespace() }
 }
 
 /**

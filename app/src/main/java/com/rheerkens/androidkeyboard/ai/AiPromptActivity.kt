@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -275,12 +276,13 @@ class AiPromptActivity : ComponentActivity() {
         // prompt has nothing to type with, and a second Back shouldn't be needed.
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
             val shown = insets.isVisible(WindowInsetsCompat.Type.ime())
-            // Only once the window has the focus: until then the keyboard shown is still the app's, which
-            // may hide it as the window opens (Chrome does, with a selection), and that isn't a Back.
+            // Only once the window has the focus: until then the keyboard shown is still the app's.
             if (shown) {
                 if (hasWindowFocus()) imeSeen = true
             } else if (imeSeen && hasWindowFocus() && !isFinishing && !picking) {
-                finish()
+                // Just after the window took the focus, a hide is the app's (Chrome hides its keyboard as it
+                // loses the focus, and that can land after), not Back: the keyboard comes back instead.
+                if (SystemClock.uptimeMillis() - focusedAt < APP_HIDE_GRACE_MS) refocus++ else finish()
             }
             ViewCompat.onApplyWindowInsets(view, insets)
         }
@@ -288,13 +290,15 @@ class AiPromptActivity : ComponentActivity() {
 
     /** The keyboard has shown for the prompt; once it hides again, the window closes. */
     private var imeSeen = false
+    /** When the window last took the focus ([SystemClock.uptimeMillis]). */
+    private var focusedAt = 0L
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        focusedAt = SystemClock.uptimeMillis()
         // The keyboard stayed up from the app into the window, so no new insets say it is shown.
-        if (hasFocus && ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true) {
-            imeSeen = true
-        }
+        if (ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true) imeSeen = true
     }
 
     /** Photos in the tray: the system's photo picker, for as many pictures as there is room for. */
@@ -540,6 +544,8 @@ class AiPromptActivity : ComponentActivity() {
         private const val EXTRA_PROMPT = "prompt"
         private const val EXTRA_SESSION = "session"
         private const val EXTRA_ACTION = "action"
+        /** How long after the window takes the focus a keyboard hide counts as the app's, not Back. */
+        private const val APP_HIDE_GRACE_MS = 1_000L
 
         /**
          * Opens the window from the keyboard (its own task), with [prompt] already typed, for prompt [session],

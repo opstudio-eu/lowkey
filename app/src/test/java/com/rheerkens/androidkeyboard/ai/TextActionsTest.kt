@@ -90,6 +90,9 @@ class TextActionsTest {
         assertEquals(TextReply.Text("4821 7730"),
             TextApi.parse(200, """{"choices":[{"message":{"content":[{"type":"text","text":"4821 "},{"type":"text","text":"7730"}]}}]}"""))
         assertEquals(TextReply.Failed("No such text in the picture"), TextApi.parse(200, answer(" NO_TEXT ")))
+        assertEquals(TextReply.Text("NO_TEXT"), TextApi.parse(200, answer("NO_TEXT"), original = "no text"))
+        assertEquals(TextReply.Failed("The answer was cut off. Try a shorter text"),
+            TextApi.parse(200, """{"choices":[{"finish_reason":"length","message":{"content":"Dear Sam, I"}}]}"""))
         assertEquals(TextReply.Failed("The AI service sent no text"), TextApi.parse(200, answer("  ")))
         assertEquals(TextReply.Failed("The API key or token was refused", refused = true), TextApi.parse(401, "{}"))
         assertEquals(TextReply.Failed("Not done: Invalid image"), TextApi.parse(400, """{"error":{"message":"Invalid image. Try another"}}"""))
@@ -97,29 +100,42 @@ class TextActionsTest {
 
     @Test
     fun quotationMarksAroundTheAnswerGoUnlessTheTextHadThem() {
-        assertEquals("Could you send it, please?", TextApi.clean("\"Could you send it, please?\""))
+        assertEquals("Could you send it, please?", TextApi.clean("\"Could you send it, please?\"", original = "send it"))
         assertEquals("Could you send it?", TextApi.clean("“Could you send it?”", original = "can u send it"))
+        // Text read from a picture keeps its quotation marks.
+        assertEquals("\"OPEN SESAME\"", TextApi.clean("\"OPEN SESAME\""))
+        assertEquals("“A” and “B”", TextApi.clean("“A” and “B”", original = "a and b"))
         assertEquals("\"Hi,\" she said", TextApi.clean("\"Hi,\" she said", original = "\"hi\" she said"))
         assertEquals("\"Quoted\"", TextApi.clean("\"Quoted\"", original = "\"quoted\""))
         // Several quotations aren't one pair around the answer.
-        assertEquals("\"A\" and \"B\"", TextApi.clean("\"A\" and \"B\""))
+        assertEquals("\"A\" and \"B\"", TextApi.clean("\"A\" and \"B\"", original = "a and b"))
         assertEquals(TextApi.MAX_REPLY_CHARS, TextApi.clean("w".repeat(TextApi.MAX_REPLY_CHARS + 10)).length)
     }
 
     @Test
     fun fieldTextRewritesTheSelectionOrAllOfIt() {
-        val all = FieldText("Hello wor", "", "ld!")
-        assertFalse(all.hasSelection)
-        assertEquals("Hello world!", all.source)
-        assertEquals(0 to 12, all.start to all.end)
-        val part = FieldText("Hi. ", "pls send", " Bye")
-        assertEquals("pls send", part.source)
-        assertEquals("Hi. pls send Bye", part.full)
-        assertEquals(4 to 12, part.start to part.end)
-        assertEquals(FieldText("a", "", "b"), FieldText.of("a", null, "b"))
-        assertNull(FieldText.of("x".repeat(FieldText.READ_LIMIT), "", ""))
-        assertNull(FieldText.of("", "", "x".repeat(FieldText.READ_LIMIT)))
-        assertEquals(FieldText("", "", ""), FieldText.of(null, null, null))
+        val all = FieldText.of("Hello wor", "", "ld!", cursor = 9)!!
+        assertEquals(FieldText("Hello world!", 0, hasSelection = false), all)
+        assertEquals(12, all.end)
+        val part = FieldText.of("Hi. ", "pls send", " Bye", cursor = 4)!!
+        assertEquals(FieldText("pls send", 4, hasSelection = true), part)
+        assertEquals(12, part.end)
+        // The cursor unknown: what the editor gave places it.
+        assertEquals(FieldText("ab", 0, false), FieldText.of("a", null, "b", cursor = -1))
+        assertEquals(FieldText("", 0, false), FieldText.of(null, null, null, cursor = -1))
+        // Too long to read whole, or the editor gave less than there is before the cursor: no whole field.
+        assertNull(FieldText.of("x".repeat(FieldText.READ_LIMIT), "", "", cursor = FieldText.READ_LIMIT))
+        assertNull(FieldText.of("", "", "x".repeat(FieldText.READ_LIMIT), cursor = 0))
+        assertNull(FieldText.of("end of a long text", "", "", cursor = 25_000))
+        // A selection far into a long field still works, at the editor's own position.
+        assertEquals(FieldText("word", 25_000, true), FieldText.of("x".repeat(FieldText.READ_LIMIT), "word", "", cursor = 25_000))
+    }
+
+    @Test
+    fun theRewriteKeepsTheSpaceAroundTheText() {
+        assertEquals("How are you? ", replacementText("How are you?", "how r u "))
+        assertEquals(" Hello\n", replacementText("\nHello ", " helo\n"))
+        assertEquals("Hi", replacementText("Hi", "hi"))
     }
 
     @Test
