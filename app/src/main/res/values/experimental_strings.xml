@@ -1,7 +1,7 @@
 <resources>
     <string name="experimental_intro">Features still being tried out. They may change or go away in a later version.</string>
     <string name="experimental_keyboard">AI on the keyboard</string>
-    <string name="experimental_keyboard_detail">Adds an AI menu (✨) to the top strip. Generated images go to your clipboard.</string>
+    <string name="experimental_keyboard_detail">Adds ✨ to create images, read text from pictures and rewrite what you typed.</string>
     <string name="experimental_service">AI service</string>
     <string name="experimental_provider_openai">Your OpenAI API key, straight from this phone</string>
     <string name="experimental_server_own">Your own server</string>
@@ -24,13 +24,13 @@
     <string name="experimental_server_default">Server default</string>
     <string name="experimental_model_placeholder">Leave empty for the server’s default</string>
     <string name="experimental_model_help">Sent as the model parameter if your server needs one.</string>
-    <string name="experimental_text_model_help">Rewrites your prompt when you tap Improve. Sent as the model parameter if your server needs one.</string>
+    <string name="experimental_text_model_help">Used by Improve, Read text and Rewrite. Read text needs a model that accepts pictures.</string>
     <string name="experimental_quality">Image quality</string>
     <string name="experimental_gallery">Save to Gallery</string>
     <string name="experimental_gallery_detail">Also saves created images to Pictures/Lowkey. Otherwise they follow the clipboard history retention setting.</string>
     <string name="experimental_gallery_version">Requires Android 10 or later</string>
     <string name="experimental_sent">What is sent</string>
-    <string name="experimental_sent_detail">Create sends your prompt and attached pictures to the chosen service. Improve sends your prompt and the number of pictures. Keys and tokens are encrypted on this phone and excluded from backups.</string>
+    <string name="experimental_sent_detail">Create and Read send your instructions and attached pictures to the selected service. Improve sends your prompt and the number of pictures. Rewrite sends your instruction and the selected text, whole field or suggestion shown. Keys and tokens are encrypted on this phone and excluded from backups.</string>
     <string name="experimental_api_detail">For a compatible server: creation uses POST /v1/images/generations (JSON), image changes use POST /v1/images/edits (multipart), and prompt rewrites use POST /v1/chat/completions. The image response includes data[0].b64_json or an HTTPS data[0].url; prompt rewrites return choices[0].message.content.</string>
     <string name="experimental_not_set">Not set</string>
     <string name="experimental_none">None</string>

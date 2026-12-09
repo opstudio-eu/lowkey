@@ -1,7 +1,7 @@
 <resources>
     <string name="experimental_intro">Deze functies worden nog uitgeprobeerd. Ze kunnen veranderen of verdwijnen in een volgende versie.</string>
     <string name="experimental_keyboard">AI op het toetsenbord</string>
-    <string name="experimental_keyboard_detail">Voegt een AI-menu (✨) toe aan de bovenste balk. Gegenereerde afbeeldingen komen op je klembord.</string>
+    <string name="experimental_keyboard_detail">Voegt ✨ toe om afbeeldingen te maken, tekst uit afbeeldingen te lezen en je tekst te herschrijven.</string>
     <string name="experimental_service">AI-dienst</string>
     <string name="experimental_provider_openai">Je OpenAI-API-sleutel wordt rechtstreeks vanaf deze telefoon gebruikt</string>
     <string name="experimental_server_own">Je eigen server</string>
@@ -24,13 +24,13 @@
     <string name="experimental_server_default">Standaard van de server</string>
     <string name="experimental_model_placeholder">Laat leeg voor de standaard van de server</string>
     <string name="experimental_model_help">Wordt als modelparameter meegestuurd als je server die nodig heeft.</string>
-    <string name="experimental_text_model_help">Herschrijft je prompt als je op Verbeteren tikt. Wordt als modelparameter meegestuurd als je server die nodig heeft.</string>
+    <string name="experimental_text_model_help">Voor Verbeteren, Tekst lezen en Herschrijven. Tekst lezen vereist een model dat afbeeldingen accepteert.</string>
     <string name="experimental_quality">Afbeeldingskwaliteit</string>
     <string name="experimental_gallery">Opslaan in Galerij</string>
     <string name="experimental_gallery_detail">Slaat gemaakte afbeeldingen ook op in Pictures/Lowkey. Anders geldt de bewaartermijn van de klembordgeschiedenis.</string>
     <string name="experimental_gallery_version">Vereist Android 10 of nieuwer</string>
     <string name="experimental_sent">Wat wordt verstuurd</string>
-    <string name="experimental_sent_detail">Maken stuurt je opdracht en de bijgevoegde afbeeldingen naar de gekozen dienst. Verbeteren stuurt je opdracht en het aantal afbeeldingen. Sleutels en tokens staan versleuteld op deze telefoon en komen nooit in een back-up.</string>
+    <string name="experimental_sent_detail">Maken en Lezen sturen je instructies en bijgevoegde afbeeldingen naar de gekozen dienst. Verbeteren stuurt je opdracht en het aantal afbeeldingen. Herschrijven stuurt je instructie en de selectie, het hele veld of het getoonde voorstel. Sleutels en tokens zijn op de telefoon versleuteld en staan niet in back-ups.</string>
     <string name="experimental_api_detail">Voor een compatibele server: maken gebruikt POST /v1/images/generations (JSON), aanpassen gebruikt POST /v1/images/edits (multipart) en herschrijven gebruikt POST /v1/chat/completions. Het afbeeldingsantwoord bevat data[0].b64_json of een HTTPS-adres in data[0].url; herschrijven geeft choices[0].message.content terug.</string>
     <string name="experimental_not_set">Niet ingesteld</string>
     <string name="experimental_none">Geen</string>

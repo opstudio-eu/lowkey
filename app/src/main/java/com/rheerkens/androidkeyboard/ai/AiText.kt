@@ -7,6 +7,9 @@ import com.rheerkens.androidkeyboard.R
 enum class AiSetupProblem(@StringRes val resource: Int) {
     DESCRIBE(R.string.ai_ui_describe_first),
     TYPE_WORDS(R.string.ai_ui_word_first),
+    NO_PICTURE(R.string.ai_add_to_read),
+    NO_SOURCE(R.string.ai_field_empty),
+    TOO_LONG(R.string.ai_rewrite_too_long),
     ADD_ADDRESS(R.string.ai_ui_setup_server_info),
     CHECK_ADDRESS(R.string.ai_ui_setup_server_check),
     ADD_KEY(R.string.ai_ui_setup_key_info),

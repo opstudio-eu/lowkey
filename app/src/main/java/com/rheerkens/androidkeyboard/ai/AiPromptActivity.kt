@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.core.view.HapticFeedbackConstantsCompat
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -60,6 +61,7 @@ import com.rheerkens.androidkeyboard.keyboard.ui.AiPromptCard
 import com.rheerkens.androidkeyboard.keyboard.ui.AiUi
 import com.rheerkens.androidkeyboard.keyboard.ui.LocalKeyboardColors
 import com.rheerkens.androidkeyboard.keyboard.ui.StripNote
+import com.rheerkens.androidkeyboard.keyboard.ui.canRun
 import com.rheerkens.androidkeyboard.keyboard.ui.resolveKeyboardColors
 
 /**
@@ -91,6 +93,19 @@ class AiPromptActivity : ComponentActivity() {
     private var beforeImprove by mutableStateOf<String?>(null)
     private var improved: String? = null
 
+    /** What the window does, picked on its action chip. */
+    private var action by mutableStateOf(AiAction.CREATE_IMAGE)
+    /** Keep each action's words separate while switching back and forth in the window. */
+    private val drafts = mutableMapOf<AiAction, TextFieldValue>()
+    private var actionsOpen by mutableStateOf(false)
+    /** The app field's text when ✨ opened, for Rewrite. */
+    private var field: FieldText? = null
+    /** Read text's or Rewrite's request while it runs. */
+    private var texter: AiClient? = null
+    private var textRunning by mutableStateOf(false)
+    /** Read text's or Rewrite's answer; a further Rewrite changes it rather than the field's text. */
+    private var result by mutableStateOf<String?>(null)
+
     // Registered up front, as activity results must be; the photo picker needs no permission.
     private val pickOne = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         picked(listOfNotNull(uri))
@@ -114,6 +129,21 @@ class AiPromptActivity : ComponentActivity() {
             overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, 0)
         }
         session = intent.getIntExtra(EXTRA_SESSION, -1)
+        action = intent.getStringExtra(EXTRA_ACTION)?.let { name -> AiAction.CHOICES.firstOrNull { it.name == name } }
+            ?: AiAction.CREATE_IMAGE
+        field = host.fieldText(session)
+        trayOpen = action == AiAction.READ_TEXT && host.promptImages.value.isEmpty()
+        // The tray, the photo picker and the keyboard's clipboard row all change this list.
+        // A read belongs only to those pictures, including while its reply is still on the way.
+        lifecycleScope.launch {
+            host.promptImages.collect {
+                if (action == AiAction.READ_TEXT) {
+                    stopText()
+                    result = null
+                    note = null
+                }
+            }
+        }
         val start = intent.getStringExtra(EXTRA_PROMPT).orEmpty().take(ImageApi.MAX_PROMPT_CHARS)
         prompt = TextFieldValue(start, TextRange(start.length))
         setContent {
@@ -128,13 +158,6 @@ class AiPromptActivity : ComponentActivity() {
             val focus = remember { FocusRequester() }
             val keyboard = LocalSoftwareKeyboardController.current
             val view = LocalView.current
-            // The keyboard's Enter (Create) dims as the card's Create does: no words yet, or Improve rewriting them.
-            val blank = prompt.text.isBlank()
-            LaunchedEffect(blank, improving) { host.promptState(blank, improving, session) }
-            LaunchedEffect(refocus) {
-                focus.requestFocus()
-                keyboard?.show()
-            }
             val ai = AiUi(
                 available = true,
                 optionsOpen = optionsOpen,
@@ -151,19 +174,41 @@ class AiPromptActivity : ComponentActivity() {
                 recentImages = recent,
                 improving = improving,
                 beforeImprove = beforeImprove,
+                action = action,
+                actionsOpen = actionsOpen,
+                textRunning = textRunning,
+                textResult = result,
+                field = field,
+                textServerModel = settings.promptServerModel,
             )
+            // The keyboard's Enter dims as the card's button does: nothing to send yet, or Improve, Read or Rewrite working.
+            val blank = !canRun(ai, prompt.text)
+            val busy = improving || textRunning
+            LaunchedEffect(blank, busy, action) { host.promptState(blank, busy, action, session) }
+            LaunchedEffect(refocus) {
+                focus.requestFocus()
+                keyboard?.show()
+            }
             val actions = remember(host) {
                 object : AiComposerActions {
-                    // Not while Improve rewrites the words (Create shows dimmed): the old words would go.
-                    override fun onSubmit() = if (improving) Unit else submit(host) {
-                        if (AppGraph.settings.current.vibrateOnKeyPress) ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)
+                    // Not while Improve rewrites the words (Create shows dimmed): the old words would go. Not
+                    // while Read or Rewrite works either: its button is Stop, Enter waits.
+                    override fun onSubmit() = when {
+                        submitted || improving || textRunning -> Unit
+                        action.text -> runText(host)
+                        else -> submit(host) {
+                            if (AppGraph.settings.current.vibrateOnKeyPress) ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)
+                        }
                     }
                     override fun onClose() = finish()
                     override fun onStop(id: Long) = host.stopImage(id)
-                    // One panel at a time: the choices or the pictures tray, so the card stays short.
+                    // One panel at a time: the actions, the choices or the pictures tray, so the card stays short.
                     override fun onToggleOptions() {
                         optionsOpen = !optionsOpen
-                        if (optionsOpen) trayOpen = false
+                        if (optionsOpen) {
+                            trayOpen = false
+                            actionsOpen = false
+                        }
                     }
                     override fun onOpenSettings(setting: String?) = openSettings(setting)
                     override fun onSelectService(service: AiService) = AppGraph.settings.update { it.copy(aiService = service) }
@@ -171,7 +216,10 @@ class AiPromptActivity : ComponentActivity() {
                     override fun onSelectQuality(quality: ImageQuality) = AppGraph.settings.update { it.copy(imageQuality = quality) }
                     override fun onToggleTray() {
                         trayOpen = !trayOpen
-                        if (trayOpen) optionsOpen = false
+                        if (trayOpen) {
+                            optionsOpen = false
+                            actionsOpen = false
+                        }
                     }
                     override fun onPickPhotos() = pickPhotos(host)
                     override fun onAddRecent(entry: ClipEntry) = host.addPromptImage(entry)
@@ -182,6 +230,26 @@ class AiPromptActivity : ComponentActivity() {
                         stopImproving()
                         beforeImprove = null
                         prompt = TextFieldValue(words, TextRange(words.length))
+                    }
+                    override fun onToggleActions() {
+                        actionsOpen = !actionsOpen
+                        if (actionsOpen) {
+                            optionsOpen = false
+                            trayOpen = false
+                        }
+                    }
+                    override fun onSelectAction(action: AiAction) = selectAction(host, action)
+                    override fun onStopText() = stopText()
+                    override fun onPreset(instruction: String) {
+                        if (submitted || textRunning) return
+                        prompt = TextFieldValue(instruction, TextRange(instruction.length))
+                        runText(host)
+                    }
+                    override fun onUseResult() = useResult(host)
+                    override fun onCopyResult() = copyResult()
+                    override fun onDiscardResult() {
+                        stopText()
+                        result = null
                     }
                 }
             }
@@ -224,14 +292,35 @@ class AiPromptActivity : ComponentActivity() {
         // prompt has nothing to type with, and a second Back shouldn't be needed.
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { view, insets ->
             val shown = insets.isVisible(WindowInsetsCompat.Type.ime())
-            if (shown) imeSeen = true
-            else if (imeSeen && hasWindowFocus() && !isFinishing && !picking) finish()
+            // Only once the window has the focus: until then the keyboard shown is still the app's.
+            if (shown) {
+                if (hasWindowFocus()) imeSeen = true
+            } else if (imeSeen && hasWindowFocus() && !isFinishing && !picking) {
+                // Just after the window took the focus, a hide without a Back since then is the app's (Chrome
+                // hides its keyboard as it loses the focus, and that can land after): the keyboard comes back.
+                if (SystemClock.uptimeMillis() - focusedAt < APP_HIDE_GRACE_MS && AiComposerLink.backAt < focusedAt) {
+                    imeSeen = false
+                    refocus++
+                } else {
+                    finish()
+                }
+            }
             ViewCompat.onApplyWindowInsets(view, insets)
         }
     }
 
     /** The keyboard has shown for the prompt; once it hides again, the window closes. */
     private var imeSeen = false
+    /** When the window last took the focus ([SystemClock.uptimeMillis]). */
+    private var focusedAt = 0L
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        focusedAt = SystemClock.uptimeMillis()
+        // The keyboard stayed up from the app into the window, so no new insets say it is shown.
+        if (ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true) imeSeen = true
+    }
 
     /** Photos in the tray: the system's photo picker, for as many pictures as there is room for. */
     private fun pickPhotos(host: AiComposerHost) {
@@ -312,6 +401,112 @@ class AiPromptActivity : ComponentActivity() {
         }
     }
 
+    /** Another action from the chip: what runs stops, and an answer for the old one goes. */
+    private fun selectAction(host: AiComposerHost, next: AiAction) {
+        actionsOpen = false
+        if (next == action) return
+        stopImproving()
+        beforeImprove = null
+        stopText()
+        result = null
+        note = null
+        drafts[action] = prompt.copy(composition = null)
+        prompt = drafts[next] ?: TextFieldValue("")
+        action = next
+        // Read text needs a picture: the tray opens to add one.
+        trayOpen = next == AiAction.READ_TEXT && host.promptImages.value.isEmpty()
+    }
+
+    /**
+     * Read text or Rewrite: the text model reads the pictures, or rewrites the field's text (or its last
+     * suggestion), as the words in the box say. The answer shows in the window, with Insert or Replace.
+     */
+    private fun runText(host: AiComposerHost) {
+        if (submitted || textRunning) return
+        val settings = AppGraph.settings.current
+        if (!settings.aiKeyboard) {
+            note = StripNote(getString(R.string.ai_ui_disabled), warn = true)
+            return
+        }
+        val credentials = AppGraph.secrets.state.value
+        aiSetupOf(settings, credentials)?.let {
+            openSettings(it.setting)
+            return
+        }
+        val version = credentials.getValue(settings.aiSecret).version
+        val words = prompt.text
+        val request = when (action) {
+            AiAction.READ_TEXT -> {
+                if (host.promptImageRoom() + host.promptImages.value.size < ImageApi.MAX_INPUT_IMAGES) {
+                    note = StripNote(getString(R.string.ai_ui_wait_picture), warn = true)
+                    return
+                }
+                result = null
+                TextRequest.Read(words, host.promptImages.value.map { it.image })
+            }
+            else -> TextRequest.Rewrite(words, result ?: field?.source.orEmpty())
+        }
+        val client = AiClient()
+        texter = client
+        textRunning = true
+        note = null
+        lifecycleScope.launch {
+            val (reply, problem) = withContext(Dispatchers.IO) {
+                val check = textJob(settings, request, { secret, base ->
+                    AppGraph.secrets.read(secret, base, version)
+                }, BuildConfig.DEBUG)
+                ensureActive()
+                if (!settings.canSendAiRequest(AppGraph.settings.current, version, AppGraph.secrets.state.value)) {
+                    null to AiSetupProblem.SETTINGS_CHANGED
+                } else check.job?.let(client::text) to check.problem
+            }
+            // Stopped, switched or closed meanwhile.
+            if (texter !== client) return@launch
+            texter = null
+            textRunning = false
+            when (reply) {
+                null -> note = StripNote(getString(problem?.resource ?: R.string.ai_ui_not_configured), warn = true)
+                is TextReply.Text -> {
+                    result = reply.text
+                    // The words stay to show what was asked; selected, so the next instruction replaces them.
+                    if (prompt.text == words) prompt = TextFieldValue(words, TextRange(0, words.length))
+                }
+                is TextReply.Failed -> note = StripNote(reply.error.localized(resources), warn = true)
+            }
+        }
+    }
+
+    private fun stopText() {
+        texter?.cancel()
+        texter = null
+        textRunning = false
+    }
+
+    /** Insert or Replace: the keyboard puts the answer into the app's field once it is back, and the window closes. */
+    private fun useResult(host: AiComposerHost) {
+        if (submitted || textRunning) return
+        val text = result ?: return
+        val problem = host.deliverText(text, action, session)
+        if (problem != null) {
+            note = StripNote(problem, warn = true)
+            return
+        }
+        submitted = true
+        if (AppGraph.settings.current.vibrateOnKeyPress) ViewCompat.performHapticFeedback(window.decorView, HapticFeedbackConstantsCompat.CONFIRM)
+        finish()
+    }
+
+    private fun copyResult() {
+        val text = result ?: return
+        val copied = try {
+            getSystemService(android.content.ClipboardManager::class.java)
+                ?.setPrimaryClip(android.content.ClipData.newPlainText("Lowkey AI", text)) != null
+        } catch (_: RuntimeException) {
+            false
+        }
+        note = StripNote(getString(if (copied) R.string.ai_copied else R.string.ai_copy_failed), warn = !copied)
+    }
+
     private fun stopImproving() {
         improver?.cancel()
         improver = null
@@ -375,7 +570,8 @@ class AiPromptActivity : ComponentActivity() {
 
     override fun onDestroy() {
         stopImproving()
-        AiComposerLink.host?.promptState(prompt.text.isBlank(), false, session)
+        stopText()
+        AiComposerLink.host?.promptState(prompt.text.isBlank(), false, action, session)
         // Closed without Create (✕, Back, a tap outside, Home): the words come back next time.
         if (isFinishing && !submitted) AiComposerLink.host?.composerClosed(prompt.text, session)
         super.onDestroy()
@@ -384,12 +580,19 @@ class AiPromptActivity : ComponentActivity() {
     companion object {
         private const val EXTRA_PROMPT = "prompt"
         private const val EXTRA_SESSION = "session"
+        private const val EXTRA_ACTION = "action"
+        /** How long after the window takes the focus a keyboard hide counts as the app's, not Back. */
+        private const val APP_HIDE_GRACE_MS = 1_000L
 
-        /** Opens the window from the keyboard (its own task), with [prompt] already typed, for prompt [session]. */
-        fun intent(context: Context, prompt: String, session: Int): Intent =
+        /**
+         * Opens the window from the keyboard (its own task), with [prompt] already typed, for prompt [session],
+         * on [action]'s chip.
+         */
+        fun intent(context: Context, prompt: String, session: Int, action: AiAction = AiAction.CREATE_IMAGE): Intent =
             Intent(context, AiPromptActivity::class.java)
                 .putExtra(EXTRA_PROMPT, prompt)
                 .putExtra(EXTRA_SESSION, session)
+                .putExtra(EXTRA_ACTION, action.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
     }
 }

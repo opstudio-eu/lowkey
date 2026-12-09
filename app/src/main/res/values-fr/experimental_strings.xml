@@ -1,7 +1,7 @@
 <resources>
     <string name="experimental_intro">Ces fonctions sont en cours d’essai. Elles pourront évoluer ou disparaître dans une prochaine version.</string>
     <string name="experimental_keyboard">IA sur le clavier</string>
-    <string name="experimental_keyboard_detail">Ajoute un menu IA (✨) à la barre supérieure. Les images générées sont placées dans le presse-papiers.</string>
+    <string name="experimental_keyboard_detail">Ajoute ✨ pour créer des images, lire du texte dans des images et réécrire votre texte.</string>
     <string name="experimental_service">Service d’IA</string>
     <string name="experimental_provider_openai">Votre clé d’API OpenAI est utilisée directement depuis ce téléphone</string>
     <string name="experimental_server_own">Votre propre serveur</string>
@@ -24,13 +24,13 @@
     <string name="experimental_server_default">Valeur par défaut du serveur</string>
     <string name="experimental_model_placeholder">Laisser vide pour utiliser le modèle par défaut du serveur</string>
     <string name="experimental_model_help">Transmis comme paramètre de modèle si votre serveur en a besoin.</string>
-    <string name="experimental_text_model_help">Reformule votre demande quand vous touchez Améliorer. Transmis comme paramètre de modèle si votre serveur en a besoin.</string>
+    <string name="experimental_text_model_help">Utilisé pour Améliorer, Lire le texte et Réécrire. La lecture nécessite un modèle qui accepte les images.</string>
     <string name="experimental_quality">Qualité de l’image</string>
     <string name="experimental_gallery">Enregistrer dans la galerie</string>
     <string name="experimental_gallery_detail">Enregistre aussi les images créées dans Pictures/Lowkey. Sinon, elles suivent la durée de conservation de l’historique du presse-papiers.</string>
     <string name="experimental_gallery_version">Nécessite Android 10 ou une version ultérieure</string>
     <string name="experimental_sent">Données envoyées</string>
-    <string name="experimental_sent_detail">Créer envoie votre demande et les images jointes au service choisi. Améliorer envoie votre demande et le nombre d’images. Les clés et jetons sont chiffrés sur ce téléphone et ne figurent jamais dans les sauvegardes.</string>
+    <string name="experimental_sent_detail">Créer et Lire envoient vos consignes et les images jointes au service choisi. Améliorer envoie votre demande et le nombre d’images. Réécrire envoie votre consigne et la sélection, le champ entier ou la suggestion affichée. Les clés et jetons sont chiffrés sur ce téléphone et exclus des sauvegardes.</string>
     <string name="experimental_api_detail">Pour un serveur compatible : la création utilise POST /v1/images/generations (JSON), la retouche POST /v1/images/edits (multipart) et la reformulation POST /v1/chat/completions. La réponse image contient data[0].b64_json ou une adresse HTTPS dans data[0].url ; la reformulation renvoie choices[0].message.content.</string>
     <string name="experimental_not_set">Non renseigné</string>
     <string name="experimental_none">Aucun</string>

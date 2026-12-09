@@ -10,6 +10,8 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
+import com.rheerkens.androidkeyboard.ai.FieldText
+import com.rheerkens.androidkeyboard.ai.insertionText
 import com.rheerkens.androidkeyboard.keyboard.BackspaceScrub
 import com.rheerkens.androidkeyboard.keyboard.NumberPad
 import com.rheerkens.androidkeyboard.keyboard.ui.EditAction
@@ -210,6 +212,68 @@ class EditorBridge(private val connection: () -> InputConnection?) {
                 val pair = before.length == 2 && Character.isSurrogatePair(before[0], before[1])
                 c.deleteSurroundingText(if (pair) 2 else 1, 0)
             }
+        }
+    }
+
+    /**
+     * Prefer a single snapshot of the selection. If the editor reports a selection but withholds
+     * its contents, never offer the surrounding (unselected) text to Rewrite instead.
+     */
+    fun fieldText(lastStart: Int, lastEnd: Int): FieldText? {
+        val c = ic ?: return null
+        val snapshot = c.getExtractedText(ExtractedTextRequest(), 0)
+            ?.takeIf { it.selectionStart >= 0 && it.selectionEnd >= 0 }
+        val (a, b) = snapshot?.let {
+            val from = minOf(it.selectionStart, it.selectionEnd)
+            val to = maxOf(it.selectionStart, it.selectionEnd)
+            val text = it.text
+            if (from != to && text != null && to <= text.length) {
+                return FieldText(text.subSequence(from, to).toString(), it.startOffset + from, hasSelection = true)
+            }
+            (it.startOffset + from) to (it.startOffset + to)
+        } ?: (minOf(lastStart, lastEnd) to maxOf(lastStart, lastEnd))
+        val selected = c.getSelectedText(0)
+        if ((selected?.length ?: 0) != b - a) return null
+        if (a != b) return FieldText.of(null, selected, null, a)
+        // A cached caret may predate a selection. Null selected text alone doesn't rule one out.
+        if (snapshot == null || snapshot.startOffset != 0) return null
+        val before = c.getTextBeforeCursor(FieldText.READ_LIMIT, 0) ?: return null
+        val after = c.getTextAfterCursor(FieldText.READ_LIMIT, 0) ?: return null
+        val field = FieldText.of(before, null, after, a) ?: return null
+        if (snapshot.text != null && snapshot.text.toString() != field.source) return null
+        return field
+    }
+
+    /** Read text offers Insert, so it must never commit over highlighted words. */
+    fun insertAtCursor(target: Target, text: String): Boolean {
+        if (!isCurrent(target)) return false
+        target.connection.finishComposingText()
+        val (start, end) = currentSelection() ?: return false
+        if (start != end || hasSelection()) return false
+        return pasteText(target, insertionText(text, textBeforeCursor(1)))
+    }
+
+    /**
+     * Replaces [expected], from [start] to [end] (the editor's positions), with [text], only if the editor
+     * has [expected] there, and with [whole], nothing else: a field that changed, or that gave less text
+     * than it has, is left alone. It checks the editor's own text first, as some editors (Chrome) apply a
+     * new selection only later.
+     */
+    fun replaceRange(target: Target, start: Int, end: Int, expected: String, text: String, whole: Boolean = false): Boolean {
+        if (!isCurrent(target)) return false
+        val c = target.connection
+        c.finishComposingText()
+        val extracted = c.getExtractedText(ExtractedTextRequest(), 0) ?: return false
+        val all = extracted.text?.toString() ?: return false
+        val from = start - extracted.startOffset
+        val to = end - extracted.startOffset
+        if (from < 0 || to > all.length || from > to || all.substring(from, to) != expected) return false
+        if (whole && (extracted.startOffset != 0 || all != expected)) return false
+        c.beginBatchEdit()
+        return try {
+            c.setSelection(start, end) && c.commitText(text, 1)
+        } finally {
+            c.endBatchEdit()
         }
     }
 
