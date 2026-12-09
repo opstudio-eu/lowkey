@@ -7,6 +7,8 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,8 +37,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -47,6 +51,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rheerkens.androidkeyboard.AppGraph
+import com.rheerkens.androidkeyboard.backup.BackupContents
+import com.rheerkens.androidkeyboard.backup.BackupReadException
+import com.rheerkens.androidkeyboard.backup.BackupReadFailure
 import kotlinx.coroutines.launch
 import com.rheerkens.androidkeyboard.BuildConfig
 import com.rheerkens.androidkeyboard.clipboard.PhotoAccess
@@ -80,6 +87,7 @@ fun SettingsScreen(
     navigate: (Destination) -> Unit,
     resizeKeyboard: () -> Unit = {},
     search: SettingsSearch? = null,
+    testAnchor: FocusReturnAnchor? = null,
 ) {
     val s by AppGraph.settings.settings.collectAsStateWithLifecycle()
     val models by AppGraph.models.state.collectAsStateWithLifecycle()
@@ -97,7 +105,7 @@ fun SettingsScreen(
                 if (search != null && search.query.isNotBlank()) searchResults(search)
                 else topPage(s, models, photosGranted, keyboardTheme.enabled, navigate)
             }
-            SettingsFocus.KEYBOARD -> keyboardPage(s, update, navigate, resizeKeyboard)
+            SettingsFocus.KEYBOARD -> keyboardPage(s, update, navigate, resizeKeyboard, testAnchor)
             SettingsFocus.VOICE -> voicePage(s, models, update, navigate)
             SettingsFocus.CLIPBOARD -> {
                 item {
@@ -309,7 +317,9 @@ private fun LazyListScope.topPage(
     item(key = "experimental") {
         val label = stringResource(R.string.page_settings_experimental)
         SettingsGroup(label) {
-            val summary = if (s.aiKeyboard) stringResource(R.string.settings_ai_on, s.aiService.label)
+            val service = if (s.aiService == com.rheerkens.androidkeyboard.ai.AiService.OPENAI) s.aiService.label
+                else stringResource(R.string.experimental_server_own)
+            val summary = if (s.aiKeyboard) stringResource(R.string.settings_ai_on, service)
                 else stringResource(R.string.settings_ai_off)
             LinkRow(label, summary) { navigate(Destination.SETTINGS_EXPERIMENTAL) }
         }
@@ -335,7 +345,8 @@ private fun LazyListScope.topPage(
 }
 
 /** Everything about typing on the keys, on one page: what you change most comes first. */
-private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (Destination) -> Unit, resizeKeyboard: () -> Unit) {
+private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (Destination) -> Unit,
+    resizeKeyboard: () -> Unit, testAnchor: FocusReturnAnchor?) {
     item {
         SettingsGroup(stringResource(R.string.settings_typing)) {
             SwitchRow(
@@ -410,7 +421,7 @@ private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (D
         SettingsGroup(stringResource(R.string.settings_geometry)) {
             LinkRow(
                 stringResource(R.string.settings_resize), stringResource(R.string.settings_resize_hint),
-                highlightTitle = "Resize and move", onClick = resizeKeyboard,
+                highlightTitle = "Resize and move", focusAnchor = testAnchor, onClick = resizeKeyboard,
             )
             SwitchRow(
                 stringResource(R.string.settings_split), s.placement.automaticSplit,
@@ -442,6 +453,9 @@ private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (D
                 subtitle = stringResource(R.string.settings_show_physical_hint),
                 highlightTitle = "Show with a physical keyboard",
             )
+            Text(stringResource(R.string.settings_physical_shortcuts),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -524,6 +538,12 @@ private fun LazyListScope.voicePage(s: Settings, models: ModelStoreState, update
                 { v -> update { it.copy(autoStop = v) } },
                 detail = { if (it == AutoStop.OFF) manualStop else timedStop },
                 highlightTitle = "Stop after silence",
+            )
+            SwitchRow(
+                stringResource(R.string.voice_recovery_no_limit), s.keepDictationRecovery,
+                { v -> update { it.copy(keepDictationRecovery = v) } },
+                subtitle = stringResource(R.string.voice_recovery_no_limit_hint),
+                highlightTitle = "Dictation recovery without a time limit",
             )
         }
     }
@@ -617,37 +637,121 @@ internal fun VoiceLanguage(
 @Composable
 private fun BackupSettings() {
     val context = LocalContext.current
+    val readFailed = stringResource(R.string.backup_read_failed)
+    val readErrors = BackupReadFailure.entries.associateWith { reason ->
+        stringResource(when (reason) {
+            BackupReadFailure.NOT_BACKUP -> R.string.backup_not_format
+            BackupReadFailure.TOO_LARGE -> R.string.backup_too_large
+            BackupReadFailure.NEWER_VERSION -> R.string.backup_newer_version
+        })
+    }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var message by rememberSaveable { mutableStateOf<String?>(null) }
+    // Keep only the URI in saved state, not the backup contents. A recreated screen must review
+    // the new read before it can apply exactly that object.
+    var pendingUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var pending by remember { mutableStateOf<BackupContents?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    val importAnchor = remember { FocusReturnAnchor() }
+    val resultAnchor = remember { FocusReturnAnchor() }
+    var restoreImportFocus by remember { mutableStateOf(false) }
+    var focusFeedback by remember { mutableStateOf<ImportFeedback?>(null) }
     val export = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument(com.rheerkens.androidkeyboard.backup.BackupFile.MIME),
-    ) { uri -> if (uri != null) scope.launch { message = AppGraph.exportBackup(context, uri) } }
+    ) { uri -> if (uri != null) scope.launch {
+        focusFeedback = null
+        message = AppGraph.exportBackup(context, uri)
+    } }
     val import = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
-    ) { uri -> if (uri != null) scope.launch { message = AppGraph.importBackup(context, uri) } }
+    ) { uri -> if (uri != null) pendingUri = uri.toString() }
+    LaunchedEffect(pendingUri) {
+        val uri = pendingUri ?: return@LaunchedEffect
+        busy = true
+        focusFeedback = null
+        message = null
+        try {
+            AppGraph.readBackup(context, android.net.Uri.parse(uri)).fold(
+                onSuccess = { pending = it },
+                onFailure = { problem ->
+                    pendingUri = null
+                    message = (problem as? BackupReadException)?.let { readErrors[it.reason] } ?: readFailed
+                    focusFeedback = ImportFeedback.READ_ERROR
+                    restoreImportFocus = true
+                },
+            )
+        } finally { busy = false }
+    }
+    LaunchedEffect(restoreImportFocus, busy, pending, focusFeedback) {
+        if (restoreImportFocus && !busy && pending == null) {
+            // A focus announcement of the import button can interrupt a separate live result.
+            // After a read error or confirmation, let TalkBack read the visible feedback.
+            // Keyboard focus returns to Import to allow starting another action.
+            // DocumentsUI returns before TalkBack finishes placing its initial focus in our window.
+            // Request focus only after the window settles so that default focus cannot override it.
+            val settle = if (focusFeedback == ImportFeedback.READ_ERROR) 1000L else 0L
+            if (focusFeedback == null || !resultAnchor.restore(accessibilityOnly = true, windowSettleMillis = settle)) {
+                importAnchor.restore()
+            }
+            restoreImportFocus = false
+        }
+    }
+    fun closeReview() { pending = null; pendingUri = null; restoreImportFocus = true }
     SettingsGroup(stringResource(R.string.settings_backup)) {
         ActionRow(stringResource(R.string.settings_export), highlightTitle = "Export words and settings") { export.launch(com.rheerkens.androidkeyboard.backup.BackupFile.NAME) }
-        ActionRow(stringResource(R.string.settings_import), highlightTitle = "Import words and settings") { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-        Text(
-            message ?: stringResource(R.string.settings_backup_info),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        ActionRow(stringResource(R.string.settings_import), highlightTitle = "Import words and settings",
+            enabled = !busy, focusAnchor = importAnchor) {
+            import.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
+        }
+        val feedback = message ?: stringResource(R.string.settings_backup_info)
+        FocusReturnAction(resultAnchor.takeIf { focusFeedback != null }, feedback, Modifier.fillMaxWidth()) { target ->
+            Text(feedback, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = target.padding(horizontal = 16.dp, vertical = 8.dp).then(
+                    if (focusFeedback != null) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                ))
+        }
+    }
+    pending?.let { backup ->
+        AlertDialog(
+            onDismissRequest = ::closeReview,
+            title = { Text(stringResource(R.string.backup_review_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    val words = pluralStringResource(R.plurals.dictionary_words, backup.terms.size, backup.terms.size)
+                    val rules = pluralStringResource(R.plurals.backup_speech_rules, backup.rules.size, backup.rules.size)
+                    Text(stringResource(R.string.backup_review_counts, words, rules))
+                    if (backup.settings.isNotEmpty()) Text(stringResource(R.string.backup_review_replace))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    busy = true
+                    closeReview()
+                    scope.launch {
+                        message = null
+                        try {
+                            message = AppGraph.applyBackup(context, backup)
+                            focusFeedback = ImportFeedback.APPLIED
+                        } finally { busy = false }
+                    }
+                }) { Text(stringResource(R.string.backup_review_confirm)) }
+            },
+            dismissButton = { TextButton(::closeReview) { Text(stringResource(R.string.ui_cancel)) } },
         )
     }
 }
 
+private enum class ImportFeedback { READ_ERROR, APPLIED }
+
 /** A row that runs a command (it doesn't open a page), so it has no chevron. */
 @Composable
-private fun ActionRow(title: String, highlightTitle: String = title, onClick: () -> Unit) {
-    Text(
-        title,
-        style = MaterialTheme.typography.bodyLarge,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = settingHighlight(highlightTitle)
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    )
+private fun ActionRow(title: String, highlightTitle: String = title, enabled: Boolean = true,
+    focusAnchor: FocusReturnAnchor? = null, onClick: () -> Unit) {
+    FocusReturnAction(focusAnchor, title, settingHighlight(highlightTitle).fillMaxWidth().heightIn(min = 48.dp),
+        enabled, onClick) { target ->
+        Text(title, style = MaterialTheme.typography.bodyLarge,
+            color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = target.padding(horizontal = 16.dp, vertical = 14.dp))
+    }
 }

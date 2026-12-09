@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.ai
 
+import com.rheerkens.androidkeyboard.R
+
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -8,7 +10,7 @@ import org.json.JSONObject
 sealed interface PromptReply {
     data class Text(val prompt: String) : PromptReply
     /** [refused]: the API key or token was turned down (401). */
-    data class Failed(val message: String, val refused: Boolean = false) : PromptReply
+    data class Failed(val message: String, val refused: Boolean = false, val presentation: AiReplyError = AiReplyError()) : PromptReply
 }
 
 /**
@@ -61,7 +63,7 @@ object PromptApi {
         val json = try { JSONObject(body) } catch (_: JSONException) { null }
         if (code !in 200..299) {
             return PromptReply.Failed(AiConnection.errorMessage(code, json?.optJSONObject("error")?.opt("message") as? String),
-                refused = code == 401)
+                refused = code == 401, presentation = AiReplyError.http(code))
         }
         val message = json?.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")
         val text = when (val content = message?.opt("content")) {
@@ -71,7 +73,7 @@ object PromptApi {
             else -> null
         }
         val prompt = text?.let(::clean)?.takeIf { it.isNotEmpty() }
-            ?: return PromptReply.Failed("The AI service sent no prompt")
+            ?: return PromptReply.Failed("The AI service sent no prompt", presentation = AiReplyError(R.string.ai_ui_prompt_missing))
         return PromptReply.Text(prompt)
     }
 

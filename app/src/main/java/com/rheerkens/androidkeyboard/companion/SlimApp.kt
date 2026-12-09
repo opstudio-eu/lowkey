@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
@@ -44,6 +46,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -59,6 +62,10 @@ import com.rheerkens.androidkeyboard.companion.theme.applyThemeToWindow
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.delay
 
+// A short window must give the remaining height to the scrolling page, not fixed chrome.
+internal fun shouldCompactCompanionForIme(heightDp: Int, imeHeightDp: Float): Boolean =
+    imeHeightDp > 0f && heightDp - imeHeightDp < 220f
+
 /** Native companion shell. Stored preference keys and IME destinations remain unchanged. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +79,8 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     val pages = rememberSaveableStateHolder()
     var pagesEpoch by rememberSaveable { mutableIntStateOf(0) }
     var testOpen by rememberSaveable { mutableStateOf(false) }
+    val testAnchor = remember(current) { FocusReturnAnchor() }
+    var restoreTestFocus by remember(current) { mutableStateOf(false) }
     var resizeKeyboard by rememberSaveable { mutableStateOf(false) }
     var testDraft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     var setupSkipped by rememberSaveable { mutableStateOf(false) }
@@ -94,8 +103,13 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     val keyboard = LocalSoftwareKeyboardController.current
     val dark = MaterialTheme.colorScheme.isDark
     val home = current == Destination.HOME
-    val fontScale = LocalDensity.current.fontScale
-    val screenWidth = LocalConfiguration.current.screenWidthDp
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val fontScale = density.fontScale
+    val screenWidth = configuration.screenWidthDp
+    val imeHeight = WindowInsets.ime.getBottom(density) / density.density
+    val keyboardVisible = imeHeight > 0f
+    val compactForIme = shouldCompactCompanionForIme(configuration.screenHeightDp, imeHeight)
     val activity = LocalActivity.current as? androidx.activity.ComponentActivity
 
     LaunchedEffect(activity, dark, home) {
@@ -109,16 +123,23 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
         lastAnimatedPage = pageKey
         if (pageEntry.value < 1f) pageEntry.animateTo(1f, tween(210, easing = LinearOutSlowInEasing))
     }
-    fun closeTest() {
+    LaunchedEffect(testOpen, restoreTestFocus, testAnchor) {
+        if (!testOpen && restoreTestFocus) {
+            testAnchor.restore()
+            restoreTestFocus = false
+        }
+    }
+    fun closeTest(restoreFocus: Boolean = true) {
         focus.clearFocus(force = true)
         keyboard?.hide()
         testOpen = false
+        restoreTestFocus = restoreFocus
     }
     fun openTest() { focus.clearFocus(force = true); resizeKeyboard = false; testOpen = true }
     fun openResize() { focus.clearFocus(force = true); resizeKeyboard = true; testOpen = true }
     /** [fresh]: a tab was tapped, which starts its page afresh (scrolled to the top, search cleared). */
     fun applyRoute(route: List<String>, fresh: Boolean = false) {
-        if (testOpen) closeTest()
+        if (testOpen) closeTest(restoreFocus = false)
         highlighter.clear()
         val open = stack.map { it.name }
         if (fresh) {
@@ -196,14 +217,16 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
                 topBar = {
                     val backLabel = if (stack.size > 1) stringResource(R.string.page_back_to, stack[stack.lastIndex - 1].localizedTitle()) else null
                     // A tab's own page keeps the logo; a page inside it gets a slim bar with its name.
-                    if (current.isTab) {
+                    if (compactForIme) {
+                        Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.Deep))
+                    } else if (current.isTab) {
                         if (!home) CompactLowkeyHeader(backLabel, ::back)
                     } else {
                         PageHeader(currentTitle, backLabel, ::back)
                     }
                 },
                 bottomBar = {
-                    Column(Modifier.navigationBarsPadding()) {
+                    if (!keyboardVisible) Column(Modifier.navigationBarsPadding()) {
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         // Give full labels room at large system text sizes instead of splitting words.
                         val rows = if (fontScale >= 1.5f && screenWidth < 600) tabs.chunked(2) else listOf(tabs)
@@ -227,34 +250,34 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
                     }
                 },
             ) { padding ->
-                // The bars are padded for here, so a page that makes room for the keyboard
-                // (imePadding) adds only what the keyboard covers above the bottom bar.
-                Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize().clipToBounds()) {
+                // Consume scaffold padding before IME padding so nested editing pages can use
+                // their own insets without adding the same space twice.
+                Box(Modifier.padding(padding).consumeWindowInsets(padding).imePadding().fillMaxSize().clipToBounds()) {
                     // Home owns its header inside the page. Keep dark paint under the system icons
                     // even while that header is moving and partially transparent.
                     if (home) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Brand.Deep))
-                    Column(Modifier.fillMaxSize().graphicsLayer {
+                    Column(Modifier.fillMaxSize().semantics { paneTitle = currentTitle }.graphicsLayer {
                         val remaining = 1f - pageEntry.value
                         alpha = 1f - .22f * remaining
                         translationY = 8.dp.toPx() * remaining
                     }) {
                         // Voice names itself (Set up voice, Voice is ready); a page inside a tab is named in its bar.
-                        if (current == Destination.DICTIONARY || current == Destination.SETTINGS) Text(
+                        if (!compactForIme && (current == Destination.DICTIONARY || current == Destination.SETTINGS)) Text(
                             currentTitle, style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
                         )
                         val modifier = Modifier.weight(1f).fillMaxSize()
                         CompositionLocalProvider(LocalSettingHighlighter provides highlighter) {
                             pages.SaveableStateProvider("$pagesEpoch:${current.name}") { when (current) {
-                                Destination.HOME -> HomeScreen(modifier, ::navigate, ::openTest, ime)
-                                Destination.MODELS -> ModelsScreen(modifier, ::navigate, ::openTest)
+                                Destination.HOME -> HomeScreen(modifier, ::navigate, ::openTest, ime, testAnchor)
+                                Destination.MODELS -> ModelsScreen(modifier, ::navigate, ::openTest, testAnchor)
                                 Destination.DICTIONARY -> DictionaryScreen(modifier)
                                 Destination.SETTINGS -> SettingsScreen(
                                     modifier, SettingsFocus.TOP, ::navigate, ::openResize,
                                     search = SettingsSearch(settingsQuery, { settingsQuery = it }, ::openSetting),
                                 )
                                 Destination.SETTINGS_VOICE -> SettingsScreen(modifier, SettingsFocus.VOICE, ::navigate, ::openResize)
-                                Destination.SETTINGS_KEYBOARD -> SettingsScreen(modifier, SettingsFocus.KEYBOARD, ::navigate, ::openResize)
+                                Destination.SETTINGS_KEYBOARD -> SettingsScreen(modifier, SettingsFocus.KEYBOARD, ::navigate, ::openResize, testAnchor = testAnchor)
                                 Destination.SETTINGS_CLIPBOARD -> SettingsScreen(modifier, SettingsFocus.CLIPBOARD, ::navigate)
                                 Destination.SETTINGS_APPEARANCE -> SettingsScreen(modifier, SettingsFocus.APPEARANCE, ::navigate)
                                 Destination.TRY_IT -> TryItScreen(modifier)
@@ -271,7 +294,7 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
             }
         }
     }
-    if (testOpen) KeyboardTestSheet(testDraft, { testDraft = it }, ::closeTest,
+    if (testOpen) KeyboardTestSheet(testDraft, { testDraft = it }, { closeTest() },
         onSetupVoice = { navigate(Destination.MODELS) }, resizeKeyboard = resizeKeyboard)
     pendingRoute?.let { route ->
         DiscardThemeChangesDialog(

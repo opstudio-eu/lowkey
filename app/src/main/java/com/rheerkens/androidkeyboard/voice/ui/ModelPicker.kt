@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.voice.ui
 
+import com.rheerkens.androidkeyboard.models.TransferFailure
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rheerkens.androidkeyboard.keyboard.ui.KeyboardActions
 import com.rheerkens.androidkeyboard.keyboard.ui.LocalKeyboardColors
+import com.rheerkens.androidkeyboard.keyboard.ui.LocalKeyboardTextMetrics
 import com.rheerkens.androidkeyboard.keyboard.ui.PressTarget
 import com.rheerkens.androidkeyboard.models.ModelCatalog
 import com.rheerkens.androidkeyboard.models.ModelInfo
@@ -85,7 +88,7 @@ fun ModelPicker(models: ModelStoreState, height: Dp, actions: KeyboardActions) {
                 }
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.popupBorder))
-            Row(Modifier.fillMaxWidth().height(48.dp)) {
+            Row(Modifier.fillMaxWidth().height(LocalKeyboardTextMetrics.current.voiceControls.dp)) {
                 FooterAction(stringResource(R.string.picker_manage), SlimIcons.Models, Modifier.weight(1f), actions::onOpenModels)
                 Box(Modifier.width(1.dp).fillMaxHeight().padding(vertical = 10.dp).background(c.popupBorder))
                 FooterAction(stringResource(R.string.picker_voice_settings), SlimIcons.Settings, Modifier.weight(1f), actions::onOpenVoiceSettings)
@@ -125,7 +128,7 @@ private fun InstalledRow(m: ModelInfo, active: Boolean, actions: KeyboardActions
 }
 
 @Composable
-private fun AvailableRow(m: ModelInfo, progress: Float?, error: String?, actions: KeyboardActions) {
+private fun AvailableRow(m: ModelInfo, progress: Float?, error: TransferFailure?, actions: KeyboardActions) {
     val c = LocalKeyboardColors.current
     PickerRow(
         when {
@@ -185,7 +188,7 @@ private fun PickerRow(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val c = LocalKeyboardColors.current
-    PressTarget(description, Modifier.fillMaxWidth().height(48.dp), onTap = onTap) { pressed ->
+    PressTarget(description, Modifier.fillMaxWidth().height(LocalKeyboardTextMetrics.current.voiceControls.dp), onTap = onTap) { pressed ->
         Row(
             Modifier
                 .fillMaxSize()

@@ -66,6 +66,7 @@ sealed interface VoiceState {
         val text: String,
         val stoppedAtMs: Long,
         val backlogSeconds: Float = 0f,
+        val allowContinuousRestart: Boolean = true,
     ) : VoiceState
     data object NoModel : VoiceState
     data object NoPermission : VoiceState
@@ -140,6 +141,8 @@ class VoiceSessionController(
     private val onSessionFinished: (VoiceSessionRecord) -> Unit = {},
     /** After a final result, with the session already idle. Never called on explicit cancel. */
     private val onDictationCompleted: (VoiceOutcome) -> Unit = {},
+    /** Null disables expiry; recovery still ends at insertion, discard or the next dictation. */
+    private val recoveryTimeoutMs: () -> Long? = { 60_000L },
 ) {
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle())
     val state: StateFlow<VoiceState> = _state.asStateFlow()
@@ -205,11 +208,17 @@ class VoiceSessionController(
     }
 
     /** Moves Listening → Finalizing once. Returns false (no-op) in any other state. */
-    fun stop(): Boolean {
-        val s = _state.value as? VoiceState.Listening ?: return false
+    fun stop(allowContinuousRestart: Boolean = true): Boolean {
+        val s = _state.value
+        if (s !is VoiceState.Listening) {
+            if (s is VoiceState.Finalizing && !allowContinuousRestart) {
+                _state.value = s.copy(allowContinuousRestart = false)
+            }
+            return false
+        }
         silenceJob?.cancel()
         transitions += "finalizing"
-        _state.value = VoiceState.Finalizing(s.sessionId, s.text, clock(), s.backlogSeconds)
+        _state.value = VoiceState.Finalizing(s.sessionId, s.text, clock(), s.backlogSeconds, allowContinuousRestart)
         engine.stop(s.sessionId)
         return true
     }
@@ -236,8 +245,9 @@ class VoiceSessionController(
         dismissRecovery()
         recoveryText = text
         _canRecover.value = true
+        val timeout = recoveryTimeoutMs()?.coerceIn(60_000L, 600_000L) ?: return
         recoveryExpiry = scope.launch {
-            delay(60_000)
+            delay(timeout)
             recoveryText = null
             _canRecover.value = false
             recoveryExpiry = null
@@ -374,7 +384,8 @@ class VoiceSessionController(
         }
         _state.value = VoiceState.Idle(outcome)
         onDictationCompleted(outcome)
-        if (cfg.continuous && outcome !is VoiceOutcome.Recoverable && !detached) start()
+        if (cfg.continuous && (s as? VoiceState.Finalizing)?.allowContinuousRestart != false &&
+            outcome !is VoiceOutcome.Recoverable && !detached) start()
     }
 
     /**

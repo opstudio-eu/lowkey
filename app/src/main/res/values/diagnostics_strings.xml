@@ -1,0 +1,50 @@
+<resources>
+    <string name="diagnostics_title">Diagnostics</string>
+    <string name="diagnostics_none">No crashes recorded. Details stay on this phone until you copy them.</string>
+    <string name="diagnostics_crashes">Crash reports</string>
+    <string name="diagnostics_no_reports">None recorded.</string>
+    <string name="diagnostics_copied">Report copied</string>
+    <string name="diagnostics_copy">Copy crash report</string>
+    <string name="diagnostics_latest">Latest: %1$s</string>
+    <string name="diagnostics_engine">Speech engine: %1$s</string>
+    <string name="diagnostics_clear_crashes">Clear crash reports</string>
+    <string name="diagnostics_voice_sessions">Voice sessions</string>
+    <string name="diagnostics_no_sessions">None yet. Dictate on the keyboard and each session appears here.</string>
+    <string name="diagnostics_session_summary">Steps, word counts and timing</string>
+    <string name="diagnostics_session_id">Session #%1$d</string>
+    <string name="diagnostics_latency">Finalization: %1$s s</string>
+    <string name="diagnostics_clear_sessions">Clear session log</string>
+    <string name="diagnostics_developer">Developer</string>
+    <string name="diagnostics_audio_input">Dictation audio</string>
+    <string name="diagnostics_test_audio">Test clips (debug)</string>
+    <string name="diagnostics_debug_subtitle">Debug builds can replay bundled test clips instead of the microphone.</string>
+    <string name="diagnostics_technical_log">Technical log (English)</string>
+    <plurals name="diagnostics_crash_count">
+        <item quantity="one">Lowkey recorded %1$d crash. Copy the report to include it in a bug report.</item>
+        <item quantity="other">Lowkey recorded %1$d crashes. Copy the report to include it in a bug report.</item>
+    </plurals>
+    <plurals name="diagnostics_show_reports">
+        <item quantity="one">Show %1$d report</item>
+        <item quantity="other">Show %1$d reports</item>
+    </plurals>
+    <plurals name="diagnostics_show_sessions">
+        <item quantity="one">Show %1$d session</item>
+        <item quantity="other">Show %1$d sessions</item>
+    </plurals>
+    <plurals name="diagnostics_words_left">
+        <item quantity="one">%1$d word left in the field</item>
+        <item quantity="other">%1$d words left in the field</item>
+    </plurals>
+    <plurals name="diagnostics_words_discarded">
+        <item quantity="one">%1$d word discarded</item>
+        <item quantity="other">%1$d words discarded</item>
+    </plurals>
+    <plurals name="diagnostics_words_inserted">
+        <item quantity="one">%1$d word inserted</item>
+        <item quantity="other">%1$d words inserted</item>
+    </plurals>
+    <plurals name="diagnostics_test_audio_count">
+        <item quantity="one">Plays %1$d bundled clip instead of the microphone, for emulators and demos.</item>
+        <item quantity="other">Plays %1$d bundled clips in turn instead of the microphone, for emulators and demos.</item>
+    </plurals>
+</resources>

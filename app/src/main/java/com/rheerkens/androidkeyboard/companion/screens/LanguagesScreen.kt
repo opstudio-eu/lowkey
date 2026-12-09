@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.models.label
+
 import com.rheerkens.androidkeyboard.settings.BottomKey
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
@@ -338,10 +340,11 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
         }
         error?.let {
             Text(
-                stringResource(R.string.voice_download_failed, it),
+                stringResource(R.string.voice_download_failed, it.label()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         if (progress != null) {

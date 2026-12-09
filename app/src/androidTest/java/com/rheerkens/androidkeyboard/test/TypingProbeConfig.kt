@@ -11,6 +11,16 @@ import kotlinx.coroutines.launch
 
 /** Make performance comparisons independent of the preview's saved preferences. */
 object TypingProbeConfig {
+    @JvmStatic fun addPreviewTerms(first: String, second: String) {
+        AppGraph.dictionary.addTerm(first)
+        AppGraph.dictionary.addTerm(second)
+    }
+
+    @JvmStatic fun removePreviewTerms(first: String, second: String) {
+        AppGraph.dictionary.state.value.terms.filter { it.text == first || it.text == second }
+            .forEach { AppGraph.dictionary.deleteTerm(it.id) }
+    }
+
     @JvmStatic fun configure(): Settings {
         val before = AppGraph.settings.current
         val defaults = Settings()
@@ -83,13 +93,29 @@ object TypingProbeConfig {
         val saved = kotlinx.coroutines.runBlocking { AppGraph.exportBackup(context, uri) }
         AppGraph.dictionary.state.value.terms.first { it.text == word }.let { AppGraph.dictionary.deleteTerm(it.id) }
         AppGraph.settings.update { it.copy(numberRow = !numberRow) }
-        val imported = kotlinx.coroutines.runBlocking { AppGraph.importBackup(context, uri) }
+        val pending = kotlinx.coroutines.runBlocking { AppGraph.readBackup(context, uri) }.getOrThrow()
+        check(!AppGraph.dictionary.contains(word) && AppGraph.settings.current.numberRow != numberRow) {
+            "Previewing the backup changed live data before confirmation"
+        }
+        val imported = kotlinx.coroutines.runBlocking { AppGraph.applyBackup(context, pending) }
         val wordBack = AppGraph.dictionary.contains(word)
         val settingBack = AppGraph.settings.current.numberRow == numberRow
-        val again = kotlinx.coroutines.runBlocking { AppGraph.importBackup(context, uri) }
+        val again = kotlinx.coroutines.runBlocking { AppGraph.applyBackup(context, pending) }
+        val reasonTests = listOf(
+            """{"format":"not a backup"}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NOT_BACKUP,
+            """{"format":"lowkey-backup","version":2}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NEWER_VERSION,
+            " ".repeat((4 shl 20) + 1) to com.rheerkens.androidkeyboard.backup.BackupReadFailure.TOO_LARGE,
+        )
+        for ((contents, reason) in reasonTests) {
+            file.writeText(contents)
+            val failure = kotlinx.coroutines.runBlocking { AppGraph.readBackup(context, uri) }.exceptionOrNull()
+            check(failure is com.rheerkens.androidkeyboard.backup.BackupReadException && failure.reason == reason) {
+                "Unexpected backup error for $reason: $failure"
+            }
+        }
         AppGraph.dictionary.state.value.terms.firstOrNull { it.text == word }?.let { AppGraph.dictionary.deleteTerm(it.id) }
         file.delete()
-        val report = "export: $saved | import: $imported | word back: $wordBack, setting back: $settingBack | again: $again"
+        val report = "PASS: preview changes nothing; invalid, newer and oversized files distinguished; export: $saved | import: $imported | word back: $wordBack, setting back: $settingBack | again: $again"
         check(wordBack && settingBack && again.startsWith("Added 0 words and 0 speech rules")) { report }
         return report
     }

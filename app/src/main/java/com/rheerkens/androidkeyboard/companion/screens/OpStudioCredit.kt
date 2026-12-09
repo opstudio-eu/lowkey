@@ -1,5 +1,9 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.R
+
+import androidx.compose.ui.res.stringResource
+
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
@@ -46,6 +50,7 @@ fun appVersion(context: Context): String = try {
  */
 @Composable
 fun OpStudioCredit(modifier: Modifier = Modifier) {
+    val openSite = stringResource(R.string.brand_visit)
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val version = remember { appVersion(context) }
@@ -54,18 +59,18 @@ fun OpStudioCredit(modifier: Modifier = Modifier) {
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .clickable(role = Role.Button, onClickLabel = "Visit opstudio.eu") { uri.openUri(OPSTUDIO_URL) }
+            .clickable(role = Role.Button, onClickLabel = openSite) { uri.openUri(OPSTUDIO_URL) }
             .padding(horizontal = 4.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
             painterResource(opStudioLogo(dark)),
-            contentDescription = "OpStudio logo",
+            contentDescription = null,
             modifier = Modifier.size(width = 40.dp, height = 32.dp),
         )
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text("Made by OpStudio", style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.brand_made_by), style = MaterialTheme.typography.titleSmall)
             Text(
                 "Lowkey Keyboard $version · opstudio.eu",
                 style = MaterialTheme.typography.bodySmall,

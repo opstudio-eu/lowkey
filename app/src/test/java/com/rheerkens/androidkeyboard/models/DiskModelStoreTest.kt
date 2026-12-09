@@ -109,8 +109,7 @@ class DiskModelStoreTest {
         assertTrue(st.installed.isEmpty())
         assertNull(st.activeId)
         assertTrue(st.downloads.isEmpty())
-        assertNotNull(st.errors["small"])
-        assertTrue(st.errors.getValue("small").contains("Checksum"))
+        assertEquals(TransferFailure.Kind.FILE, st.errors["small"])
     }
 
     @Test

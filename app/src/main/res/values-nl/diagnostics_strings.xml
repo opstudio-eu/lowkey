@@ -1,0 +1,50 @@
+<resources>
+    <string name="diagnostics_title">Diagnostiek</string>
+    <string name="diagnostics_none">Geen crashes vastgelegd. De details blijven op deze telefoon totdat je ze kopieert.</string>
+    <string name="diagnostics_crashes">Crashrapporten</string>
+    <string name="diagnostics_no_reports">Geen rapporten vastgelegd.</string>
+    <string name="diagnostics_copied">Rapport gekopieerd</string>
+    <string name="diagnostics_copy">Crashrapport kopiëren</string>
+    <string name="diagnostics_latest">Laatste: %1$s</string>
+    <string name="diagnostics_engine">Spraakengine: %1$s</string>
+    <string name="diagnostics_clear_crashes">Crashrapporten wissen</string>
+    <string name="diagnostics_voice_sessions">Dicteersessies</string>
+    <string name="diagnostics_no_sessions">Nog geen sessies. Dicteer via het toetsenbord om ze hier te zien.</string>
+    <string name="diagnostics_session_summary">Stappen, woordaantallen en timing</string>
+    <string name="diagnostics_session_id">Sessie nr. %1$d</string>
+    <string name="diagnostics_latency">Afronding: %1$s s</string>
+    <string name="diagnostics_clear_sessions">Sessielog wissen</string>
+    <string name="diagnostics_developer">Ontwikkelaar</string>
+    <string name="diagnostics_audio_input">Audiobron voor dicteren</string>
+    <string name="diagnostics_test_audio">Testfragmenten (debug)</string>
+    <string name="diagnostics_debug_subtitle">Debugversies kunnen meegeleverde testfragmenten afspelen in plaats van de microfoon te gebruiken.</string>
+    <string name="diagnostics_technical_log">Technisch logboek (Engels)</string>
+    <plurals name="diagnostics_crash_count">
+        <item quantity="one">Lowkey heeft %1$d crash vastgelegd. Kopieer het rapport om het bij een bugmelding te voegen.</item>
+        <item quantity="other">Lowkey heeft %1$d crashes vastgelegd. Kopieer het rapport om het bij een bugmelding te voegen.</item>
+    </plurals>
+    <plurals name="diagnostics_show_reports">
+        <item quantity="one">%1$d rapport tonen</item>
+        <item quantity="other">%1$d rapporten tonen</item>
+    </plurals>
+    <plurals name="diagnostics_show_sessions">
+        <item quantity="one">%1$d sessie tonen</item>
+        <item quantity="other">%1$d sessies tonen</item>
+    </plurals>
+    <plurals name="diagnostics_words_left">
+        <item quantity="one">%1$d woord in het veld gebleven</item>
+        <item quantity="other">%1$d woorden in het veld gebleven</item>
+    </plurals>
+    <plurals name="diagnostics_words_discarded">
+        <item quantity="one">%1$d woord verworpen</item>
+        <item quantity="other">%1$d woorden verworpen</item>
+    </plurals>
+    <plurals name="diagnostics_words_inserted">
+        <item quantity="one">%1$d woord ingevoegd</item>
+        <item quantity="other">%1$d woorden ingevoegd</item>
+    </plurals>
+    <plurals name="diagnostics_test_audio_count">
+        <item quantity="one">Speelt %1$d meegeleverd fragment af in plaats van de microfoon te gebruiken, voor emulators en demo’s.</item>
+        <item quantity="other">Speelt %1$d meegeleverde fragmenten na elkaar af in plaats van de microfoon te gebruiken, voor emulators en demo’s.</item>
+    </plurals>
+</resources>

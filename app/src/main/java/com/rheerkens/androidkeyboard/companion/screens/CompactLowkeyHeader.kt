@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import androidx.compose.ui.res.stringResource
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,7 +43,7 @@ internal fun CompactLowkeyHeader(backLabel: String?, onBack: () -> Unit) {
                 Modifier.size(if (compact) 30.dp else 38.dp, if (compact) 24.dp else 30.dp), tint = Brand.White)
             Column {
                 Text("Lowkey", style = MaterialTheme.typography.titleLarge.copy(fontSize = ((if (compact) 22 else 26) * titleScale).sp, lineHeight = ((if (compact) 24 else 28) * titleScale).sp), color = Brand.Paper)
-                if (!compact) Text("by OpStudio", fontSize = (12 * titleScale).sp, color = Brand.Paper.copy(alpha = .88f))
+                if (!compact) Text(stringResource(R.string.brand_by), fontSize = (12 * titleScale).sp, color = Brand.Paper.copy(alpha = .88f))
             }
         }
     }

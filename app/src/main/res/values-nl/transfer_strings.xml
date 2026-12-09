@@ -1,0 +1,10 @@
+<resources>
+    <string name="transfer_unknown">Kon het bestand niet downloaden. Controleer je verbinding of probeer later opnieuw.</string>
+    <string name="transfer_connection">Geen verbinding. Maak opnieuw verbinding en probeer het nog eens.</string>
+    <string name="transfer_timeout">De verbinding duurde te lang. Probeer opnieuw met een stabiele verbinding.</string>
+    <string name="transfer_remote">De server kon het bestand niet leveren (HTTP %1$d). Probeer later opnieuw.</string>
+    <string name="transfer_file">Het gedownloade bestand komt niet overeen met het verwachte bestand. Download het opnieuw.</string>
+    <string name="transfer_storage">Niet genoeg opslagruimte. Maak minstens %1$d MB vrij en probeer opnieuw.</string>
+    <string name="transfer_save">Kon het bestand niet opslaan. Controleer je opslagruimte en probeer opnieuw.</string>
+    <string name="transfer_memory">Niet genoeg geheugen om het bestand voor te bereiden. Sluit andere apps en probeer opnieuw.</string>
+</resources>

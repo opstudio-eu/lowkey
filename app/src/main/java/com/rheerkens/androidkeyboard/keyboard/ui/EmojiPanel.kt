@@ -97,11 +97,12 @@ internal fun EmojiPanel(catalog: EmojiCatalog?, recent: List<String>, height: Dp
         if (index >= 0) tabs.animateScrollToItem(maxOf(index - 2, 0))
     }
     Column(Modifier.fillMaxWidth().height(height)) {
-        Row(Modifier.fillMaxWidth().height(EMOJI_HEADER).keyboardBarSwipe(minimized = false, onToggle = actions::onCloseEmoji),
+        val textRoom = (LocalKeyboardTextMetrics.current.stripControls - 44).dp
+        Row(Modifier.fillMaxWidth().height(EMOJI_HEADER + textRoom).keyboardBarSwipe(minimized = false, onToggle = actions::onCloseEmoji),
             verticalAlignment = Alignment.CenterVertically) {
             if (variants != null) {
                 PressTarget(stringResource(R.string.ime_emoji_back_categories), Modifier.width(48.dp).fillMaxHeight(), onTap = { variants = null }) {
-                    Text("‹", color = c.keyText, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+                    Icon(SlimIcons.ChevronLeft, null, tint = c.keyText, modifier = Modifier.align(Alignment.Center).size(24.dp))
                 }
                 Text(stringResource(R.string.ime_emoji_skin_tones), color = c.keyText, fontSize = 13.sp, modifier = Modifier.weight(1f))
             } else {
@@ -138,7 +139,8 @@ internal fun EmojiPanel(catalog: EmojiCatalog?, recent: List<String>, height: Dp
         Box(Modifier.fillMaxWidth().weight(1f)) {
             // The tab's touch area is at least 48 dp tall; what of it lies above the panel's bottom
             // edge is kept clear, so the last row scrolls fully above the tab and its touch area.
-            val touchHeight = maxOf(MIN_TOUCH, LETTERS_TAB_HEIGHT + below)
+            val tabHeight = LETTERS_TAB_HEIGHT + (LocalKeyboardTextMetrics.current.stripControls - 44).dp
+            val touchHeight = maxOf(MIN_TOUCH, tabHeight + below)
             val padding = PaddingValues(start = 4.dp, end = 4.dp, bottom = touchHeight - below)
             val shown = variants
             if (catalog == null || sections.isEmpty()) {
@@ -168,7 +170,7 @@ internal fun EmojiPanel(catalog: EmojiCatalog?, recent: List<String>, height: Dp
             }
             // Unbounded, so the reach over a floating keyboard's handle never squeezes the label:
             // the tab keeps its full height above the panel's bottom edge and hangs down from there.
-            LettersTab(below, actions::onCloseEmoji, Modifier.align(Alignment.BottomStart).offset(y = below)
+            LettersTab(tabHeight, below, actions::onCloseEmoji, Modifier.align(Alignment.BottomStart).offset(y = below)
                 .wrapContentHeight(Alignment.Bottom, unbounded = true).height(touchHeight))
         }
     }
@@ -188,9 +190,10 @@ internal fun EmojiSearchBar(query: String, actions: KeyboardActions, modifier: M
         else stringResource(R.string.ime_emoji_search_query, query)
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         PressTarget(stringResource(R.string.ime_emoji_back), Modifier.width(48.dp).fillMaxHeight(), onTap = actions::onCloseEmojiSearch) {
-            Text("‹", color = c.keyText, fontSize = 30.sp, modifier = Modifier.align(Alignment.Center))
+            Icon(SlimIcons.ChevronLeft, null, tint = c.keyText, modifier = Modifier.align(Alignment.Center).size(24.dp))
         }
-        Row(Modifier.weight(1f).height(38.dp).background(c.key, RoundedCornerShape(19.dp))
+        val fieldHeight = (LocalKeyboardTextMetrics.current.stripControls - 6).dp
+        Row(Modifier.weight(1f).height(fieldHeight).background(c.key, RoundedCornerShape(50))
             .semantics(mergeDescendants = true) { contentDescription = searchDescription }
             .padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(SlimIcons.Search, null, tint = c.muted, modifier = Modifier.size(18.dp))
@@ -199,8 +202,7 @@ internal fun EmojiSearchBar(query: String, actions: KeyboardActions, modifier: M
             Text(query, color = c.keyText, fontSize = 15.sp, maxLines = 1, softWrap = false,
                 modifier = Modifier.weight(1f, fill = false).clipToBounds().wrapContentWidth(Alignment.End, unbounded = true))
             Box(Modifier.padding(start = 1.dp).size(2.dp, 20.dp).background(c.keyText))
-            if (query.isEmpty()) Text(stringResource(R.string.ime_search_emoji), color = c.muted, fontSize = 15.sp, maxLines = 1,
-                modifier = Modifier.padding(start = 4.dp))
+            if (query.isEmpty()) FittedKeyLabel(stringResource(R.string.ime_search_emoji), c.muted, 15, FontWeight.Normal)
         }
         if (query.isNotEmpty()) {
             PressTarget(stringResource(R.string.settings_search_clear), Modifier.width(48.dp).fillMaxHeight(), onTap = actions::onClearEmojiSearch) {
@@ -275,19 +277,17 @@ private val lettersTabShape = RoundedCornerShape(topEnd = 10.dp)
  * tab so it is at least 48 dp tall. Only that area takes touches; emoji beside it stay usable.
  */
 @Composable
-private fun LettersTab(below: Dp, onClose: () -> Unit, modifier: Modifier) {
+private fun LettersTab(tabHeight: Dp, below: Dp, onClose: () -> Unit, modifier: Modifier) {
     val c = LocalKeyboardColors.current
     PressTarget(stringResource(R.string.ime_letters_back), modifier, onTap = onClose) { pressed ->
-        Row(Modifier.align(Alignment.BottomStart).height(LETTERS_TAB_HEIGHT + below).widthIn(min = 56.dp)
+        Row(Modifier.align(Alignment.BottomStart).height(tabHeight + below).widthIn(min = 56.dp)
             .shadow(2.dp, lettersTabShape, clip = false)
             .background(if (pressed) c.keyPressed else c.keyOn, lettersTabShape)
             .padding(start = 8.dp, end = 8.dp, bottom = below),
             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             Icon(SlimIcons.Keyboard, null, tint = c.keyText, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(3.dp))
-            // The label follows the system text size up to 1.3x, so it always fits the small tab.
-            val scale = LocalDensity.current.fontScale
-            Text("ABC", color = c.keyText, fontSize = (12f * minOf(scale, 1.3f) / scale).sp,
+            Text("ABC", color = c.keyText, fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }

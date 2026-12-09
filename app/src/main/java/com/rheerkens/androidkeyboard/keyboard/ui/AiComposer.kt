@@ -1,5 +1,15 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
+import com.rheerkens.androidkeyboard.ai.actionResource
+import com.rheerkens.androidkeyboard.ai.chipResource
+import com.rheerkens.androidkeyboard.ai.labelResource
+import com.rheerkens.androidkeyboard.ai.rowResource
+import com.rheerkens.androidkeyboard.ai.speedResource
+import com.rheerkens.androidkeyboard.ai.valueResource
+import com.rheerkens.androidkeyboard.R
+
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -82,7 +92,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.rheerkens.androidkeyboard.ai.AiAction
 import com.rheerkens.androidkeyboard.ai.AiComposerLink
 import com.rheerkens.androidkeyboard.ai.AiService
 import com.rheerkens.androidkeyboard.ai.AiSetup
@@ -208,11 +217,11 @@ internal fun AiPromptCard(
             // The chip takes what room is left, and shortens its label only when that runs out.
             Box(Modifier.weight(1f)) { ModelChip(ai, actions) }
             if (ai.optionsOpen) {
-                CardIcon(SlimIcons.Gear, "Open the AI settings", header = true) { actions.onOpenSettings(null) }
-                HeaderPill("Done", "Done, hide the image options", actions::onToggleOptions)
+                CardIcon(SlimIcons.Gear, stringResource(R.string.ai_ui_settings), header = true) { actions.onOpenSettings(null) }
+                HeaderPill(stringResource(R.string.ui_done), stringResource(R.string.ai_ui_done_options), actions::onToggleOptions)
             } else {
                 // Its 48 dp target reaches into the card's margin, so the circle lines up with the box's edge.
-                CardIcon(SlimIcons.Close, "Close the image prompt", Modifier.offset(x = 8.dp), header = true, onTap = actions::onClose)
+                CardIcon(SlimIcons.Close, stringResource(R.string.ai_ui_close_prompt), Modifier.offset(x = 8.dp), header = true, onTap = actions::onClose)
             }
         }
         // Between the header and the box: what scrolls when the room above the keyboard runs out (a short
@@ -247,11 +256,11 @@ internal fun AiPromptCard(
         }
         // The box takes the full width: the words wrap only at its edge.
         PromptField(prompt, onPromptChange, focus,
-            when {
-                ai.images.isNotEmpty() -> AiAction.EDIT_IMAGE.promptHint
-                ai.tasks.isEmpty() -> AiAction.CREATE_IMAGE.promptHint
-                else -> "Describe another image…"
-            },
+            stringResource(when {
+                ai.images.isNotEmpty() -> R.string.ai_ui_describe_edit
+                ai.tasks.isEmpty() -> R.string.ai_ui_describe_image
+                else -> R.string.ai_ui_describe_another
+            }),
             ai.improving, actions, Modifier.fillMaxWidth(),
             // With the choices or the tray open, the box gives them the room; its words scroll inside it.
             maxLines = if (ai.optionsOpen || ai.trayOpen) 2 else 5)
@@ -274,11 +283,12 @@ internal fun AiPromptCard(
             // Not while Improve rewrites the words: Create would send the old ones. Stop first, or wait.
             // The keyboard's Enter matches it in every state.
             val ready = !ai.improving && (setup != null || prompt.text.isNotBlank())
-            val button = AiAction.CREATE_IMAGE.button
+            val button = stringResource(R.string.ai_ui_create)
+            val setupAction = setup?.let { stringResource(it.actionResource) }
             PressTarget(
                 when {
-                    ai.improving -> "$button, available after Improve finishes or is stopped"
-                    setup != null -> "${setup.action}, in the AI settings"
+                    ai.improving -> stringResource(R.string.ai_ui_create_wait, button)
+                    setupAction != null -> stringResource(R.string.ai_ui_in_settings, setupAction)
                     else -> button
                 },
                 Modifier.height(48.dp).then(if (ready) Modifier else Modifier.semantics { disabled() }),
@@ -293,7 +303,7 @@ internal fun AiPromptCard(
                         .padding(horizontal = 18.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(if (ai.improving) button else setup?.action ?: button, color = c.enterInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    Text(if (ai.improving) button else setupAction ?: button, color = c.enterInk, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1)
                 }
             }
@@ -328,6 +338,7 @@ private fun PromptField(
     actions: AiComposerActions, modifier: Modifier = Modifier, maxLines: Int = 5,
 ) {
     val c = LocalKeyboardColors.current
+    val promptLabel = stringResource(R.string.ai_ui_prompt)
     BasicTextField(
         value = value,
         onValueChange = { next ->
@@ -348,7 +359,7 @@ private fun PromptField(
         ),
         keyboardActions = TextKeyboardActions(onGo = { actions.onSubmit() }),
         modifier = modifier.focusRequester(focus)
-            .semantics { contentDescription = "Image prompt" },
+            .semantics { contentDescription = promptLabel },
         decorationBox = { inner ->
             // Outlined like a focused text box, as it is; a little faded while Improve rewrites it, still readable.
             Box(
@@ -376,11 +387,11 @@ private fun PromptField(
 private fun ImproveButton(improving: Boolean, undo: Boolean, hasText: Boolean, actions: AiComposerActions) {
     val c = LocalKeyboardColors.current
     val enabled = improving || undo || hasText
-    val description = when {
-        improving -> "Stop improving the prompt"
-        undo -> "Prompt improved. Undo, bring back your own words"
-        else -> "Improve the prompt with AI"
-    }
+    val description = stringResource(when {
+        improving -> R.string.ai_ui_stop_improve
+        undo -> R.string.ai_ui_undo_improve
+        else -> R.string.ai_ui_improve_prompt
+    })
     PressTarget(description,
         Modifier.height(48.dp).semantics {
             liveRegion = LiveRegionMode.Polite
@@ -409,11 +420,11 @@ private fun ImproveButton(improving: Boolean, undo: Boolean, hasText: Boolean, a
             }
             Spacer(Modifier.width(6.dp))
             Text(
-                when {
-                    improving -> "Stop"
-                    undo -> "Undo"
-                    else -> "Improve"
-                },
+                stringResource(when {
+                    improving -> R.string.ai_ui_stop
+                    undo -> R.string.tools_undo
+                    else -> R.string.ai_ui_improve
+                }),
                 color = c.keyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
             )
@@ -425,13 +436,10 @@ private fun ImproveButton(improving: Boolean, undo: Boolean, hasText: Boolean, a
 @Composable
 private fun AddPictureButton(open: Boolean, count: Int, actions: AiComposerActions, modifier: Modifier = Modifier) {
     val c = LocalKeyboardColors.current
-    val attached = when (count) {
-        0 -> ""
-        1 -> ", 1 picture attached"
-        else -> ", $count pictures attached"
-    }
-    PressTarget((if (open) "Hide the pictures" else "Add a picture to the prompt") + attached,
-        modifier.size(48.dp).semantics { stateDescription = if (open) "Expanded" else "Collapsed" },
+    val expandedStatus = stringResource(if (open) R.string.ui_expanded else R.string.ui_collapsed)
+    val attached = if (count == 0) "" else ", " + pluralStringResource(R.plurals.ai_ui_attached, count, count)
+    PressTarget(stringResource(if (open) R.string.ai_ui_hide_pictures else R.string.ai_ui_add_picture) + attached,
+        modifier.size(48.dp).semantics { stateDescription = expandedStatus },
         onTap = actions::onToggleTray) { pressed ->
         Box(
             Modifier.fillMaxSize().padding(4.dp)
@@ -477,11 +485,11 @@ private fun AddedPictures(images: List<com.rheerkens.androidkeyboard.ai.PromptIm
                             .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
                     ) {
                         if (thumb != null) {
-                            Image(thumb.asImageBitmap(), "Picture ${i + 1} for the prompt", Modifier.fillMaxSize(),
+                        Image(thumb.asImageBitmap(), stringResource(R.string.ai_ui_picture_num, i + 1), Modifier.fillMaxSize(),
                                 contentScale = ContentScale.Crop)
                         }
                     }
-                    ScrollTap("Remove picture ${i + 1}", Modifier.align(Alignment.TopEnd).size(48.dp),
+                        ScrollTap(stringResource(R.string.ai_ui_remove_picture, i + 1), Modifier.align(Alignment.TopEnd).size(48.dp),
                         onTap = { actions.onRemoveImage(image.id) }) { pressed ->
                         // On the picture's top-right corner.
                         Box(
@@ -507,16 +515,18 @@ private fun AddedPictures(images: List<com.rheerkens.androidkeyboard.ai.PromptIm
 private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
     val c = LocalKeyboardColors.current
     val room = ai.images.size < ImageApi.MAX_INPUT_IMAGES
-    val title = if (room) "Add a picture to change or combine" else "${ImageApi.MAX_INPUT_IMAGES} of ${ImageApi.MAX_INPUT_IMAGES} pictures added"
+    val title = if (room) stringResource(R.string.ai_ui_add_to_edit)
+        else stringResource(R.string.ai_ui_pictures_full, ImageApi.MAX_INPUT_IMAGES)
+    val removeFirst = stringResource(R.string.ai_ui_photo_remove_first)
     val titleColor = if (room) c.muted else c.keyText
     val photos = @Composable {
-        ScrollTap("Choose from your photos", Modifier.size(64.dp), onTap = if (room) actions::onPickPhotos else null) { pressed ->
+        ScrollTap(stringResource(R.string.ai_ui_choose_photos), Modifier.size(64.dp), onTap = if (room) actions::onPickPhotos else null) { pressed ->
             Column(
                 Modifier.fillMaxSize().background(if (pressed) c.keyPressed else c.keyMod, RoundedCornerShape(10.dp)),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
                 Icon(SlimIcons.Photos, null, tint = c.keyText, modifier = Modifier.size(22.dp))
-                Text("Photos", color = c.keyText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                Text(stringResource(R.string.ai_ui_photos), color = c.keyText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
     }
@@ -529,7 +539,7 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
             Column(Modifier.weight(1f)) {
                 Text(title, color = titleColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                Text(if (room) "Copied images and new screenshots show up here" else "Remove one to add another",
+                Text(if (room) stringResource(R.string.ai_ui_photos_source) else removeFirst,
                     color = c.muted, fontSize = 12.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -537,7 +547,7 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
         return
     }
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Text(if (room) title else "$title. Remove one to add another", color = titleColor, fontSize = 12.sp,
+        Text(if (room) title else "$title. $removeFirst", color = titleColor, fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
         Row(
@@ -552,7 +562,7 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
                         is ClipEntry.Screenshot -> entry.thumbnail
                         is ClipEntry.Text -> null
                     }
-                    val label = if (entry is ClipEntry.Screenshot) "Add this screenshot" else "Add this copied image"
+                    val label = stringResource(if (entry is ClipEntry.Screenshot) R.string.ai_ui_add_screenshot else R.string.ai_ui_add_copied_image)
                     ScrollTap(label, Modifier.size(64.dp), onTap = if (room) ({ actions.onAddRecent(entry) }) else null) { pressed ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(c.key)
                             .border(if (pressed) 2.dp else 1.dp, if (pressed) c.enter else c.divider, RoundedCornerShape(10.dp))) {
@@ -572,10 +582,11 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
 private fun ModelChip(ai: AiUi, actions: AiComposerActions, modifier: Modifier = Modifier) {
     val c = LocalKeyboardColors.current
     val label = chipLabel(ai)
+    val expandedStatus = stringResource(if (ai.optionsOpen) R.string.ui_expanded else R.string.ui_collapsed)
     PressTarget(
-        "Image options. $label",
+        stringResource(R.string.ai_ui_image_options, label),
         modifier.height(48.dp).widthIn(max = 320.dp)
-            .semantics { stateDescription = if (ai.optionsOpen) "Expanded" else "Collapsed" },
+            .semantics { stateDescription = expandedStatus },
         onTap = actions::onToggleOptions,
     ) { pressed ->
         // 32 dp shown: the header is a quieter tier than the 40 dp tools under the box.
@@ -601,13 +612,16 @@ private fun ModelChip(ai: AiUi, actions: AiComposerActions, modifier: Modifier =
  * Always the service first: "OpenAI · Flare · Fast · ≈$0.01", "Your server · Fast", or what it still needs,
  * "OpenAI · key needed". The own server's model shows in the options.
  */
-internal fun chipLabel(ai: AiUi): String {
-    ai.setup?.let { return "${if (ai.service == AiService.OPENAI) "OpenAI" else "Your server"} · ${it.chip}" }
+@Composable
+private fun chipLabel(ai: AiUi): String {
+    val service = if (ai.service == AiService.OPENAI) "OpenAI" else stringResource(R.string.ai_ui_your_server)
+    ai.setup?.let { return "$service · ${stringResource(it.chipResource)}" }
+    val quality = stringResource(ai.imageQuality.labelResource)
     return if (ai.service == AiService.OPENAI) {
         val model = ImageModel.entries.firstOrNull { it.id == ai.imageModel }?.short ?: ai.imageModel
-        "OpenAI · $model · ${ai.imageQuality.label} · ${ai.imageQuality.cost.replace("about ", "≈")}"
+        "$service · $model · $quality · ≈${ai.imageQuality.cost.substringAfter(' ')}"
     } else {
-        "Your server · ${ai.imageQuality.label}"
+        "$service · $quality"
     }
 }
 
@@ -622,35 +636,37 @@ private fun AiOptions(ai: AiUi, actions: AiComposerActions) {
     val openAi = ai.service == AiService.OPENAI
     // The header above says what is open, with the AI settings and Done.
     Column(Modifier.fillMaxWidth()) {
-        OptionRow("Service") {
+        OptionRow(stringResource(R.string.experimental_service)) {
             Segment("OpenAI", null, openAi, Modifier.weight(1f)) { actions.onSelectService(AiService.OPENAI) }
-            Segment("Your server", null, !openAi, Modifier.weight(1f)) { actions.onSelectService(AiService.OWN_SERVER) }
+            Segment(stringResource(R.string.ai_ui_your_server), null, !openAi, Modifier.weight(1f)) { actions.onSelectService(AiService.OWN_SERVER) }
         }
         val setup = ai.setup
         when {
-            setup != null -> OptionRow(setup.row) {
-                InfoRow(setup.value, warn = true, action = setup.action.substringBefore(' '),
-                    description = "${setup.action} in the AI settings", modifier = Modifier.weight(1f)) {
+            setup != null -> OptionRow(stringResource(setup.rowResource)) {
+                val action = stringResource(setup.actionResource)
+                InfoRow(stringResource(setup.valueResource), warn = true, action = action,
+                    description = stringResource(R.string.ai_ui_in_settings, action), modifier = Modifier.weight(1f)) {
                     actions.onOpenSettings(setup.setting)
                 }
             }
-            openAi -> OptionRow("Model") {
+            openAi -> OptionRow(stringResource(R.string.ai_ui_model)) {
                 ImageModel.entries.forEach { model ->
-                    Segment(model.short, model.speed, ai.imageModel == model.id, Modifier.weight(1f)) {
+                    Segment(model.short, stringResource(model.speedResource), ai.imageModel == model.id, Modifier.weight(1f)) {
                         actions.onSelectModel(model.id)
                     }
                 }
             }
-            else -> OptionRow("Server") {
+            else -> OptionRow(stringResource(R.string.ai_ui_server)) {
                 InfoRow(ai.serverHost + ai.serverModel.takeIf { it.isNotBlank() }?.let { " · $it" }.orEmpty(), warn = false,
-                    action = "Edit", description = "Edit the server address", modifier = Modifier.weight(1f)) {
+                    action = stringResource(R.string.ui_edit), description = stringResource(R.string.ai_ui_edit_address),
+                    modifier = Modifier.weight(1f)) {
                     actions.onOpenSettings(AiSetup.NO_SERVER.setting)
                 }
             }
         }
-        OptionRow("Quality") {
+        OptionRow(stringResource(R.string.experimental_quality)) {
             ImageQuality.entries.forEach { quality ->
-                Segment(quality.label, if (openAi) quality.cost.replace("about ", "≈") else null,
+                Segment(stringResource(quality.labelResource), if (openAi) "≈${quality.cost.substringAfter(' ')}" else null,
                     ai.imageQuality == quality, Modifier.weight(1f)) { actions.onSelectQuality(quality) }
             }
         }
@@ -683,10 +699,10 @@ private fun AiReadyCard(ready: AiReady, width: Dp, maxHeight: Dp, actions: Keybo
                 // the room above the keyboard, so the chat keeps some of its messages.
                 val cap = (maxHeight * 0.5f).coerceIn(48.dp, 200.dp)
                 Box(Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 6.dp), contentAlignment = Alignment.Center) {
-                    Image(shown.asImageBitmap(), "Preview of the image",
+                    Image(shown.asImageBitmap(), stringResource(R.string.ai_ui_image_preview),
                         Modifier.heightIn(max = cap).aspectRatio(shown.width.toFloat() / shown.height.coerceAtLeast(1), matchHeightConstraintsFirst = true)
                             .clip(RoundedCornerShape(10.dp))
-                            .clickable(onClickLabel = "Hide the preview") { preview = false },
+                            .clickable(onClickLabel = stringResource(R.string.ai_ui_hide_preview)) { preview = false },
                         contentScale = ContentScale.Crop)
                 }
             }
@@ -694,9 +710,10 @@ private fun AiReadyCard(ready: AiReady, width: Dp, maxHeight: Dp, actions: Keybo
         Row(verticalAlignment = Alignment.CenterVertically) {
             val thumb = ready.entry.thumbnail
             val copiedOnly = !ready.pasteable && ready.onClipboard
+            val previewAction = stringResource(if (preview) R.string.ai_ui_hide_preview else R.string.ai_ui_preview_image)
             Row(
                 Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                    .clickable(enabled = thumb != null, onClickLabel = if (preview) "Hide the preview" else "Preview the image") {
+                    .clickable(enabled = thumb != null, onClickLabel = previewAction) {
                         preview = !preview
                     },
                 verticalAlignment = Alignment.CenterVertically,
@@ -707,15 +724,16 @@ private fun AiReadyCard(ready: AiReady, width: Dp, maxHeight: Dp, actions: Keybo
                     Spacer(Modifier.width(10.dp))
                 }
                 Column(Modifier.weight(1f).padding(vertical = 2.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
-                    Text(if (copiedOnly) "Image copied" else "Image ready", color = c.keyText, fontSize = 14.sp,
+                    Text(stringResource(if (copiedOnly) R.string.ai_ui_image_copied else R.string.ai_ui_image_ready),
+                        color = c.keyText, fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold, maxLines = 1)
                     Text(
-                        when {
-                            copiedOnly -> "Touch and hold the text box, then tap Paste"
-                            !ready.pasteable -> "In your clipboard row"
-                            ready.onClipboard -> "Also copied"
-                            else -> "Also in your clipboard row"
-                        },
+                        stringResource(when {
+                            copiedOnly -> R.string.ai_ui_paste_hint
+                            !ready.pasteable -> R.string.ai_ui_in_history
+                            ready.onClipboard -> R.string.ai_ui_also_copied
+                            else -> R.string.ai_ui_also_in_history
+                        }),
                         color = c.muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -723,15 +741,17 @@ private fun AiReadyCard(ready: AiReady, width: Dp, maxHeight: Dp, actions: Keybo
             // The same spot expands and collapses the preview.
             if (thumb != null) {
                 CardIcon(if (preview) SlimIcons.ChevronDown else SlimIcons.ChevronUp,
-                    if (preview) "Hide the preview" else "Preview the image") { preview = !preview }
+                    previewAction) { preview = !preview }
             }
             // Change it: the prompt window opens with this image added.
-            CardIcon(SlimIcons.Wand, "Change this image with AI") { actions.onEditAiResult(ready.entry.key) }
+            CardIcon(SlimIcons.Wand, stringResource(R.string.ai_ui_ai_edit)) { actions.onEditAiResult(ready.entry.key) }
             if (ready.pasteable) {
                 Spacer(Modifier.width(4.dp))
-                CardButton("Insert", "Insert the image", primary = true) { actions.onInsertAiResult(ready.entry.key) }
+                CardButton(stringResource(R.string.ai_ui_insert), stringResource(R.string.ai_ui_insert_image), primary = true) {
+                    actions.onInsertAiResult(ready.entry.key)
+                }
             }
-            CardIcon(SlimIcons.Close, "Dismiss the image card") { actions.onDismissAiResult(ready.entry.key) }
+            CardIcon(SlimIcons.Close, stringResource(R.string.ai_ui_dismiss_image)) { actions.onDismissAiResult(ready.entry.key) }
         }
     }
 }
@@ -750,17 +770,18 @@ private fun AiFailureCard(failure: AiFailure, width: Dp, actions: KeyboardAction
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(vertical = 2.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             // Which prompt failed: several can run, and the user may have looked away meanwhile.
-            Text("Couldn't create “${failure.prompt}”", color = c.keyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            Text(stringResource(R.string.ai_ui_create_failed, failure.prompt), color = c.keyText, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(failure.message, color = c.muted, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(4.dp))
-        val action = failure.fixLabel ?: "Try again"
+        val action = failure.fixLabel ?: stringResource(R.string.ui_retry)
         // The way forward, so it is the card's filled button; ✕ stays tonal.
-        CardButton(action, if (failure.fixLabel != null) "$action in the AI settings" else "Try again: ${failure.prompt.take(60)}",
+        CardButton(action, if (failure.fixLabel != null) stringResource(R.string.ai_ui_in_settings, action)
+            else stringResource(R.string.ai_ui_try_again, failure.prompt.take(60)),
             primary = true) { actions.onRetryAiFailure(failure.id) }
         Spacer(Modifier.width(4.dp))
-        CardIcon(SlimIcons.Close, "Dismiss") { actions.onDismissAiResult(failure.cardId) }
+        CardIcon(SlimIcons.Close, stringResource(R.string.ime_prompt_dismiss)) { actions.onDismissAiResult(failure.cardId) }
     }
 }
 
@@ -832,15 +853,16 @@ private fun RunningRow(task: AiTask, clock: () -> Long, actions: AiComposerActio
         }
     }
     val seconds = ((now - task.startedAtMs) / 1000).coerceAtLeast(0)
+    val runningLabel = stringResource(R.string.ai_ui_creating, task.prompt.take(80))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(16.dp), color = c.enter, trackColor = c.keyPressed, strokeWidth = 2.dp)
         Spacer(Modifier.width(10.dp))
         // The timer stays out of TalkBack's reading; the row says what it is.
         Text("“${task.prompt}”", color = c.keyText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { contentDescription = "Creating: ${task.prompt.take(80)}" })
+            modifier = Modifier.weight(1f).semantics { contentDescription = runningLabel })
         Text(if (seconds < 60) "${seconds}s" else "${seconds / 60}:${"%02d".format(seconds % 60)}", color = c.keyText,
             fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp).clearAndSetSemantics {})
-        CardButton("Stop", "Stop ${task.action.label.lowercase()}: ${task.prompt.take(60)}", primary = false) {
+        CardButton(stringResource(R.string.ai_ui_stop), stringResource(R.string.ai_ui_stop_task, task.prompt.take(60)), primary = false) {
             actions.onStop(task.id)
         }
     }
@@ -948,11 +970,8 @@ private fun PanelButton(label: String, description: String, icon: androidx.compo
 @Composable
 internal fun AiButton(running: Int, actions: KeyboardActions) {
     val c = LocalKeyboardColors.current
-    val label = "Create with AI" + when (running) {
-        0 -> ""
-        1 -> ", 1 image being made"
-        else -> ", $running images being made"
-    }
+    val label = stringResource(R.string.ai_ui_create_ai) +
+        if (running == 0) "" else ", " + pluralStringResource(R.plurals.ai_ui_running, running, running)
     PressTarget(label, Modifier.width(48.dp).height(44.dp), onTap = actions::onAiButton) { pressed ->
         Box(
             Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 3.dp)

@@ -4,7 +4,6 @@ import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,12 +25,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,6 +42,10 @@ import com.rheerkens.androidkeyboard.keyboard.ui.BackspaceKey
 import com.rheerkens.androidkeyboard.keyboard.ui.FanSpec
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.disabled
 import com.rheerkens.androidkeyboard.models.ModelStoreState
 import com.rheerkens.androidkeyboard.ui.SlimIcons
@@ -52,9 +53,6 @@ import com.rheerkens.androidkeyboard.voice.VoiceNotes
 import com.rheerkens.androidkeyboard.voice.VoiceOutcome
 import com.rheerkens.androidkeyboard.voice.VoiceState
 import kotlinx.coroutines.delay
-
-/** Height of the one-row voice panel. */
-const val VOICE_ROW_DP = 48
 
 /**
  * The same left-hand microphone as both keyboard forms, replaced by Cancel while recording.
@@ -90,19 +88,34 @@ fun RowScope.VoiceRow(
     }
     val modelName = models.activeModel?.name ?: stringResource(R.string.voice_panel_model)
     val modelDescription = stringResource(R.string.voice_panel_model_desc, modelName)
+    // Keep recording state readable on demand without broadcasting it into the microphone.
+    // Backlog is visual only, so jitter around the threshold does not cause repeated speech.
+    val announcement = when (state) {
+        is VoiceState.Listening -> if (state.loading) stringResource(R.string.voice_panel_loading)
+            else stringResource(R.string.voice_panel_listening)
+        is VoiceState.Finalizing -> stringResource(R.string.voice_panel_finalizing)
+        is VoiceState.Idle -> state.last?.let { VoiceNotes.outcome(LocalResources.current, it) }
+        VoiceState.NoModel -> stringResource(R.string.voice_panel_model)
+        VoiceState.NoPermission -> stringResource(R.string.voice_panel_mic_needed)
+    }
     if (canRecoverDictation) RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
     else Box(
         Modifier
             .weight(1f)
             .fillMaxHeight()
-            .semantics { contentDescription = modelDescription }
+            .semantics {
+                contentDescription = modelDescription
+                if (announcement != null) stateDescription = announcement
+                if (state !is VoiceState.Listening && announcement != null) liveRegion = LiveRegionMode.Polite
+            }
             .clickable(interactionSource = null, indication = null,
                 onClickLabel = if (pickerOpen) stringResource(R.string.voice_panel_close_picker) else stringResource(R.string.voice_panel_change_model),
                 onClick = actions::onTogglePicker),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
-            Modifier.padding(horizontal = 6.dp),
+            // The visual timer, meter and backlog count must not announce on every tick.
+            Modifier.padding(horizontal = 6.dp).clearAndSetSemantics {},
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -129,7 +142,7 @@ fun RowScope.VoiceRow(
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
-                is VoiceState.Idle -> if (state.last != null) FadingNote(state.last) else
+                is VoiceState.Idle -> if (state.last != null) VoiceOutcomeNote(state.last) else
                     Text(modelName, color = c.muted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 VoiceState.NoModel -> Text(stringResource(R.string.voice_panel_model), color = c.amber, fontSize = 13.sp)
                 VoiceState.NoPermission -> Text(stringResource(R.string.voice_panel_mic_needed), color = c.amber,
@@ -147,20 +160,12 @@ fun RowScope.VoiceRow(
     Spacer(Modifier.width(4.dp))
 }
 
-/** Commit/cancel note that fades out after about 2 s (errors later); a notice stays until Talk. */
+/** Keep the last dictation outcome visible until the next dictation or mode change. */
 @Composable
-private fun FadingNote(outcome: VoiceOutcome) {
+private fun VoiceOutcomeNote(outcome: VoiceOutcome) {
     val c = LocalKeyboardColors.current
-    var visible by remember(outcome) { mutableStateOf(true) }
-    val isError = outcome is VoiceOutcome.Cancelled && outcome.error != null
-    LaunchedEffect(outcome) {
-        if (outcome is VoiceOutcome.Notice) return@LaunchedEffect
-        delay(if (isError) NOTE_VISIBLE_MS * 3 else NOTE_VISIBLE_MS)
-        visible = false
-    }
-    val alpha by animateFloatAsState(if (visible) 1f else 0f, tween(400), label = "note")
     val warn = outcome is VoiceOutcome.Cancelled || outcome is VoiceOutcome.Notice
-    Row(Modifier.alpha(alpha), verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         if (outcome is VoiceOutcome.Inserted) {
             Icon(SlimIcons.Check, null, tint = c.green, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
@@ -168,7 +173,7 @@ private fun FadingNote(outcome: VoiceOutcome) {
         Text(
             VoiceNotes.outcome(LocalResources.current, outcome),
             color = if (warn) c.amber else c.muted, fontSize = 13.sp,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            maxLines = 2, overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -211,5 +216,3 @@ private fun AcceptButton(
         }, modifier = Modifier.size(22.dp))
     }
 }
-
-private const val NOTE_VISIBLE_MS = 2_000L

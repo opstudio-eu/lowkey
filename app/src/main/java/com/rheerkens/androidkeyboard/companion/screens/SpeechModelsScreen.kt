@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.models.label
+
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -16,6 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -151,8 +155,10 @@ private fun ModelRow(model: ModelInfo, state: ModelStoreState, onDelete: () -> U
         }
         if (progress != null) LinearProgressIndicator(progress = { progress },
             modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 12.dp))
-        if (error != null && progress == null) Text(stringResource(R.string.voice_download_failed, error), color = colors.error,
-            style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp))
+        if (error != null && progress == null) Text(stringResource(R.string.voice_download_failed, error.label()),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            color = colors.error, style = MaterialTheme.typography.bodySmall)
         if (details) Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             val intro = when (model.id) {

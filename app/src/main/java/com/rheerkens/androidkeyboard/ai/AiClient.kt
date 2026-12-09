@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.ai
 
+import com.rheerkens.androidkeyboard.R
+
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -167,13 +169,15 @@ class AiClient(
             connection.readTimeout = READ_TIMEOUT_MS
             connection.instanceFollowRedirects = false
             ensureNotCancelled()
-            if (connection.responseCode !in 200..299) return ImageReply.Failed("Couldn't download the image")
+            if (connection.responseCode !in 200..299) return ImageReply.Failed(
+                "Couldn't download the image", presentation = AiReplyError(R.string.ai_ui_image_download_failed))
             val bytes = connection.inputStream.use { readLimited(it, ImageApi.MAX_IMAGE_BYTES) }
-            val mime = ImageApi.sniffMime(bytes) ?: return ImageReply.Failed("The service sent something that isn't an image")
+            val mime = ImageApi.sniffMime(bytes) ?: return ImageReply.Failed(
+                "The service sent something that isn't an image", presentation = AiReplyError(R.string.ai_ui_image_invalid))
             return ImageReply.Image(bytes, mime)
         } catch (e: IOException) {
             if (e is TooLarge) throw e
-            return ImageReply.Failed("Couldn't download the image")
+            return ImageReply.Failed("Couldn't download the image", presentation = AiReplyError(R.string.ai_ui_image_download_failed))
         } finally {
             connection.disconnect()
         }

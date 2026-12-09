@@ -16,6 +16,11 @@ data class BackupContents(
     val settings: Map<String, Any>,
 )
 
+internal enum class BackupReadFailure { NOT_BACKUP, TOO_LARGE, NEWER_VERSION }
+
+internal class BackupReadException(val reason: BackupReadFailure, cause: Throwable? = null) :
+    IllegalArgumentException(reason.name, cause)
+
 /**
  * The backup file the user saves and opens with Android's file picker: readable JSON, so it can
  * be checked or kept in any folder. Word lists, speech models and the keyboard theme's photo are
@@ -61,13 +66,15 @@ object BackupFile {
             val n = input.read(chunk)
             if (n < 0) break
             buffer.write(chunk, 0, n)
-            require(buffer.size() <= MAX_BYTES) { "This file is too large to be a Lowkey backup" }
+            if (buffer.size() > MAX_BYTES) throw BackupReadException(BackupReadFailure.TOO_LARGE)
         }
         val bytes = buffer.toByteArray()
         try {
             val root = JSONObject(String(bytes, Charsets.UTF_8))
-            require(root.optString("format") == FORMAT) { "This file is not a Lowkey backup" }
-            require(root.optInt("version") in 1..VERSION) { "This backup is from a newer version of Lowkey" }
+            if (root.optString("format") != FORMAT) throw BackupReadException(BackupReadFailure.NOT_BACKUP)
+            val version = root.optInt("version")
+            if (version < 1) throw BackupReadException(BackupReadFailure.NOT_BACKUP)
+            if (version > VERSION) throw BackupReadException(BackupReadFailure.NEWER_VERSION)
             val words = root.optJSONArray("words") ?: JSONArray()
             val terms = List(words.length()) { i ->
                 words.getJSONObject(i).let { PersonalTerm(0, it.getString("text"), it.optLong("addedAt")) }
@@ -91,7 +98,7 @@ object BackupFile {
             }
             return BackupContents(terms, rules, settings)
         } catch (e: JSONException) {
-            throw IllegalArgumentException("This file is not a Lowkey backup", e)
+            throw BackupReadException(BackupReadFailure.NOT_BACKUP, e)
         }
     }
 }

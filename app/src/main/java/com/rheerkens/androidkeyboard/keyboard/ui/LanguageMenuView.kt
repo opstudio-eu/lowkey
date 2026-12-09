@@ -167,12 +167,22 @@ private fun BoxScope.MenuContent(menu: OpenLanguageMenu, state: LanguageMenuStat
                             contentAlignment = Alignment.Center,
                         ) {
                             val ink = if (on) c.enterInk else c.keyText
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(keyboard?.let(LanguageMenu::code) ?: "…", color = ink, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-                                Text(
-                                    keyboard?.let(LanguageMenu::caption) ?: more, color = if (on) c.enterInk else c.muted, fontSize = 10.sp,
-                                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp),
-                                )
+                            val code = keyboard?.let(LanguageMenu::code) ?: "…"
+                            val caption = keyboard?.let(LanguageMenu::caption) ?: more
+                            val secondaryInk = if (on) c.enterInk else c.muted
+                            if (LocalKeyboardTextMetrics.current.stripControls > 44) {
+                                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(Modifier.weight(.6f).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
+                                        FittedKeyLabel(code, ink, 19, FontWeight.Medium)
+                                    }
+                                    Box(Modifier.weight(.4f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                                        FittedKeyLabel(caption, secondaryInk, 10, FontWeight.Normal)
+                                    }
+                                }
+                            } else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(code, color = ink, fontSize = 19.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(caption, color = secondaryInk, fontSize = 10.sp, maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 2.dp))
                             }
                         }
                     }

@@ -17,4 +17,12 @@
         <item quantity="one">%1$d speech rule</item>
         <item quantity="other">%1$d speech rules</item>
     </plurals>
+    <string name="backup_apply_failed">Could not finish importing this backup.</string>
+    <string name="backup_review_title">Review backup import</string>
+    <string name="backup_review_counts">This file contains %1$s and %2$s. Existing entries are kept.</string>
+    <string name="backup_review_replace">Your current settings will be replaced by the settings in this file.</string>
+    <string name="backup_review_confirm">Import backup</string>
+    <string name="backup_not_format">This is not a Lowkey backup. Choose a file exported from Lowkey.</string>
+    <string name="backup_too_large">This file is too large to be a Lowkey backup. Choose another backup file.</string>
+    <string name="backup_newer_version">This backup was made with a newer version of Lowkey. Update Lowkey before importing it.</string>
 </resources>

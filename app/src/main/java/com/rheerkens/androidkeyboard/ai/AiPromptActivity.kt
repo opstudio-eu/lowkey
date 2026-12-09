@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.ai
 
+import com.rheerkens.androidkeyboard.R
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -246,7 +248,7 @@ class AiPromptActivity : ComponentActivity() {
         } catch (_: RuntimeException) {
             // No photo picker on this phone (ActivityNotFoundException).
             picking = false
-            note = StripNote("This phone has no photo picker", warn = true)
+            note = StripNote(getString(R.string.ai_ui_no_photo_picker), warn = true)
         }
     }
 
@@ -290,7 +292,7 @@ class AiPromptActivity : ComponentActivity() {
             improver = null
             improving = false
             when (reply) {
-                null -> note = StripNote(problem ?: "AI isn't set up", warn = true)
+                null -> note = StripNote(getString(problem?.resource ?: R.string.ai_ui_not_configured), warn = true)
                 is PromptReply.Text -> {
                     improved = reply.prompt
                     beforeImprove = words
@@ -298,7 +300,7 @@ class AiPromptActivity : ComponentActivity() {
                 }
                 // Only said here: a refusal at this endpoint doesn't mark the key refused for Create too.
                 is PromptReply.Failed ->
-                    note = StripNote("Couldn't improve the prompt: " + reply.message.replaceFirstChar { it.lowercase() }, warn = true)
+                    note = StripNote(reply.presentation.localized(resources), warn = true)
             }
         }
     }

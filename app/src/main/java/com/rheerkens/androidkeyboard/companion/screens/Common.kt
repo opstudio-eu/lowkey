@@ -165,21 +165,19 @@ fun <T> DropdownRow(
 }
 
 @Composable
-fun LinkRow(title: String, subtitle: String? = null, highlightTitle: String = title, onClick: () -> Unit) {
-    Row(
-        settingHighlight(highlightTitle)
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
-            if (subtitle != null) {
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+fun LinkRow(title: String, subtitle: String? = null, highlightTitle: String = title,
+    focusAnchor: FocusReturnAnchor? = null, onClick: () -> Unit) {
+    FocusReturnAction(focusAnchor, subtitle?.let { "$title, $it" } ?: title,
+        settingHighlight(highlightTitle).fillMaxWidth(), onClick = onClick) { target ->
+        Row(target.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                if (subtitle != null) {
+                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
+            Icon(SlimIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Icon(SlimIcons.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

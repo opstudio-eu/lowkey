@@ -1,0 +1,10 @@
+<resources>
+    <string name="transfer_unknown">Couldn’t download the file. Check your connection or try again later.</string>
+    <string name="transfer_connection">No connection. Reconnect and try again.</string>
+    <string name="transfer_timeout">The connection timed out. Try again on a stable connection.</string>
+    <string name="transfer_remote">The server couldn’t provide the file (HTTP %1$d). Try again later.</string>
+    <string name="transfer_file">The downloaded file wasn’t the one expected. Download it again.</string>
+    <string name="transfer_storage">Not enough storage. Free up at least %1$d MB and try again.</string>
+    <string name="transfer_save">Couldn’t save the file. Check available storage and try again.</string>
+    <string name="transfer_memory">Not enough memory to prepare the file. Close other apps and try again.</string>
+</resources>

@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.ai
 
+import com.rheerkens.androidkeyboard.R
+
 import com.rheerkens.androidkeyboard.settings.Settings
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -92,8 +94,8 @@ class PromptInputTest {
         assertEquals("system", messages.getJSONObject(0).getString("role"))
         assertFalse(messages.getJSONObject(0).getString("content").contains("can't see"))
         assertEquals("cat on a skateboard", messages.getJSONObject(1).getString("content"))
-        assertEquals("Type a few words first", promptJob(on, " ", { "sk-test" }, false, 0).problem)
-        assertEquals("Add your OpenAI API key in Settings › Experimental", promptJob(on, "x", { null }, false, 0).problem)
+        assertEquals(AiSetupProblem.TYPE_WORDS, promptJob(on, " ", { "sk-test" }, false, 0).problem)
+        assertEquals(AiSetupProblem.ADD_KEY, promptJob(on, "x", { null }, false, 0).problem)
     }
 
     @Test
@@ -115,10 +117,13 @@ class PromptInputTest {
             PromptApi.parse(200, """{"choices":[{"message":{"role":"assistant","content":"\"A ginger cat on a red skateboard,\n golden hour\""}}]}"""))
         assertEquals(PromptReply.Text("Two parts"),
             PromptApi.parse(200, """{"choices":[{"message":{"content":[{"type":"text","text":"Two "},{"type":"text","text":"parts"}]}}]}"""))
-        assertEquals(PromptReply.Failed("The AI service sent no prompt"), PromptApi.parse(200, """{"choices":[{"message":{"content":"  "}}]}"""))
-        assertEquals(PromptReply.Failed("The AI service sent no prompt"), PromptApi.parse(200, """{"choices":[{"message":{"content":null}}]}"""))
-        assertEquals(PromptReply.Failed("The API key or token was refused", refused = true), PromptApi.parse(401, "{}"))
-        assertEquals(PromptReply.Failed("Nothing found at that address"), PromptApi.parse(404, "Not found"))
+        val noPrompt = PromptReply.Failed("The AI service sent no prompt", presentation = AiReplyError(R.string.ai_ui_prompt_missing))
+        assertEquals(noPrompt, PromptApi.parse(200, """{"choices":[{"message":{"content":"  "}}]}"""))
+        assertEquals(noPrompt, PromptApi.parse(200, """{"choices":[{"message":{"content":null}}]}"""))
+        assertEquals(PromptReply.Failed("The API key or token was refused", refused = true, presentation = AiReplyError.http(401)),
+            PromptApi.parse(401, "{}"))
+        assertEquals(PromptReply.Failed("Nothing found at that address", presentation = AiReplyError.http(404)),
+            PromptApi.parse(404, "Not found"))
         assertEquals(ImageApi.MAX_PROMPT_CHARS, PromptApi.clean("w".repeat(5000)).length)
         assertEquals("“Quoted” inside stays", PromptApi.clean("“Quoted” inside stays"))
     }

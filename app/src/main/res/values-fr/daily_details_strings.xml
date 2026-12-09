@@ -17,4 +17,12 @@
         <item quantity="one">%1$d règle de dictée</item>
         <item quantity="other">%1$d règles de dictée</item>
     </plurals>
+    <string name="backup_apply_failed">Impossible de terminer l’importation de cette sauvegarde.</string>
+    <string name="backup_review_title">Vérifier l’importation</string>
+    <string name="backup_review_counts">Ce fichier contient %1$s et %2$s. Les entrées existantes sont conservées.</string>
+    <string name="backup_review_replace">Vos paramètres actuels seront remplacés par ceux du fichier.</string>
+    <string name="backup_review_confirm">Importer la sauvegarde</string>
+    <string name="backup_not_format">Ce fichier n’est pas une sauvegarde Lowkey. Choisissez un fichier exporté depuis Lowkey.</string>
+    <string name="backup_too_large">Ce fichier est trop volumineux pour une sauvegarde Lowkey. Choisissez un autre fichier de sauvegarde.</string>
+    <string name="backup_newer_version">Cette sauvegarde a été créée avec une version plus récente de Lowkey. Mettez Lowkey à jour avant de l’importer.</string>
 </resources>

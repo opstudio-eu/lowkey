@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.dictionary
 
+import com.rheerkens.androidkeyboard.models.TransferException
+import com.rheerkens.androidkeyboard.models.TransferFailure
+
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -20,7 +23,6 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
 import java.io.OutputStream
 import java.net.URL
 import java.security.MessageDigest
@@ -34,7 +36,7 @@ import kotlin.coroutines.coroutineContext
 data class LanguagePackState(
     val installed: Set<String> = emptySet(),
     val downloads: Map<String, Float> = emptyMap(),
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, TransferFailure> = emptyMap(),
 )
 
 /** Streams the body of an HTTPS [url] into [out]. Must stop promptly when cancelled. */
@@ -59,7 +61,7 @@ class HttpsWordListFetcher : WordListFetcher {
         try {
             withContext(Dispatchers.IO) {
                 val code = connection.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code")
+                if (code !in 200..299) throw TransferException(TransferFailure.Remote(code), "HTTP $code")
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -119,10 +121,10 @@ class LanguagePackStore(
                 throw e
             } catch (e: Exception) {
                 // Cancelling closes the connection, which can surface as an I/O error first.
-                if (isActive) _state.update { it.copy(errors = it.errors + (id to message(e))) }
+                if (isActive) _state.update { it.copy(errors = it.errors + (id to TransferFailure.from(e))) }
             } catch (e: OutOfMemoryError) {
                 // Report it like any failed download instead of taking the keyboard down with it.
-                _state.update { it.copy(errors = it.errors + (id to "Not enough memory to convert the word list")) }
+                _state.update { it.copy(errors = it.errors + (id to TransferFailure.Kind.MEMORY)) }
             }
         }
         // Runs however the job ends, also when it is cancelled before it ever starts.
@@ -150,14 +152,16 @@ class LanguagePackStore(
     /** Downloads, verifies, converts and saves [language]. Throws on any failure. */
     internal suspend fun install(language: KeyboardLanguage) {
         // Another install may create the folder at the same moment: only its absence is an error.
-        if (!dir.mkdirs() && !dir.isDirectory) throw IOException("Can't create the dictionary folder")
+        if (!dir.mkdirs() && !dir.isDirectory) {
+            throw TransferException(TransferFailure.Kind.SAVE, "Can't create the dictionary folder")
+        }
         val expectedText = language.sourceBytes * 4 / 3 + 4
         // Base64 line breaks add under 3%; anything beyond this is not the pinned file.
         val limit = expectedText + expectedText / 16 + 4096
         val text = object : ByteArrayOutputStream((expectedText + 1024).toInt()) {
             var lastReported = -1
             override fun write(b: ByteArray, off: Int, len: Int) {
-                if (count + len > limit) throw IOException("The word list is larger than expected")
+                if (count + len > limit) throw TransferException(TransferFailure.Kind.FILE, "The word list is larger than expected")
                 super.write(b, off, len)
                 val permille = (count * 1000L / expectedText).toInt().coerceIn(0, 999)
                 if (permille / 10 != lastReported) {
@@ -171,11 +175,11 @@ class LanguagePackStore(
         val gz = try {
             Base64.getMimeDecoder().decode(text.toByteArray())
         } catch (e: IllegalArgumentException) {
-            throw IOException("The download is not a word list", e)
+            throw TransferException(TransferFailure.Kind.FILE, "The download is not a word list", e)
         }
         val sha = MessageDigest.getInstance("SHA-256").digest(gz).joinToString("") { "%02x".format(it) }
         if (gz.size.toLong() != language.sourceBytes || sha != language.sourceSha256) {
-            throw IOException("Checksum mismatch: the download is not the pinned word list")
+            throw TransferException(TransferFailure.Kind.FILE, "Checksum mismatch: the download is not the pinned word list")
         }
         val tmp = File(dir, language.dictionaryFile + ".tmp")
         val context = coroutineContext
@@ -186,7 +190,7 @@ class LanguagePackStore(
         context.ensureActive()
         // A crash between these steps leaves no marker, so the language counts as not installed.
         marker(language).delete()
-        if (!tmp.renameTo(file(language))) throw IOException("Can't save the word list")
+        if (!tmp.renameTo(file(language))) throw TransferException(TransferFailure.Kind.SAVE, "Can't save the word list")
         marker(language).writeText(language.sourceSha256)
     }
 
@@ -204,9 +208,4 @@ class LanguagePackStore(
         File(dir, language.dictionaryFile + ".tmp").delete()
     }
 
-    private fun message(e: Exception): String = when (e) {
-        is java.net.UnknownHostException, is java.net.ConnectException -> "No connection"
-        is java.net.SocketTimeoutException -> "The connection timed out"
-        else -> e.message ?: "Download failed"
-    }
 }

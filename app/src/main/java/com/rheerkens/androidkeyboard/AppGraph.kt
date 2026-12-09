@@ -301,14 +301,19 @@ object AppGraph {
         }.getOrElse { context.getString(R.string.backup_save_failed) }
     }
 
-    /**
-     * Reads a backup from [uri]: adds its words and speech rules that aren't saved yet and takes
-     * its settings. Returns what to tell the user, including languages to download again.
-     */
-    suspend fun importBackup(context: Context, uri: android.net.Uri): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    /** Parses a backup for review without changing the app or reopening the file after consent. */
+    suspend fun readBackup(context: Context, uri: android.net.Uri): Result<com.rheerkens.androidkeyboard.backup.BackupContents> =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val input = context.contentResolver.openInputStream(uri) ?: error("The file couldn't be opened")
+                input.use(com.rheerkens.androidkeyboard.backup.BackupFile::read)
+            }
+        }
+
+    /** Applies the exact backup the user reviewed. */
+    suspend fun applyBackup(context: Context, contents: com.rheerkens.androidkeyboard.backup.BackupContents): String =
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
-            val input = context.contentResolver.openInputStream(uri) ?: error("The file couldn't be opened")
-            val contents = input.use(com.rheerkens.androidkeyboard.backup.BackupFile::read)
             val (terms, rules) = dictionary.import(contents.terms, contents.rules)
             if (contents.settings.isNotEmpty()) settings.importValues(contents.settings)
             val missing = settings.current.enabledKeyboards.mapNotNull { languages[it.substringBefore(':')] }
@@ -318,7 +323,7 @@ object AppGraph {
                 context.resources.getQuantityString(R.plurals.dictionary_words, terms, terms),
                 context.resources.getQuantityString(R.plurals.backup_speech_rules, rules, rules),
             ) + if (missing.isEmpty()) "" else " " + context.getString(R.string.backup_redownload, missing.joinToString(", "))
-        }.getOrElse { context.getString(R.string.backup_read_failed) }
+        }.getOrElse { context.getString(R.string.backup_apply_failed) }
     }
 
     /**

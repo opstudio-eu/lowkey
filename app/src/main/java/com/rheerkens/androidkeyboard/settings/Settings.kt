@@ -133,6 +133,7 @@ data class Settings(
     val rememberLastMode: Boolean = true,
     val liveTextInEditor: Boolean = true,
     val autoStop: AutoStop = AutoStop.OFF,
+    val keepDictationRecovery: Boolean = false,
     val continuousDictation: Boolean = false,
     val applyPhraseRules: Boolean = false,
     val matchTermCase: Boolean = true,

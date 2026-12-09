@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.dictionary
 
+import com.rheerkens.androidkeyboard.models.TransferFailure
+
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -67,7 +69,7 @@ class LanguagePackStoreTest {
         store.download("sv")
         advanceUntilIdle()
         assertFalse(store.isInstalled(swedish))
-        assertTrue(store.state.value.errors.getValue("sv").startsWith("Checksum mismatch"))
+        assertEquals(TransferFailure.Kind.FILE, store.state.value.errors["sv"])
         assertTrue(store.state.value.downloads.isEmpty())
         assertTrue(dir.listFiles()!!.isEmpty())
     }
@@ -83,7 +85,7 @@ class LanguagePackStoreTest {
         )
         store.download("sv")
         advanceUntilIdle()
-        assertEquals("No connection", store.state.value.errors["sv"])
+        assertEquals(TransferFailure.Kind.CONNECTION, store.state.value.errors["sv"])
         fail = false
         store.download("sv")
         advanceUntilIdle()
@@ -154,7 +156,7 @@ class LanguagePackStoreTest {
         )
         store.download("sv")
         advanceUntilIdle()
-        assertEquals("Not enough memory to convert the word list", store.state.value.errors["sv"])
+        assertEquals(TransferFailure.Kind.MEMORY, store.state.value.errors["sv"])
         assertFalse(store.isInstalled(swedish))
     }
 
@@ -163,7 +165,7 @@ class LanguagePackStoreTest {
         val store = LanguagePackStore(tmp.newFolder("d"), catalog, this, serving(ByteArray(gz.size + 200_000)), StandardTestDispatcher(testScheduler))
         store.download("sv")
         advanceUntilIdle()
-        assertEquals("The word list is larger than expected", store.state.value.errors["sv"])
+        assertEquals(TransferFailure.Kind.FILE, store.state.value.errors["sv"])
     }
 
     @Test

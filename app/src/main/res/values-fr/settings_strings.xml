@@ -47,6 +47,7 @@
     <string name="settings_physical">Clavier physique</string>
     <string name="settings_show_physical">Afficher avec un clavier physique</string>
     <string name="settings_show_physical_hint">Le clavier reste réduit à l’écran pour garder la dictée à portée de main. Touchez le bouton du clavier pour l’agrandir.</string>
+    <string name="settings_physical_shortcuts">Lorsque Lowkey est visible, utilisez Ctrl + Alt gauche : D pour démarrer ou arrêter la dictée, Maj + D pour annuler, R pour insérer une dictée récupérée et V pour ouvrir l’historique du presse-papiers. Dans l’historique, utilisez les flèches pour choisir, Entrée pour coller ou Échap pour fermer.</string>
     <string name="settings_theme_system">Système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>

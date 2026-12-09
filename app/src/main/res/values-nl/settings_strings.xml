@@ -47,6 +47,7 @@
     <string name="settings_physical">Fysiek toetsenbord</string>
     <string name="settings_show_physical">Tonen bij een fysiek toetsenbord</string>
     <string name="settings_show_physical_hint">Blijft geminimaliseerd op het scherm, zodat dicteren binnen handbereik blijft. Tik op de toetsenbordknop om het uit te klappen.</string>
+    <string name="settings_physical_shortcuts">Als Lowkey zichtbaar is, gebruik Ctrl + linker Alt: D om dicteren te starten of te stoppen, Shift + D om te annuleren, R om een hersteld dictaat in te voegen, V voor de klembordgeschiedenis. Gebruik in de geschiedenis de pijltjes om te kiezen, Enter om te plakken of Esc om te sluiten.</string>
     <string name="settings_theme_system">Systeem</string>
     <string name="settings_theme_light">Licht</string>
     <string name="settings_theme_dark">Donker</string>

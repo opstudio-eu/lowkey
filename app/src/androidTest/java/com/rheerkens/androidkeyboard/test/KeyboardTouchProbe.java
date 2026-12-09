@@ -7,6 +7,8 @@ import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.InputDevice;
+import android.view.KeyCharacterMap;
+import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.inputmethod.InputMethodInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -17,8 +19,10 @@ import android.accessibilityservice.AccessibilityServiceInfo;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Actual IME touch regression, no helper IME or key-event text injection. */
+/** Actual IME regression probes. Touch cases use no helper IME or key-event text injection. */
 public final class KeyboardTouchProbe extends Instrumentation {
+    private static final int LOWKEY_CHORD = KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON
+        | KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON;
     private Bundle arguments;
     private UiAutomation ui;
     private com.rheerkens.androidkeyboard.settings.Settings savedSettings;
@@ -89,14 +93,22 @@ public final class KeyboardTouchProbe extends Instrumentation {
             AccessibilityServiceInfo info = ui.getServiceInfo();
             info.flags |= AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS;
             ui.setServiceInfo(info);
+            if (arguments.getString("probe", "burst").equals("key-event-passthrough")) { keyEventPassthrough(result); return; }
+            if (arguments.getString("probe", "burst").equals("clipboard-shortcut")) { clipboardShortcut(result); return; }
             if (arguments.getString("probe", "burst").equals("layout")) { layout(result); return; }
             if (arguments.getString("probe", "burst").equals("latency")) { latency(result); return; }
             if (arguments.getString("probe", "burst").equals("editor-french")) { editorFrench(result); return; }
+            if (arguments.getString("probe", "burst").equals("clipboard-actions")) { clipboardActions(result); return; }
+            if (arguments.getString("probe", "burst").equals("text-review")) { textReview(result); return; }
+            if (arguments.getString("probe", "burst").equals("focus-return")) { focusReturn(result); return; }
+            if (arguments.getString("probe", "burst").equals("annotation-controls")) { annotationControls(result); return; }
+            if (arguments.getString("probe", "burst").equals("last-message")) { lastMessage(result); return; }
             if (arguments.getString("probe", "burst").equals("clipboard")) { clipboard(result); return; }
             if (arguments.getString("probe", "burst").equals("number-fields")) { numberFields(result); return; }
             if (arguments.getString("probe", "burst").equals("clip-hygiene")) { clipHygiene(result); return; }
             if (arguments.getString("probe", "burst").equals("dictation-recovery")) { dictationRecovery(result, true); return; }
             if (arguments.getString("probe", "burst").equals("dictation-restart")) { dictationRecovery(result, false); return; }
+            if (arguments.getString("probe", "burst").equals("dictation-shortcut")) { dictationRecovery(result, true); return; }
             startActivitySync(new Intent().setClassName(getTargetContext(), "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             AccessibilityNodeInfo launch = waitLabel("Try your keyboard");
             while (launch != null && !launch.performAction(AccessibilityNodeInfo.ACTION_CLICK)) launch = launch.getParent();
@@ -109,6 +121,8 @@ public final class KeyboardTouchProbe extends Instrumentation {
             cancelPointers();
             if (arguments.getString("steady-shift", "0").equals("1")) { waitLabel("Shift on").performAction(AccessibilityNodeInfo.ACTION_CLICK); SystemClock.sleep(300); }
             if (arguments.getString("probe", "burst").equals("numbers")) { numbers(result); return; }
+            if (arguments.getString("probe", "burst").equals("placement-buttons")) { placementButtons(result); return; }
+            if (arguments.getString("probe", "burst").equals("cursor-buttons")) { cursorButtons(result); return; }
             if (arguments.getString("probe", "burst").equals("context-language")) { contextLanguage(result); return; }
             if (arguments.getString("probe", "burst").equals("learning")) { learning(result); return; }
             if (arguments.getString("probe", "burst").equals("trackpad-edit")) { trackpadEdit(result); return; }
@@ -281,6 +295,417 @@ public final class KeyboardTouchProbe extends Instrumentation {
             if (!fixture.delete()) fixture.deleteOnExit();
         }
         result.putString("stream", "probe=editor-french PASS: editor title, caption, attach, pen, and crop control\n");
+        finish(0, result);
+    }
+
+    private void keyEventPassthrough(Bundle result) {
+        String fixture = getContext().getPackageName();
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(fixture,
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Clipboard integration fixture");
+        waitLowkeyInputWindow();
+        waitHostText(fixture, "", 0);
+
+        // Send events through Android, not via ACTION_SET_TEXT or the soft keys. These are
+        // synthetic keyboard events, not evidence about physical-device or AT compatibility.
+        keyboardEvent(KeyEvent.KEYCODE_A);
+        keyboardEvent(KeyEvent.KEYCODE_B);
+        waitHostText(fixture, "ab", 2);
+        keyboardEvent(KeyEvent.KEYCODE_DPAD_LEFT);
+        waitHostText(fixture, "ab", 1);
+        keyboardEvent(KeyEvent.KEYCODE_DEL);
+        waitHostText(fixture, "b", 0);
+        keyboardEvent(KeyEvent.KEYCODE_DPAD_RIGHT);
+        waitHostText(fixture, "b", 1);
+        keyboardEvent(KeyEvent.KEYCODE_ENTER);
+        keyboardEvent(KeyEvent.KEYCODE_C);
+        waitHostText(fixture, "b\nc", 3);
+
+        result.putString("stream", "probe=key-event-passthrough PASS: Android keyboard events reach the multiline host with Lowkey initially visible\n");
+        finish(0, result);
+    }
+
+    private void waitLowkeyInputWindow() {
+        String lowkey = getTargetContext().getPackageName();
+        for (int i = 0; i < 80; i++) {
+            for (AccessibilityWindowInfo window : ui.getWindows()) {
+                if (window.getType() != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue;
+                AccessibilityNodeInfo root = window.getRoot();
+                if (root != null && lowkey.contentEquals(root.getPackageName())) return;
+            }
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Lowkey input window was not shown in the fixture");
+    }
+
+    private void keyboardEvent(int keyCode) {
+        keyboardEvent(keyCode, 0);
+    }
+
+    private void keyboardEvent(int keyCode, int modifiers) {
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            KeyEvent event = new KeyEvent(down, SystemClock.uptimeMillis(), action, keyCode,
+                0, modifiers, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, InputDevice.SOURCE_KEYBOARD);
+            if (!ui.injectInputEvent(event, true)) throw new AssertionError("Keyboard injection refused: " + keyCode);
+        }
+    }
+
+    private void clipboardShortcut(Bundle result) {
+        if (!getTargetContext().getPackageName().endsWith(".uipreview")) {
+            throw new AssertionError("Run clipboard-shortcut on an isolated -PuiPreview=true build");
+        }
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getContext().getPackageName(),
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Clipboard integration fixture");
+        waitLowkeyInputWindow();
+        tap(bounds(waitLabel("Copy text")));
+        tap(bounds(waitLabel("Clear clipboard history")));
+        waitLabel("Clipboard history cleared");
+        tap(bounds(waitLabel("Clear clip")));
+        tap(bounds(waitLabel("Copy text")));
+        waitShortcutDescription("Paste copied text: MiXeD");
+        tap(bounds(waitLabel("Copy marker")));
+        waitShortcutDescription("Paste copied text: marker from plain field");
+
+        keyboardEvent(KeyEvent.KEYCODE_V, LOWKEY_CHORD);
+        waitShortcutDescription("Clipboard 1 of 2. marker from plain field");
+        keyboardEvent(KeyEvent.KEYCODE_DPAD_RIGHT);
+        waitShortcutDescription("Clipboard 2 of 2. MiXeD");
+        keyboardEvent(KeyEvent.KEYCODE_ESCAPE);
+        for (int i = 0; i < 30 && descriptionContains("Clipboard 2 of 2."); i++) SystemClock.sleep(100);
+        if (descriptionContains("Clipboard 2 of 2.")) throw new AssertionError("Escape didn't close clipboard");
+        waitEditorText("");
+
+        keyboardEvent(KeyEvent.KEYCODE_V, LOWKEY_CHORD);
+        waitShortcutDescription("Clipboard 1 of 2. marker from plain field");
+        keyboardEvent(KeyEvent.KEYCODE_DPAD_RIGHT);
+        waitShortcutDescription("Clipboard 2 of 2. MiXeD");
+        keyboardEvent(KeyEvent.KEYCODE_ENTER);
+        waitEditorText(ClipboardFixtureActivity.SAMPLE);
+        keyboardEvent(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON);
+        waitEditorText(ClipboardFixtureActivity.SAMPLE + "marker from plain field");
+
+        tap(bounds(waitLabel("Password editor")));
+        for (int i = 0; i < 30 && !waitEditable().isPassword(); i++) SystemClock.sleep(100);
+        if (!waitEditable().isPassword()) throw new AssertionError("Password fixture had no password field");
+        keyboardEvent(KeyEvent.KEYCODE_V, LOWKEY_CHORD);
+        SystemClock.sleep(250);
+        if (descriptionContains("Arrows to choose")) throw new AssertionError("Clipboard shortcut exposed a private field");
+        result.putString("stream", "probe=clipboard-shortcut PASS: older clip selection, Esc, Enter, host Ctrl+V and sensitive field\n");
+        finish(0, result);
+    }
+
+    private void waitShortcutDescription(String description) {
+        for (int i = 0; i < 50; i++) {
+            if (descriptionContains(description)) return;
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Missing shortcut clipboard selection: " + description);
+    }
+
+    private void waitHostText(String fixture, String text, int cursor) {
+        String observed = "no focused fixture editor";
+        for (int i = 0; i < 50; i++) {
+            for (AccessibilityNodeInfo node : nodes()) {
+                if (fixture.contentEquals(node.getPackageName()) && node.isEditable() && node.isFocused()
+                        && "Clipboard test editor".contentEquals(node.getContentDescription())) {
+                    String actual = node.getText() == null ? "" : node.getText().toString();
+                    int start = node.getTextSelectionStart(), end = node.getTextSelectionEnd();
+                    observed = "text length " + actual.length() + ", selection " + start + "–" + end;
+                    // Some Android versions omit selection metadata for an empty EditText.
+                    if (text.equals(actual) && ((start == cursor && end == cursor)
+                            || (text.isEmpty() && start == -1 && end == -1))) return;
+                }
+            }
+            SystemClock.sleep(100);
+        }
+        throw new AssertionError("Host field did not reach expected synthetic text length " + text.length()
+            + " and cursor " + cursor + "; observed " + observed);
+    }
+
+    private void clipboardActions(Bundle result) {
+        if (!getTargetContext().getPackageName().endsWith(".uipreview")) {
+            throw new AssertionError("Run clipboard-actions on an isolated -PuiPreview=true build");
+        }
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getContext().getPackageName(),
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Clipboard integration fixture");
+        waitLabel("Switch to voice typing");
+        tap(bounds(waitLabel("Image editor")));
+        // The system clipboard outlives instrumentation; a previous probe can seed a text clip.
+        // Set up the single-image path first, then add a second clip below to test the chooser.
+        tap(bounds(waitLabel("Copy text")));
+        tap(bounds(waitLabel("Clear clipboard history")));
+        waitLabel("Clipboard history cleared");
+        tap(bounds(waitLabel("Clear clip")));
+        tap(bounds(waitLabel("Copy image")));
+        waitLabel("Paste copied image");
+        tap(bounds(waitLabel("Clipboard actions")));
+        tap(bounds(waitLabel("Show clip preview")));
+        waitLabel("Preview");
+        tap(bounds(waitLabel("Hide clip preview")));
+        waitLabel("Show clip preview");
+        tap(bounds(waitLabel("Close clipboard actions")));
+        waitLabel("Paste copied image");
+
+        if (!keyboardAction("Show clip preview")) throw new AssertionError("Missing clip preview accessibility action");
+        waitLabel("Preview");
+        tap(bounds(waitLabel("Close clipboard actions")));
+        tap(bounds(waitLabel("Clipboard actions")));
+        tap(bounds(waitLabel("Paste this clip")));
+        waitLabel("Image received: 24x24; permission requested");
+
+        tap(bounds(waitLabel("Plain editor")));
+        waitLabel("Copied image. This field doesn't accept images");
+        tap(bounds(waitLabel("Copy text")));
+        waitLabel("Clipboard actions");
+        tap(bounds(waitLabel("Clipboard actions")));
+        waitLabel("Choose a clipboard item");
+        tap(bounds(waitLabel("Actions for copied image")));
+        waitLabel("Edit clipboard image");
+        if (nodes().stream().anyMatch(node -> "Paste this clip".contentEquals(String.valueOf(node.getContentDescription())))) {
+            throw new AssertionError("An unsupported target must not offer paste in the actions");
+        }
+        tap(bounds(waitLabel("Edit clipboard image")));
+        waitLabel("Edit image");
+        tap(bounds(waitLabel("Crop")));
+        tap(bounds(waitLabel("Adjust crop with buttons")));
+        waitLabel("Left edge: 0 px");
+        tap(bounds(waitLabel("Increase: Left edge")));
+        waitLabel("Left edge: 1 px");
+        tap(bounds(waitLabel("Done")));
+        AccessibilityNodeInfo reset = waitLabel("Reset crop");
+        while (reset != null && !reset.isClickable()) reset = reset.getParent();
+        if (reset == null || !reset.isEnabled()) throw new AssertionError("Crop does not reflect button adjustment");
+        result.putString("stream", "probe=clipboard-actions PASS: tap-only preview, paste, choosing multiple clips, edit and adjust crop; accessibility preview; unsupported paste hidden\n");
+        finish(0, result);
+    }
+
+    private void textReview(Bundle result) {
+        if (!getTargetContext().getPackageName().endsWith(".uipreview")) {
+            throw new AssertionError("Run text-review on an isolated -PuiPreview=true build");
+        }
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getContext().getPackageName(),
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity").putExtra("reviewText", true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Clipboard integration fixture");
+        waitLabel("Switch to voice typing");
+        clickLabel("Copy text");
+        clickLabel("Clear clipboard history");
+        waitLabel("Clipboard history cleared");
+        clickLabel("Clear clip");
+        clickLabel("Copy long text");
+        clickLabel("View full text");
+        waitLabel("Close text preview");
+        waitEditorText("");
+        clickLabel("Close text preview");
+        clickLabel("Copy review text");
+        clickLabel("Clipboard actions");
+        clickLabel("Show clip preview");
+        AccessibilityNodeInfo full = waitLabel(ClipboardFixtureActivity.REVIEW_TEXT);
+        while (full != null && !full.isScrollable()) full = full.getParent();
+        if (full == null || !full.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            throw new AssertionError("Full history preview must scroll");
+        }
+        waitEditorText("");
+        clickLabel("Close clipboard actions");
+        clickLabel("Sensitive clip");
+        waitLabel("Paste copied text");
+        if (descriptionContains("secret fixture") || nodes().stream().anyMatch(n ->
+                String.valueOf(n.getText()).contains("secret fixture")) || matchingLabel("View full text") != null) {
+            throw new AssertionError("Sensitive clip is exposed in the preview UI");
+        }
+        String prefix = "zorbblend";
+        String first = prefix + "identicalprefixandfirstending";
+        String second = prefix + "identicalprefixandsecondending";
+        runOnMainSync(() -> TypingProbeConfig.addPreviewTerms(first, second));
+        try {
+            setEditorText(prefix);
+            waitLabel("Insert " + first);
+            waitLabel("Insert " + second);
+            clickLabel("View full text");
+            waitLabel(first);
+            waitLabel(second);
+            waitEditorText(prefix);
+            clickLabel("Close text preview");
+            clickLabel("Insert " + second);
+            waitEditorText(second + " ");
+        } finally {
+            runOnMainSync(() -> TypingProbeConfig.removePreviewTerms(first, second));
+        }
+        result.putString("stream", "probe=text-review PASS: distinct suggestion endings; normal insertion; current clip preview; history scroll; no paste or sensitive leak\n");
+        finish(0, result);
+    }
+
+    private void focusReturn(Bundle result) {
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        for (int attempt = 0; attempt < 2; attempt++) {
+            tap(bounds(waitLabel("Try your keyboard")));
+            waitLabel("Close keyboard test");
+            if (attempt == 0) clickLabel("Close keyboard test");
+            else {
+                sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+                SystemClock.sleep(450);
+                sendKeyDownUpSync(KeyEvent.KEYCODE_BACK);
+            }
+            long deadline = SystemClock.uptimeMillis() + 4_000;
+            boolean restored = false;
+            while (SystemClock.uptimeMillis() < deadline && !restored) {
+                restored = nodes().stream().anyMatch(n -> n.isFocused() &&
+                    String.valueOf(n.getContentDescription()).startsWith("Try your keyboard"));
+                if (!restored) SystemClock.sleep(120);
+            }
+            if (!restored) throw new AssertionError("Input focus did not return to the test-sheet opener, attempt " + attempt);
+        }
+        result.putString("stream", "probe=focus-return PASS: input focus returns to test-sheet opener after Close and Back\n");
+        finish(0, result);
+    }
+
+    private void annotationControls(Bundle result) {
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getContext().getPackageName(),
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Switch to voice typing");
+        tap(bounds(waitLabel("Copy image")));
+        tap(bounds(waitLabel("Clipboard actions")));
+        AccessibilityNodeInfo picker = matchingLabel("Actions for copied image");
+        if (picker != null) tap(bounds(picker));
+        tap(bounds(waitLabel("Edit clipboard image")));
+        waitLabel("Edit image");
+        tap(bounds(waitLabel("Zoom and pan")));
+        waitLabel("Zoom: 100%");
+        focusByTab(waitLabel("Zoom in"));
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_DPAD_CENTER);
+        waitLabel("Zoom: 125%");
+        tap(bounds(waitLabel("View left")));
+        tap(bounds(waitLabel("Fit")));
+        waitLabel("Zoom: 100%");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        clickLabel("Annotations");
+        clickLabel("Add a note");
+        waitLabel("Note on the image");
+        setEditorText("Fixture note");
+        clickLabel("Add");
+        clickLabel("Annotations");
+        clickLabel("1 · Fixture note");
+        waitLabel("Vertical position: 6 px");
+        clickLabel("Increase: Vertical position");
+        waitLabel("Vertical position: 7 px");
+        clickLabel("All annotations");
+        clickLabel("Add shape: Rectangle");
+        waitLabel("Horizontal position: 12 px");
+        tap(bounds(waitLabel("Increase: Horizontal position")));
+        waitLabel("Horizontal position: 13 px");
+        tap(bounds(waitLabel("Increase: Width")));
+        waitLabel("Width: 13 px");
+        tap(bounds(waitLabel("Increase: Angle")));
+        waitLabel("Angle: 15°");
+        tap(bounds(waitLabel("All annotations")));
+        waitLabel("2 · Rectangle");
+        tap(bounds(waitLabel("Close")));
+        result.putString("stream", "probe=annotation-controls PASS: Tab/DPAD zoom, pan, fit, Back, shape creation, move, resize and rotation, and note positioning without dragging\n");
+        finish(0, result);
+    }
+
+    private AccessibilityNodeInfo matchingLabel(String label) {
+        for (AccessibilityNodeInfo node : nodes())
+            if (label.equals(String.valueOf(node.getContentDescription())) || label.equals(String.valueOf(node.getText()))) return node;
+        return null;
+    }
+
+    private void focusByTab(AccessibilityNodeInfo target) {
+        for (int step = 0; step < 15; step++) {
+            AccessibilityNodeInfo node = target;
+            while (node != null) {
+                if (node.refresh() && node.isFocused()) return;
+                node = node.getParent();
+            }
+            sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_TAB);
+            SystemClock.sleep(120);
+        }
+        throw new AssertionError("Could not reach action with Tab: " + target.getText());
+    }
+
+    private void lastMessage(Bundle result) {
+        startActivitySync(new Intent().setClassName(getTargetContext(),
+            "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        getTargetContext().startActivity(new Intent().setClassName(getContext().getPackageName(),
+            "com.rheerkens.androidkeyboard.test.ClipboardFixtureActivity")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        waitLabel("Switch to voice typing");
+        tap(bounds(waitLabel("Plain editor")));
+        tap(bounds(waitLabel("Copy text")));
+        waitLabel("Clipboard actions");
+        tap(bounds(waitLabel("Clear clipboard history")));
+        waitLabel("Clipboard history cleared");
+        tap(bounds(waitLabel("Restart same editor")));
+        waitLabel("Switch to voice typing");
+        tap(bounds(waitLabel("Open keyboard tools")));
+        tap(bounds(waitLabel("Show last message")));
+        waitLabel("Clipboard history cleared");
+        tap(bounds(waitLabel("Password editor")));
+        tap(bounds(waitLabel("Open keyboard tools")));
+        if (nodes().stream().anyMatch(node -> "Show last message".contentEquals(String.valueOf(node.getText()))
+            || "Hide last message".contentEquals(String.valueOf(node.getText())))) {
+            throw new AssertionError("Last message survived switching to a sensitive field");
+        }
+        result.putString("stream", "probe=last-message PASS: reread after editor restart, cleared for sensitive input\n");
+        finish(0, result);
+    }
+
+    private void cursorButtons(Bundle result) {
+        setEditorText("test");
+        Bundle selection = new Bundle();
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 2);
+        selection.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, 2);
+        if (!waitEditable().performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, selection))
+            throw new AssertionError("Could not place cursor");
+        tap(bounds(waitLabel("Open keyboard tools")));
+        tap(bounds(waitLabel("Cursor and selection")));
+        tap(bounds(waitLabel("Move cursor left")));
+        tap(bounds(waitLabel("Extend selection")));
+        tap(bounds(waitLabel("Move cursor right")));
+        tap(bounds(waitLabel("Cut")));
+        waitEditorText("tst");
+        result.putString("stream", "probe=cursor-buttons PASS: moved cursor, extended the selection and cut without dragging\n");
+        finish(0, result);
+    }
+
+    private void placementButtons(Bundle result) {
+        tap(bounds(waitLabel("Open keyboard tools")));
+        tap(bounds(waitLabel("Size & position")));
+        tap(bounds(waitLabel("Adjust with buttons")));
+        waitLabel("Adjustment: Resize top edge. Tap to change");
+        int previous = bounds(waitLabel("Resize top edge")).centerY();
+        tap(bounds(waitLabel("Increase: Resize top edge")));
+        int updated = previous;
+        for (int i = 0; i < 30 && updated == previous; i++) {
+            SystemClock.sleep(60);
+            updated = bounds(waitLabel("Resize top edge")).centerY();
+        }
+        try {
+            if (updated >= previous) throw new AssertionError("Top edge did not move up: " + previous + " -> " + updated);
+        } finally {
+            tap(bounds(waitLabel("Decrease: Resize top edge")));
+            tap(bounds(waitLabel("Finish changing keyboard size and position")));
+        }
+        waitLabel("Open keyboard tools");
+        result.putString("stream", "probe=placement-buttons PASS: resized and restored top edge without dragging\n");
         finish(0, result);
     }
 
@@ -900,6 +1325,7 @@ public final class KeyboardTouchProbe extends Instrumentation {
     }
 
     private void dictationRecovery(Bundle result, boolean reject) {
+        boolean shortcut = arguments.getString("probe").equals("dictation-shortcut");
         startActivitySync(new Intent().setClassName(getTargetContext(),
             "com.rheerkens.androidkeyboard.companion.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         getTargetContext().startActivity(new Intent().setClassName(
@@ -909,16 +1335,25 @@ public final class KeyboardTouchProbe extends Instrumentation {
         waitLabel("Latency fixture");
         expandKeyboard();
         setEditorText("Fixture marker");
-        tap(bounds(waitLabel("Switch to voice typing")));
+        if (shortcut) {
+            keyboardEvent(KeyEvent.KEYCODE_D, LOWKEY_CHORD);
+            waitLabel("Stop and insert text");
+            keyboardEvent(KeyEvent.KEYCODE_D, LOWKEY_CHORD | KeyEvent.META_SHIFT_ON);
+            waitLabel("Switch to voice typing");
+            waitEditorText("Fixture marker");
+            keyboardEvent(KeyEvent.KEYCODE_D, LOWKEY_CHORD);
+        } else tap(bounds(waitLabel("Switch to voice typing")));
         waitLabel("Stop and insert text");
         if (!reject) clickLabel("Restart input connection");
         SystemClock.sleep(8_500);
         if (reject) clickLabel("Move cursor on final check");
-        tap(bounds(waitLabel("Stop and insert text")));
+        if (shortcut) keyboardEvent(KeyEvent.KEYCODE_D, LOWKEY_CHORD);
+        else tap(bounds(waitLabel("Stop and insert text")));
         if (reject) {
             AccessibilityNodeInfo insert = waitLabel("Insert recovered dictation");
             waitEditorText("Fixture marker");
-            tap(bounds(insert));
+            if (shortcut) keyboardEvent(KeyEvent.KEYCODE_R, LOWKEY_CHORD);
+            else tap(bounds(insert));
         }
         for (int i = 0; i < 80 && "Fixture marker".equals(editorText()); i++) SystemClock.sleep(100);
         if (editorText().trim().equals("Fixture marker") ||
@@ -927,7 +1362,8 @@ public final class KeyboardTouchProbe extends Instrumentation {
         }
         SystemClock.sleep(200);
         if (descriptionContains("Insert recovered dictation")) throw new AssertionError("Recovery wasn't consumed");
-        result.putString("stream", reject
+        result.putString("stream", shortcut
+            ? "probe=dictation-shortcut PASS: started, cancelled, stopped and recovered using only shortcut keys\n" : reject
             ? "probe=dictation-recovery PASS: moved caret, manual insertion, consumed once\n"
             : "probe=dictation-restart PASS: same editor restarted, dictation inserted normally\n");
         finish(0, result);

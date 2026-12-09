@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_keyboard_position">Presse-papiers %1$d sur %2$d</string>
+    <string name="clip_keyboard_controls">Flèches pour choisir, Entrée pour coller, Échap pour fermer</string>
+    <string name="clip_keyboard_empty">Aucun élément du presse-papiers ne peut être collé ici</string>
+    <string name="clip_choose_item">Choisir un élément du presse-papiers</string>
+    <string name="clip_choose_text">Actions pour le texte copié : %1$s</string>
+    <string name="clip_choose_image">Actions pour l’image copiée</string>
+    <string name="clip_choose_screenshot">Actions pour la capture d’écran</string>
+    <string name="tools_last_message">Afficher le dernier message</string>
+    <string name="tools_hide_last_message">Masquer le dernier message</string>
+    <string name="voice_panel_listening">Écoute en cours</string>
+    <string name="crop_adjust_buttons">Régler le recadrage avec des boutons</string>
+    <string name="crop_adjust_hint">Les positions sont mesurées depuis le haut ou la gauche de l’image d’origine.</string>
+    <string name="crop_edge_left">Bord gauche</string>
+    <string name="crop_edge_top">Bord supérieur</string>
+    <string name="crop_edge_right">Bord droit</string>
+    <string name="crop_edge_bottom">Bord inférieur</string>
+    <string name="crop_edge_value">%1$s : %2$d px</string>
+    <string name="adjust_increase_named">Augmenter : %1$s</string>
+    <string name="adjust_decrease_named">Diminuer : %1$s</string>
+    <string name="resize_use_buttons">Ajuster avec des boutons</string>
+    <string name="resize_use_drag">Afficher les poignées</string>
+    <string name="resize_choose_adjustment">Réglage : %1$s. Touchez pour changer</string>
+    <string name="resize_horizontal">Position horizontale</string>
+    <string name="resize_vertical">Position verticale</string>
+    <string name="ime_view_full_text">Voir le texte intégral</string>
+    <string name="ime_full_text">Texte intégral</string>
+    <string name="ime_close_text_preview">Fermer l’aperçu du texte</string>
+</resources>

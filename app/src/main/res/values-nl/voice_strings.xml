@@ -1,6 +1,6 @@
 <resources>
     <string name="voice_note_cancelled">Geannuleerd</string>
-    <string name="voice_note_failed">Dicteren mislukt · %1$s</string>
+    <string name="voice_note_failed">Kon het dicteren niet afronden. Controleer de microfoontoegang en het spraakmodel en probeer opnieuw.</string>
     <string name="voice_note_ready_to_type">Klaar om te typen</string>
     <string name="voice_note_crash_named">%1$s stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>
     <string name="voice_note_crash">Het model stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>
@@ -44,4 +44,6 @@
     <string name="voice_entry">Overschakelen naar dicteren</string>
     <string name="voice_entry_no_model">Geen model geselecteerd</string>
     <string name="voice_entry_ready">Klaar</string>
+    <string name="voice_recovery_no_limit">Dictaatherstel zonder tijdslimiet</string>
+    <string name="voice_recovery_no_limit_hint">Geldt voor nieuwe herstelteksten. De tekst blijft in het geheugen tot je die invoegt of weggooit, een nieuw dictaat start of Android Lowkey afsluit. Ze wordt niet opgeslagen of gekopieerd.</string>
 </resources>

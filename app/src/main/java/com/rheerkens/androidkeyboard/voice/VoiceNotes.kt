@@ -18,7 +18,7 @@ object VoiceNotes {
             is VoiceOutcome.Recoverable -> getString(R.string.voice_note_recover)
             is VoiceOutcome.Notice -> outcome.text
             is VoiceOutcome.Cancelled -> when {
-                outcome.error != null -> getString(R.string.voice_note_failed, outcome.error)
+                outcome.error != null -> getString(R.string.voice_note_failed)
                 outcome.leftInEditor -> getQuantityString(
                     R.plurals.voice_note_left_in_field, outcome.wordsDiscarded, outcome.wordsDiscarded,
                 )

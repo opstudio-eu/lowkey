@@ -134,7 +134,7 @@ private fun WelcomeBrand() {
         Icon(painterResource(R.drawable.opstudio_logo_blue), null, Modifier.size(44.dp, 35.dp), tint = Color.White)
         Column {
             Text("Lowkey", style = MaterialTheme.typography.titleLarge.copy(fontSize = 27.sp, lineHeight = 30.sp), color = Color.White)
-            Text("by OpStudio", fontSize = 13.sp, color = Color.White.copy(alpha = .85f))
+            Text(stringResource(R.string.brand_by), fontSize = 13.sp, color = Color.White.copy(alpha = .85f))
         }
     }
 }

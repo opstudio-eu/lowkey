@@ -11,7 +11,7 @@ data class ModelStoreState(
     val installed: Set<String> = emptySet(),
     val downloads: Map<String, Float> = emptyMap(),
     val activeId: String? = null,
-    val errors: Map<String, String> = emptyMap(),
+    val errors: Map<String, TransferFailure> = emptyMap(),
 ) {
     val activeModel: ModelInfo? get() = ModelCatalog.byId(activeId)
     val usedMb: Int get() = installed.sumOf { ModelCatalog.byId(it)?.sizeMb ?: 0 }

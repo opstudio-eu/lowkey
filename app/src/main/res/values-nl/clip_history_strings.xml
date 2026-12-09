@@ -5,6 +5,14 @@
     <string name="clip_image_unsupported">Gekopieerde afbeelding. Dit veld aanvaardt geen afbeeldingen</string>
     <string name="clip_screenshot_unsupported">Schermafbeelding. Dit veld aanvaardt geen afbeeldingen</string>
     <string name="clip_preview">Voorbeeld</string>
+    <string name="clip_actions">Klembordacties</string>
+    <string name="clip_show_preview">Klembordvoorbeeld tonen</string>
+    <string name="clip_hide_preview">Klembordvoorbeeld verbergen</string>
+    <string name="clip_edit_image">Klembordafbeelding bewerken</string>
+    <string name="clip_paste_action">Dit item plakken</string>
+    <string name="clip_close_actions">Klembordacties sluiten</string>
+    <string name="clip_preview_loading">Voorbeeld laden…</string>
+    <string name="clip_preview_unavailable">Voorbeeld niet beschikbaar</string>
     <string name="clip_release_edit">Laat los om te bewerken</string>
     <string name="clip_slide_edit">↑ Schuif omhoog om te bewerken</string>
 </resources>

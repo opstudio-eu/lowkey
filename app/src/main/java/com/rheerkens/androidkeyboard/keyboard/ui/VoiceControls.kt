@@ -52,7 +52,7 @@ fun VoiceEntryButton(state: VoiceState, actions: KeyboardActions, onTap: () -> U
             }, modifier = Modifier.padding(start = 12.dp).size(22.dp))
         }
         // Dots look like a menu button, so they are one: a tap opens what holding the microphone opens.
-        PressTarget(moreLabel, Modifier.width(22.dp).fillMaxHeight(), onDown = actions::onKeyDown, onTap = onMore) { pressed ->
+        PressTarget(moreLabel, Modifier.width(48.dp).fillMaxHeight(), onDown = actions::onKeyDown, onTap = onMore) { pressed ->
             MenuDots(if (pressed) c.enter else c.muted, Modifier)
         }
     }

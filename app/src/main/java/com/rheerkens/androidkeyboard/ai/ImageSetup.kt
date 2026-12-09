@@ -10,7 +10,7 @@ import com.rheerkens.androidkeyboard.settings.Settings
 import java.io.IOException
 
 /** A request ready to send, or why it can't be sent yet ([problem], shown on the keyboard). */
-data class JobCheck(val job: ImageJob?, val problem: String?)
+data class JobCheck(val job: ImageJob?, val problem: AiSetupProblem?)
 
 /**
  * The request for [prompt] with the current [settings], reading the API key or token through
@@ -22,7 +22,7 @@ fun imageJob(
     images: List<InputImage> = emptyList(),
 ): JobCheck {
     val text = prompt.trim()
-    if (text.isEmpty()) return JobCheck(null, "Describe the image first")
+    if (text.isEmpty()) return JobCheck(null, AiSetupProblem.DESCRIBE)
     val connection = aiConnection(settings, secret, allowLocalHttp)
     val action = if (images.isEmpty()) AiAction.CREATE_IMAGE else AiAction.EDIT_IMAGE
     val endpoint = connection.base?.endpoint(action.path) ?: return JobCheck(null, connection.problem)
@@ -32,12 +32,12 @@ fun imageJob(
 }
 
 /** Improve's request, or why it can't be sent yet ([problem]). */
-data class PromptJobCheck(val job: PromptJob?, val problem: String?)
+data class PromptJobCheck(val job: PromptJob?, val problem: AiSetupProblem?)
 
 /** Improve for [prompt], sent with [imageCount] pictures added: the same connection as Create. */
 fun promptJob(settings: Settings, prompt: String, secret: (Secret) -> String?, allowLocalHttp: Boolean, imageCount: Int): PromptJobCheck {
     val text = prompt.trim()
-    if (text.isEmpty()) return PromptJobCheck(null, "Type a few words first")
+    if (text.isEmpty()) return PromptJobCheck(null, AiSetupProblem.TYPE_WORDS)
     val connection = aiConnection(settings, secret, allowLocalHttp)
     val endpoint = connection.base?.endpoint(CHAT_PATH) ?: return PromptJobCheck(null, connection.problem)
     val openAi = settings.aiService == AiService.OPENAI
@@ -46,17 +46,17 @@ fun promptJob(settings: Settings, prompt: String, secret: (Secret) -> String?, a
 }
 
 /** The shared connection for any AI action, or what is missing in Settings ([problem]). */
-data class AiConnectionCheck(val base: ApiBase?, val token: String?, val problem: String?)
+data class AiConnectionCheck(val base: ApiBase?, val token: String?, val problem: AiSetupProblem?)
 
 /** The API base and key or token from [settings], or what is still missing, for the keyboard to show. */
 fun aiConnection(settings: Settings, secret: (Secret) -> String?, allowLocalHttp: Boolean): AiConnectionCheck {
     val base = AiConnection.apiBase(settings.aiService, settings.aiServerUrl, allowLocalHttp)
     if (base.url == null) return AiConnectionCheck(null, null,
-        if (settings.aiServerUrl.isBlank()) "Add your server's address in Settings › Experimental"
-        else "Check your server's address in Settings › Experimental")
+        if (settings.aiServerUrl.isBlank()) AiSetupProblem.ADD_ADDRESS
+        else AiSetupProblem.CHECK_ADDRESS)
     val token = when (settings.aiService) {
         AiService.OPENAI -> secret(Secret.OPENAI_API_KEY)
-            ?: return AiConnectionCheck(null, null, "Add your OpenAI API key in Settings › Experimental")
+            ?: return AiConnectionCheck(null, null, AiSetupProblem.ADD_KEY)
         AiService.OWN_SERVER -> secret(Secret.SERVER_TOKEN)
     }
     return AiConnectionCheck(base, token, null)

@@ -94,6 +94,7 @@ class SettingsStore(context: Context) {
             rememberLastMode = prefs.getBoolean(K_REMEMBER, d.rememberLastMode),
             liveTextInEditor = prefs.getBoolean(K_LIVE, d.liveTextInEditor),
             autoStop = enumOr(prefs.getString(K_AUTOSTOP, null), d.autoStop),
+            keepDictationRecovery = prefs.getBoolean(K_RECOVERY_NO_LIMIT, d.keepDictationRecovery),
             continuousDictation = prefs.getBoolean(K_CONTINUOUS, d.continuousDictation),
             applyPhraseRules = prefs.getBoolean(K_RULES, d.applyPhraseRules),
             theme = enumOr(prefs.getString(K_THEME, null), d.theme),
@@ -146,6 +147,7 @@ class SettingsStore(context: Context) {
         putBoolean(K_REMEMBER, s.rememberLastMode)
         putBoolean(K_LIVE, s.liveTextInEditor)
         putString(K_AUTOSTOP, s.autoStop.name)
+        putBoolean(K_RECOVERY_NO_LIMIT, s.keepDictationRecovery)
         putBoolean(K_CONTINUOUS, s.continuousDictation)
         putBoolean(K_RULES, s.applyPhraseRules)
         putString(K_THEME, s.theme.name)
@@ -232,6 +234,7 @@ class SettingsStore(context: Context) {
         const val K_REMEMBER = "remember_last_mode"
         const val K_LIVE = "live_text"
         const val K_AUTOSTOP = "auto_stop"
+        const val K_RECOVERY_NO_LIMIT = "dictation_recovery_no_time_limit"
         const val K_CONTINUOUS = "continuous"
         const val K_RULES = "apply_phrase_rules"
         const val K_THEME = "theme"

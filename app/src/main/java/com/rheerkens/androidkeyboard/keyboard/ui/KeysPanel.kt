@@ -1,5 +1,10 @@
 package com.rheerkens.androidkeyboard.keyboard.ui
 
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+
 import androidx.compose.ui.res.stringResource
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.foundation.background
@@ -124,9 +129,10 @@ fun KeysPanel(
     val corners = remember { mutableStateMapOf<Any, NubSpot>() }
     // How the nubs look: pressed while a finger is on one, leaning the way the slide moves the cursor.
     val look = remember { NubLook() }
-    val menu = remember(keyboards, languageMenu, stick, rowHeight, layout.rows.size, stickSpeed) {
+    val stripHeight = LocalKeyboardTextMetrics.current.stripControls + KEYBOARD_GRIP_SPACE_DP
+    val menu = remember(keyboards, languageMenu, stick, rowHeight, layout.rows.size, stickSpeed, stripHeight) {
         val slide = stick?.let {
-            val (above, below) = CursorSlide.nubBounds(rowHeight.value, layout.rows.size, it.row, STRIP_DP.toFloat())
+            val (above, below) = CursorSlide.nubBounds(rowHeight.value, layout.rows.size, it.row, stripHeight.toFloat())
             KeySlide(
                 onMove = { chars, lines -> look.lean = Lean.of(chars, lines); latestActions.onMoveCursor(chars, lines) },
                 onActive = { active ->
@@ -146,7 +152,8 @@ fun KeysPanel(
                 speed = stickSpeed,
             )
         }
-        KeyMenus(keyboards, languageMenu, popups, stick?.key, slide, corners)
+        KeyMenus(keyboards, languageMenu, popups, shortRows = rowHeight < 38.dp,
+            stick = stick?.key, stickSlide = slide, corners = corners)
     }
     CompositionLocalProvider(LocalKeyboardColors provides shown) {
         Box {
@@ -256,7 +263,6 @@ private const val NUB_REACH_DP = 18f
 private const val NUB_SHARE = 0.45f
 
 /** The suggestion strip above the keys, with its grip (`KeyboardContent`). */
-private const val STRIP_DP = 44 + KEYBOARD_GRIP_SPACE_DP
 
 /** The palette with the text on the keys faded, for while the keys work as a trackpad. */
 private fun KeyboardColors.fadedLabels(): KeyboardColors = copy(
@@ -338,7 +344,8 @@ private fun KeyView(
     when (key) {
         is Key.Gap -> Spacer(modifier)
         is Key.Char -> CharKey(key, state, actions, modifier, rollover, touch?.before ?: 0f, touch?.after ?: 0f,
-            popups = menu.popups, nubSlide = menu.stickSlide, corners = menu.corners, isStick = nubHere && key == menu.stick)
+            shortRow = menu.shortRows, popups = menu.popups, nubSlide = menu.stickSlide,
+            corners = menu.corners, isStick = nubHere && key == menu.stick)
         is Key.Shift -> {
             val on = state.shift != ShiftState.OFF
             val desc = when (state.shift) {
@@ -370,7 +377,7 @@ private fun KeyView(
             }
             PressTarget(desc, modifier, gestureKey = key, rollover = rollover, onDown = actions::onKeyDown, onTap = { actions.onKey(key) }) { pressed ->
                 KeyCap(if (pressed) c.keyPressed else c.keyMod) {
-                    Text(key.label, color = c.keyText, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    FittedKeyLabel(key.label, c.keyText, 14, FontWeight.Medium, shortRow = menu.shortRows)
                 }
             }
         }
@@ -394,7 +401,8 @@ private fun KeyView(
         ) { pressed ->
             KeyCap(if (pressed) c.keyPressed else c.key) {
                 if (key.showsLanguage) {
-                    Text(state.keyboard.spaceLabel, color = c.spaceText, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    FittedKeyLabel(state.keyboard.spaceLabel, c.spaceText, 13, FontWeight.Normal,
+                        wrap = true, shortRow = menu.shortRows)
                 } else {
                     KeyIcon(SlimIcons.Space, tint = c.spaceText)
                 }
@@ -419,12 +427,61 @@ private fun KeyView(
                     } else if (label == null) {
                         KeyIcon(SlimIcons.Enter, tint = c.enterInk)
                     } else {
-                        Text(label, color = c.enterInk, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        EnterActionLabel(enterKind, label, c.enterInk)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun EnterActionLabel(kind: EnterKind, label: String, tint: Color) {
+    if (LocalKeyboardTextMetrics.current.minimumRow <= 32f) {
+        FittedKeyLabel(label, tint, 12, FontWeight.SemiBold)
+        return
+    }
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val available = with(LocalDensity.current) { (maxWidth - 4.dp).coerceAtLeast(0.dp).roundToPx() }
+        val fits = !measurer.measure(
+            label, TextStyle(fontSize = 8.sp, fontWeight = FontWeight.SemiBold),
+            softWrap = false, maxLines = 1, constraints = Constraints(maxWidth = available),
+        ).didOverflowWidth
+        if (fits) {
+            FittedKeyLabel(label, tint, 12, FontWeight.SemiBold)
+        } else {
+            // Avoid breaking an action's name in the middle of a word. The enclosing target
+            // keeps the full localized action name when the standard glyph replaces its caption.
+            KeyIcon(when (kind) {
+                EnterKind.SEND -> SlimIcons.Send
+                EnterKind.SEARCH -> SlimIcons.Search
+                EnterKind.DONE -> SlimIcons.Check
+                EnterKind.PREVIOUS -> SlimIcons.ChevronLeft
+                EnterKind.NEXT, EnterKind.GO -> SlimIcons.ChevronRight
+                EnterKind.CREATE, EnterKind.CREATE_EMPTY -> SlimIcons.Wand
+                else -> SlimIcons.Enter
+            }, tint = tint)
+        }
+    }
+}
+
+@Composable
+internal fun FittedKeyLabel(text: String, color: androidx.compose.ui.graphics.Color, size: Int,
+    weight: FontWeight, wrap: Boolean = false, shortRow: Boolean = false) {
+    val largeText = LocalKeyboardTextMetrics.current.minimumRow > 32f
+    if (largeText) {
+        // Ellipsis-based autosizing checks line ellipses, not a single line clipped vertically.
+        // In short rows fit the label against both bounds before drawing it.
+        BasicText(text, modifier = Modifier.padding(horizontal = 2.dp, vertical = if (shortRow) 2.dp else 0.dp),
+            style = TextStyle(color = color, fontSize = size.sp, fontWeight = weight,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            maxLines = if (wrap && !shortRow) 2 else 1, softWrap = wrap && !shortRow,
+            overflow = if (shortRow) TextOverflow.Clip else TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(if (shortRow) 6.sp else 8.sp, size.sp, 1.sp))
+    } else {
+        Text(text, color = color, fontSize = size.sp, fontWeight = weight,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -438,6 +495,7 @@ private class KeyMenus(
     val languages: LanguageMenuState?,
     /** The keys showing an accent popup now. */
     val popups: MutableList<Key.Char>,
+    val shortRows: Boolean,
     val stick: Key.Char? = null,
     val stickSlide: KeySlide? = null,
     /** Where each copy of the [stick] key has its bottom-right corner, in root coordinates. */
@@ -461,6 +519,7 @@ private fun EmojiKey(key: Key.Emoji, state: KeyboardState, actions: KeyboardActi
     val switches = menu != null && choices.size > 1
     val touchSlop = LocalViewConfiguration.current.touchSlop
     val holder = remember(touchSlop) { EmojiKeyHolder(LanguageMenu.Hold(touchSlop)) }
+    val menuTextRoom = (LocalKeyboardTextMetrics.current.stripControls - 44).dp
     // Read at the moment of the long-press: the gesture callbacks below can outlive this composition.
     val latestChoices = rememberUpdatedState(choices)
     fun open() {
@@ -471,7 +530,8 @@ private fun EmojiKey(key: Key.Emoji, state: KeyboardState, actions: KeyboardActi
         val at = host.localPositionOf(coords, Offset.Zero)
         val windowWidth = host.size.width.toFloat()
         val (cellWidth, minCell, fullCell) = with(density) {
-            Triple(maxOf(coords.size.width.toFloat(), 64.dp.toPx()).coerceAtMost(windowWidth), 44.dp.toPx(), 52.dp.toPx())
+            Triple(maxOf(coords.size.width.toFloat(), (64.dp + menuTextRoom * 2.5f).toPx()).coerceAtMost(windowWidth),
+                (44.dp + menuTextRoom).toPx(), (52.dp + menuTextRoom).toPx())
         }
         // Rows above the key shrink to fit inside the keyboard, but not below a readable height:
         // keyboards beyond that are reached through a last "More" cell.
@@ -574,7 +634,7 @@ private fun Modifier.drawnKey(before: Float, after: Float, weight: Float): Modif
  */
 @Composable
 private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardActions, modifier: Modifier, rollover: KeyRollover,
-    before: Float = 0f, after: Float = 0f, popups: MutableList<Key.Char>? = null, nubSlide: KeySlide? = null,
+    before: Float, after: Float, shortRow: Boolean, popups: MutableList<Key.Char>? = null, nubSlide: KeySlide? = null,
     corners: MutableMap<Any, NubSpot>? = null, isStick: Boolean = false) {
     val c = LocalKeyboardColors.current
     val density = LocalDensity.current
@@ -662,11 +722,31 @@ private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardAction
     ) { pressed ->
         KeyCap(if (pressed) c.keyPressed else if (key.numberRow) c.numberKey else c.key, Modifier.drawnKey(before, after, key.weight), notch = notch) {
             val hint = key.hint
-            Text(
-                label, color = c.keyText, fontSize = 21.sp, maxLines = 1,
-                modifier = if (hint == null) Modifier else Modifier.offset(y = 3.dp),
-            )
-            if (hint != null) {
+            val largeText = LocalKeyboardTextMetrics.current.minimumRow > 32f
+            val sideHint = hint?.takeIf { largeText && shortRow }
+            if (sideHint != null) {
+                // In short rows use width, not height, for the number hint. Padding the
+                // letter down here can leave less height than even the minimum font needs.
+                Row(Modifier.fillMaxSize().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(3f), contentAlignment = Alignment.Center) {
+                        BasicText(label, style = TextStyle(color = c.keyText, fontSize = 21.sp),
+                            maxLines = 1, autoSize = TextAutoSize.StepBased(6.sp, 21.sp, 1.sp))
+                    }
+                    Box(Modifier.weight(1f).fillMaxHeight().padding(bottom = if (key.accents.isEmpty()) 0.dp else 9.dp),
+                        contentAlignment = Alignment.CenterEnd) {
+                        BasicText(sideHint, style = TextStyle(color = c.muted, fontSize = 10.sp),
+                            maxLines = 1, autoSize = TextAutoSize.StepBased(5.sp, 10.sp, 1.sp))
+                    }
+                }
+            } else if (largeText) {
+                BasicText(label, style = TextStyle(color = c.keyText, fontSize = 21.sp),
+                    modifier = if (hint == null) Modifier else Modifier.padding(top = 14.dp),
+                    maxLines = 1, autoSize = TextAutoSize.StepBased(6.sp, 21.sp, 1.sp))
+            } else {
+                Text(label, color = c.keyText, fontSize = 21.sp, maxLines = 1,
+                    modifier = if (hint == null) Modifier else Modifier.offset(y = 3.dp))
+            }
+            if (hint != null && sideHint == null) {
                 Text(
                     hint, color = c.muted, fontSize = 10.sp, maxLines = 1,
                     modifier = Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 3.dp),
@@ -698,9 +778,9 @@ private fun CharKey(key: Key.Char, state: KeyboardState, actions: KeyboardAction
                                     .background(if (on) c.enter else Color.Transparent, RoundedCornerShape(7.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (choice != null) Text(
-                                    cased(choices[choice]), color = if (on) c.enterInk else c.keyText, maxLines = 1,
-                                    fontSize = if (popup.count == 1) 28.sp else 22.sp, fontWeight = FontWeight.Medium,
+                                if (choice != null) FittedKeyLabel(
+                                    cased(choices[choice]), if (on) c.enterInk else c.keyText,
+                                    if (popup.count == 1) 28 else 22, FontWeight.Medium,
                                 )
                             }
                         }
