@@ -245,7 +245,7 @@ object ContentReports {
      * A stored reason. CHILD_SEXUAL was a reason in unreleased test builds only; a report still queued
      * with it is sent as SEXUAL, because the server no longer accepts that name.
      */
-    internal fun storedReason(name: String?): ReportReason? =
+    private fun storedReason(name: String?): ReportReason? =
         if (name == "CHILD_SEXUAL") ReportReason.SEXUAL else enumOrNull<ReportReason>(name)
 
     private fun cleanNote(raw: String): String =
