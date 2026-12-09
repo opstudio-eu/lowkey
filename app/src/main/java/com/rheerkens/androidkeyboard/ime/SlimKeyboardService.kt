@@ -924,6 +924,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         sensitiveField.value = bridge.isSensitiveField
         // Before the clip chips: in the prompt window, image chips add the image to the prompt.
         inAiPrompt.value = AiComposerLink.isPromptField(info, packageName)
+        updatePromptBack(inAiPrompt.value)
         if (inAiPrompt.value && !promptStateFromWindow) aiPromptEmpty.value = editorEmpty()
         // Also applies a changed Keep copied clips setting.
         scheduleClipPrune()
@@ -1001,6 +1002,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         emojiOpen.value = false
         clearPrompt()
         clearAiCards()
+        updatePromptBack(false)
         owner.onHide()
         super.onFinishInputView(finishingInput)
     }
@@ -1827,6 +1829,30 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
     }
 
+    private var promptBackCallback: Any? = null
+
+    /**
+     * Back in the prompt window is noted ([AiComposerLink.backAt]) before the keyboard hides, so the
+     * window closes with it even in its first second (Android 13+, where gesture Back skips onKeyDown).
+     * Panels opened later (emoji, the picker) register after it and take Back first.
+     */
+    private fun updatePromptBack(inPrompt: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val dispatcher = window.onBackInvokedDispatcher
+        val current = promptBackCallback as OnBackInvokedCallback?
+        if (inPrompt && current == null) {
+            val cb = OnBackInvokedCallback {
+                AiComposerLink.backAt = SystemClock.uptimeMillis()
+                requestHideSelf(0)
+            }
+            dispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            promptBackCallback = cb
+        } else if (!inPrompt && current != null) {
+            dispatcher.unregisterOnBackInvokedCallback(current)
+            promptBackCallback = null
+        }
+    }
+
     private fun updatePickerBack(open: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = window.onBackInvokedDispatcher
@@ -1848,12 +1874,12 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         (pickerOpen.value || emojiOpen.value || layoutBackHandler != null || menuBackHandler != null) && isInputViewShown
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        // Back in the prompt window: it closes with the keyboard, even just after it opened.
-        if (keyCode == KeyEvent.KEYCODE_BACK && inAiPrompt.value) AiComposerLink.backAt = SystemClock.uptimeMillis()
         if (keyCode == KeyEvent.KEYCODE_BACK && backClosesPanel()) {
             event.startTracking()
             return true
         }
+        // Back in the prompt window hides the keyboard: the window closes with it, even just after it opened.
+        if (keyCode == KeyEvent.KEYCODE_BACK && inAiPrompt.value) AiComposerLink.backAt = SystemClock.uptimeMillis()
         return super.onKeyDown(keyCode, event)
     }
 

@@ -280,10 +280,9 @@ class AiPromptActivity : ComponentActivity() {
             if (shown) {
                 if (hasWindowFocus()) imeSeen = true
             } else if (imeSeen && hasWindowFocus() && !isFinishing && !picking) {
-                // Just after the window took the focus, a hide without Back is the app's (Chrome hides its
-                // keyboard as it loses the focus, and that can land after): the keyboard comes back instead.
-                val now = SystemClock.uptimeMillis()
-                if (now - focusedAt < APP_HIDE_GRACE_MS && now - AiComposerLink.backAt > APP_HIDE_GRACE_MS) {
+                // Just after the window took the focus, a hide without a Back since then is the app's (Chrome
+                // hides its keyboard as it loses the focus, and that can land after): the keyboard comes back.
+                if (SystemClock.uptimeMillis() - focusedAt < APP_HIDE_GRACE_MS && AiComposerLink.backAt < focusedAt) {
                     imeSeen = false
                     refocus++
                 } else {
