@@ -280,17 +280,23 @@ class DiskModelStore(
         true
     }
 
-    override fun delete(id: String): DeleteResult = synchronized(commitLock) {
+    override fun delete(id: String, confirmActive: Boolean): DeleteResult = synchronized(commitLock) {
         val s = _state.value
-        when {
-            id !in s.installed -> DeleteResult.NotInstalled
-            id == s.activeId -> DeleteResult.ActiveModelProtected
-            else -> {
-                _state.update { it.copy(installed = it.installed - id) }
-                scope.launch(io) { installDir(id).deleteRecursively() }
-                DeleteResult.Deleted
-            }
+        if (id !in s.installed) return DeleteResult.NotInstalled
+        if (id == s.activeId && !confirmActive) return DeleteResult.ActiveModelProtected
+        // Remove the marker first. A failed removal must never leave a partial model loadable on
+        // the next launch. Finish under the same lock as install so cleanup can't erase a new copy.
+        try {
+            val marker = marker(id)
+            if (marker.exists() && !marker.delete()) return DeleteResult.Failed
+        } catch (_: SecurityException) {
+            return DeleteResult.Failed
         }
+        val removed = try { installDir(id).deleteRecursively() } catch (_: SecurityException) { false }
+        val next = s.activeId?.takeUnless { it == id }
+        if (next != s.activeId) activeSetting.save(next)
+        _state.update { it.copy(installed = it.installed - id, activeId = next) }
+        if (removed) DeleteResult.Deleted else DeleteResult.Failed
     }
 
     override fun modelDir(id: String): File? = if (id in _state.value.installed) installDir(id) else null

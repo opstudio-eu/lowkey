@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.rheerkens.androidkeyboard.BuildConfig
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -118,8 +119,7 @@ class AiPromptActivity : ComponentActivity() {
         setContent {
             val settings by AppGraph.settings.settings.collectAsState()
             val keyboardTheme by AppGraph.keyboardTheme.theme.collectAsState()
-            val saved by AppGraph.secrets.saved.collectAsState()
-            val refused by AppGraph.secrets.refused.collectAsState()
+            val secrets by AppGraph.secrets.state.collectAsState()
             val tasks by host.runningImages.collectAsState()
             val images by host.promptImages.collectAsState()
             val recent by host.recentImages.collectAsState()
@@ -144,7 +144,7 @@ class AiPromptActivity : ComponentActivity() {
                 imageModel = settings.imageModel,
                 imageQuality = settings.imageQuality,
                 serverModel = settings.imageServerModel,
-                setup = aiSetupOf(settings, saved) { AppGraph.secrets.isRefused(it, saved, refused) },
+                setup = aiSetupOf(settings, secrets),
                 serverHost = serverHostOf(settings),
                 images = images,
                 trayOpen = trayOpen,
@@ -272,10 +272,12 @@ class AiPromptActivity : ComponentActivity() {
             return
         }
         val settings = AppGraph.settings.current
-        aiSetupOf(settings, AppGraph.secrets.saved.value) { AppGraph.secrets.isRefused(it) }?.let {
+        val credentials = AppGraph.secrets.state.value
+        aiSetupOf(settings, credentials)?.let {
             openSettings(it.setting)
             return
         }
+        val version = credentials.getValue(settings.aiSecret).version
         val words = prompt.text
         val imageCount = host.promptImages.value.size
         val client = AiClient()
@@ -284,8 +286,13 @@ class AiPromptActivity : ComponentActivity() {
         note = null
         lifecycleScope.launch {
             val (reply, problem) = withContext(Dispatchers.IO) {
-                val check = promptJob(settings, words, AppGraph.secrets::get, BuildConfig.DEBUG, imageCount)
-                check.job?.let(client::improve) to check.problem
+                val check = promptJob(settings, words, { secret, base ->
+                    AppGraph.secrets.read(secret, base, version)
+                }, BuildConfig.DEBUG, imageCount)
+                ensureActive()
+                if (!settings.canSendAiRequest(AppGraph.settings.current, version, AppGraph.secrets.state.value)) {
+                    null to AiSetupProblem.SETTINGS_CHANGED
+                } else check.job?.let(client::improve) to check.problem
             }
             // Stopped, undone or closed meanwhile.
             if (improver !== client) return@launch
@@ -316,7 +323,7 @@ class AiPromptActivity : ComponentActivity() {
         if (submitted) return
         stopImproving()
         val settings = AppGraph.settings.current
-        aiSetupOf(settings, AppGraph.secrets.saved.value) { AppGraph.secrets.isRefused(it) }?.let {
+        aiSetupOf(settings, AppGraph.secrets.state.value)?.let {
             openSettings(it.setting)
             return
         }

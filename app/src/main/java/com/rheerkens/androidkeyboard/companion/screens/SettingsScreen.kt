@@ -27,7 +27,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.input.ImeAction
 import com.rheerkens.androidkeyboard.companion.SettingEntry
-import com.rheerkens.androidkeyboard.companion.searchSettings
+import android.os.Build
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.rheerkens.androidkeyboard.companion.SettingsSearchIndex
+import com.rheerkens.androidkeyboard.companion.settingsIndex
 import com.rheerkens.androidkeyboard.companion.settingKeywordResources
 import com.rheerkens.androidkeyboard.companion.settingLabelResources
 import com.rheerkens.androidkeyboard.companion.titleResource
@@ -111,6 +114,7 @@ fun SettingsScreen(
                 item {
                     val expires = ClipExpiry.entries.associateWith {
                         stringResource(when (it) {
+                            ClipExpiry.OFF -> R.string.settings_clips_off
                             ClipExpiry.TEN_MINUTES -> R.string.settings_clip_expire_ten
                             ClipExpiry.ONE_HOUR -> R.string.settings_clip_expire_hour
                             ClipExpiry.ONE_DAY -> R.string.settings_clip_expire_day
@@ -123,7 +127,7 @@ fun SettingsScreen(
                         ChoiceDialogRow(
                             stringResource(R.string.settings_keep_clips), ClipExpiry.entries, s.clipExpiry, expires::getValue,
                             { v -> update { it.copy(clipExpiry = v) } },
-                            subtitle = stringResource(R.string.settings_keep_clips_info),
+                            subtitle = stringResource(if (s.clipExpiry == ClipExpiry.OFF) R.string.settings_clips_off_hint else R.string.settings_keep_clips_info),
                             detail = { if (it.millis == null) kept else forgotten },
                             highlightTitle = "Keep copied clips",
                         )
@@ -209,7 +213,7 @@ private fun LazyListScope.searchField(search: SettingsSearch) {
         OutlinedTextField(
             value = search.query,
             onValueChange = search.onQueryChange,
-            placeholder = { Text(searchLabel) },
+            placeholder = { Text(searchLabel, Modifier.clearAndSetSemantics {}) },
             leadingIcon = { Icon(SlimIcons.Search, null) },
             trailingIcon = if (search.query.isNotEmpty()) ({
                 IconButton(onClick = { search.onQueryChange("") }) {
@@ -232,7 +236,7 @@ private fun LazyListScope.searchResults(search: SettingsSearch) {
         val resources = LocalResources.current
         // The resource instance can stay the same when its locale changes.
         val locale = LocalConfiguration.current.locales
-        val matches = androidx.compose.runtime.remember(resources, locale, search.query) {
+        val index = remember(resources, locale) {
             fun label(entry: SettingEntry): String {
                 val resource = settingLabelResources[entry.title] ?: if (entry.title == entry.destination.title) {
                     entry.destination.titleResource()
@@ -243,7 +247,8 @@ private fun LazyListScope.searchResults(search: SettingsSearch) {
                 sectionOf = { section -> settingLabelResources[section]?.let(resources::getString) ?: section },
                 titleOf = { resources.getString(it.titleResource()) },
             )
-            searchSettings(search.query, labelOf = ::label, locationOf = ::location, extraKeywordsOf = { entry ->
+            val visible = if (Build.VERSION.SDK_INT >= 33) settingsIndex else settingsIndex.filterNot { it.title == "App language" }
+            SettingsSearchIndex(visible, labelOf = ::label, locationOf = ::location, extraKeywordsOf = { entry ->
                 val aliases = settingKeywordResources[entry.title]
                     ?.let(resources::getString)?.split(',').orEmpty()
                 val roleLabels = if (entry.destination == Destination.KEYBOARD_THEME) {
@@ -254,8 +259,9 @@ private fun LazyListScope.searchResults(search: SettingsSearch) {
                     }.map { resources.getString(it.labelResource) }
                 } else emptyList()
                 aliases + roleLabels
-            }).map { Triple(it, label(it), location(it)) }
+            })
         }
+        val matches = remember(index, search.query) { index.search(search.query) }
         if (matches.isEmpty()) {
             EmptyState(
                 stringResource(R.string.settings_search_empty),
@@ -285,7 +291,7 @@ private fun LazyListScope.topPage(
     navigate: (Destination) -> Unit,
 ) {
     item(key = "keyboard") {
-        SettingsGroup(stringResource(R.string.page_settings_keyboard)) {
+        SettingsGroup {
             LinkRow(stringResource(R.string.page_settings_keyboard), stringResource(R.string.settings_keyboard_summary)) {
                 navigate(Destination.SETTINGS_KEYBOARD)
             }
@@ -308,7 +314,7 @@ private fun LazyListScope.topPage(
         }
     }
     item(key = "voice") {
-        SettingsGroup(stringResource(R.string.tab_voice)) {
+        SettingsGroup {
             LinkRow(stringResource(R.string.tab_voice), models.activeModel?.name ?: stringResource(R.string.voice_setup)) {
                 navigate(Destination.MODELS)
             }
@@ -316,7 +322,7 @@ private fun LazyListScope.topPage(
     }
     item(key = "experimental") {
         val label = stringResource(R.string.page_settings_experimental)
-        SettingsGroup(label) {
+        SettingsGroup {
             val service = if (s.aiService == com.rheerkens.androidkeyboard.ai.AiService.OPENAI) s.aiService.label
                 else stringResource(R.string.experimental_server_own)
             val summary = if (s.aiKeyboard) stringResource(R.string.settings_ai_on, service)
@@ -327,6 +333,19 @@ private fun LazyListScope.topPage(
     item(key = "backup") { BackupSettings() }
     item(key = "app") {
         SettingsGroup(stringResource(R.string.settings_app)) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                val context = LocalContext.current
+                val locale = LocalConfiguration.current.locales[0]
+                LinkRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale),
+                    highlightTitle = "App language") {
+                    val uri = android.net.Uri.fromParts("package", context.packageName, null)
+                    try {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_LOCALE_SETTINGS, uri))
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+                    }
+                }
+            }
             LinkRow(stringResource(R.string.page_try_it), stringResource(R.string.settings_try_hint)) {
                 navigate(Destination.TRY_IT)
             }
@@ -453,9 +472,12 @@ private fun LazyListScope.keyboardPage(s: Settings, update: Update, navigate: (D
                 subtitle = stringResource(R.string.settings_show_physical_hint),
                 highlightTitle = "Show with a physical keyboard",
             )
-            Text(stringResource(R.string.settings_physical_shortcuts),
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SwitchRow(
+                stringResource(R.string.settings_shortcuts), s.hardwareShortcuts,
+                { v -> update { it.copy(hardwareShortcuts = v) } },
+                subtitle = stringResource(R.string.settings_physical_shortcuts),
+                highlightTitle = "Keyboard shortcuts",
+            )
         }
     }
 }
@@ -478,7 +500,7 @@ private fun LearningSettings(s: Settings, update: Update) {
             title = { Text(stringResource(R.string.settings_forget_learning_confirm)) },
             text = { Text(stringResource(R.string.settings_forget_learning_hint)) },
             confirmButton = {
-                TextButton(onClick = { AppGraph.personalModel.forget(); confirm = false }) { Text(stringResource(R.string.settings_forget)) }
+                TextButton(onClick = { AppGraph.personalModel.forget(); confirm = false }) { Text(stringResource(R.string.settings_forget), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.voice_cancel)) } },
         )
@@ -638,6 +660,7 @@ internal fun VoiceLanguage(
 private fun BackupSettings() {
     val context = LocalContext.current
     val readFailed = stringResource(R.string.backup_read_failed)
+    var failed by rememberSaveable { mutableStateOf(false) }
     val readErrors = BackupReadFailure.entries.associateWith { reason ->
         stringResource(when (reason) {
             BackupReadFailure.NOT_BACKUP -> R.string.backup_not_format
@@ -660,7 +683,13 @@ private fun BackupSettings() {
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument(com.rheerkens.androidkeyboard.backup.BackupFile.MIME),
     ) { uri -> if (uri != null) scope.launch {
         focusFeedback = null
-        message = AppGraph.exportBackup(context, uri)
+        busy = true
+        message = null
+        try {
+            val result = AppGraph.exportBackup(context, uri)
+            failed = result.isFailure
+            message = result.getOrElse { context.getString(R.string.backup_save_failed) }
+        } finally { busy = false }
     } }
     val import = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
@@ -676,6 +705,7 @@ private fun BackupSettings() {
                 onFailure = { problem ->
                     pendingUri = null
                     message = (problem as? BackupReadException)?.let { readErrors[it.reason] } ?: readFailed
+                    failed = true
                     focusFeedback = ImportFeedback.READ_ERROR
                     restoreImportFocus = true
                 },
@@ -698,18 +728,19 @@ private fun BackupSettings() {
     }
     fun closeReview() { pending = null; pendingUri = null; restoreImportFocus = true }
     SettingsGroup(stringResource(R.string.settings_backup)) {
-        ActionRow(stringResource(R.string.settings_export), highlightTitle = "Export words and settings") { export.launch(com.rheerkens.androidkeyboard.backup.BackupFile.NAME) }
+        ActionRow(stringResource(R.string.settings_export), highlightTitle = "Export words and settings", enabled = !busy) { export.launch(com.rheerkens.androidkeyboard.backup.BackupFile.NAME) }
         ActionRow(stringResource(R.string.settings_import), highlightTitle = "Import words and settings",
             enabled = !busy, focusAnchor = importAnchor) {
             import.launch(arrayOf("application/json", "text/plain", "application/octet-stream"))
         }
         val feedback = message ?: stringResource(R.string.settings_backup_info)
         FocusReturnAction(resultAnchor.takeIf { focusFeedback != null }, feedback, Modifier.fillMaxWidth()) { target ->
-            Text(feedback, style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = target.padding(horizontal = 16.dp, vertical = 8.dp).then(
-                    if (focusFeedback != null) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                ))
+            val feedbackModifier = target.padding(horizontal = 16.dp, vertical = 8.dp).then(
+                if (focusFeedback != null) Modifier else Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            if (message != null && failed) ErrorNotice(feedback, feedbackModifier)
+            else Text(feedback, style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = feedbackModifier)
         }
     }
     pending?.let { backup ->
@@ -731,7 +762,9 @@ private fun BackupSettings() {
                     scope.launch {
                         message = null
                         try {
-                            message = AppGraph.applyBackup(context, backup)
+                            val result = AppGraph.applyBackup(context, backup)
+                            failed = result.isFailure
+                            message = result.getOrElse { context.getString(R.string.backup_apply_failed) }
                             focusFeedback = ImportFeedback.APPLIED
                         } finally { busy = false }
                     }

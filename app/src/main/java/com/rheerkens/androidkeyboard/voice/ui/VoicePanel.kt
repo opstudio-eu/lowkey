@@ -7,6 +7,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -170,10 +173,10 @@ private fun VoiceOutcomeNote(outcome: VoiceOutcome) {
             Icon(SlimIcons.Check, null, tint = c.green, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
         }
-        Text(
+        BasicText(
             VoiceNotes.outcome(LocalResources.current, outcome),
-            color = if (warn) c.amber else c.muted, fontSize = 13.sp,
-            maxLines = 2, overflow = TextOverflow.Ellipsis,
+            style = TextStyle(color = if (warn) c.amber else c.muted, fontSize = 13.sp),
+            maxLines = 2, autoSize = TextAutoSize.StepBased(8.sp, 13.sp, 1.sp),
         )
     }
 }

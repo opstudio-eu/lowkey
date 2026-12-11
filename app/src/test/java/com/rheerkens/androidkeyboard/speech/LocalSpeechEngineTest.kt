@@ -1,9 +1,14 @@
 package com.rheerkens.androidkeyboard.speech
 
 import com.rheerkens.androidkeyboard.models.ModelCatalog
+import com.rheerkens.androidkeyboard.models.DeleteResult
+import com.rheerkens.androidkeyboard.models.ModelStore
+import com.rheerkens.androidkeyboard.models.ModelStoreState
 import com.rheerkens.androidkeyboard.settings.ModelRetention
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -64,7 +69,7 @@ class LocalSpeechEngineTest {
         }
     }
 
-    private class Harness(scope: TestScope) {
+    private class Harness(scope: TestScope, val audioError: Exception? = null, val loadError: Exception? = null) {
         val audio = Channel<FloatArray>(Channel.UNLIMITED)
         val recognizers = mutableListOf<FakeRecognizer>()
         var language: String? = null
@@ -73,10 +78,11 @@ class LocalSpeechEngineTest {
         var marker: String? = null
         var markerAtKeyterms: String? = null
         val engine = LocalSpeechEngine(
-            audioSource = { AudioSource { audio.receiveAsFlow() } },
+            audioSource = { AudioSource { if (audioError == null) audio.receiveAsFlow() else flow { throw audioError } } },
             activeModel = { LoadableModel(ModelCatalog.models.first(), File("unused"), language) },
             keyterms = { listOf("T3 Code") },
             factory = { _, _, _ ->
+                if (loadError != null) throw loadError
                 FakeRecognizer(listOf("run", "the", "tests"), failStart) { markerAtKeyterms = marker }.also { recognizers += it }
             },
             native = StandardTestDispatcher(scope.testScheduler),
@@ -84,6 +90,52 @@ class LocalSpeechEngineTest {
             nowMillis = { scope.testScheduler.currentTime },
         )
         fun say(index: Int) = audio.trySend(floatArrayOf(index.toFloat()))
+    }
+
+    @Test
+    fun reportsCaptureAndModelFailuresWithoutClassifyingByMessage() = runTest {
+        suspend fun failure(h: Harness) = (runCatching { h.engine.start(1).collect {} }
+            .exceptionOrNull() as SpeechException).failure
+        val detail = "test detail"
+        assertEquals(SpeechFailure.PERMISSION, failure(Harness(this, audioError = SecurityException(detail))))
+        assertEquals(SpeechFailure.MICROPHONE, failure(Harness(this, audioError = java.io.IOException(detail))))
+        assertEquals(SpeechFailure.MODEL, failure(Harness(this, loadError = java.io.IOException(detail))))
+    }
+
+    @Test
+    fun deletionRefusesStartingRecordingAndFinalizingThenClosesTheIdleRecognizerFirst() = runTest {
+        val h = Harness(this)
+        h.language = "fr"
+        val modelId = ModelCatalog.models.first().id
+        var deletes = 0
+        val store = object : ModelStore {
+            override val state = MutableStateFlow(ModelStoreState(activeId = modelId, installed = setOf(modelId)))
+            override fun download(id: String) = error("unexpected")
+            override fun cancelDownload(id: String) = error("unexpected")
+            override fun setActive(id: String) = error("unexpected")
+            override fun modelDir(id: String) = error("unexpected")
+            override fun delete(id: String, confirmActive: Boolean): DeleteResult {
+                assertTrue(confirmActive)
+                assertEquals(modelId, id)
+                assertTrue(h.recognizers.single().closed)
+                deletes++
+                return DeleteResult.Deleted
+            }
+        }
+        suspend fun remove() = h.engine.deleteWhenIdle(store, modelId, confirmActive = true)
+        val session = h.engine.start(3)
+        assertEquals(DeleteResult.InUse, remove())
+        val job = launch { session.collect {} }
+        runCurrent()
+        assertEquals(DeleteResult.InUse, remove())
+        h.engine.stop(3)
+        assertEquals(DeleteResult.InUse, remove())
+        assertEquals(0, deletes)
+        job.join()
+        assertEquals(DeleteResult.Deleted, remove())
+        assertFalse(h.engine.isWarm)
+        assertEquals(1, deletes)
+        assertTrue(h.recognizers.single().misuse.isEmpty())
     }
 
     @Test

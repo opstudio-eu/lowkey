@@ -17,8 +17,8 @@ data class JobCheck(val job: ImageJob?, val problem: AiSetupProblem?)
  * [secret]. With [images], the service changes or combines them ([AiAction.EDIT_IMAGE]). Says what
  * is missing instead when the service isn't set up.
  */
-fun imageJob(
-    settings: Settings, prompt: String, secret: (Secret) -> String?, allowLocalHttp: Boolean,
+internal fun imageJob(
+    settings: Settings, prompt: String, secret: (Secret, String) -> Credential, allowLocalHttp: Boolean,
     images: List<InputImage> = emptyList(),
 ): JobCheck {
     val text = prompt.trim()
@@ -35,7 +35,7 @@ fun imageJob(
 data class PromptJobCheck(val job: PromptJob?, val problem: AiSetupProblem?)
 
 /** Improve for [prompt], sent with [imageCount] pictures added: the same connection as Create. */
-fun promptJob(settings: Settings, prompt: String, secret: (Secret) -> String?, allowLocalHttp: Boolean, imageCount: Int): PromptJobCheck {
+internal fun promptJob(settings: Settings, prompt: String, secret: (Secret, String) -> Credential, allowLocalHttp: Boolean, imageCount: Int): PromptJobCheck {
     val text = prompt.trim()
     if (text.isEmpty()) return PromptJobCheck(null, AiSetupProblem.TYPE_WORDS)
     val connection = aiConnection(settings, secret, allowLocalHttp)
@@ -49,18 +49,27 @@ fun promptJob(settings: Settings, prompt: String, secret: (Secret) -> String?, a
 data class AiConnectionCheck(val base: ApiBase?, val token: String?, val problem: AiSetupProblem?)
 
 /** The API base and key or token from [settings], or what is still missing, for the keyboard to show. */
-fun aiConnection(settings: Settings, secret: (Secret) -> String?, allowLocalHttp: Boolean): AiConnectionCheck {
+internal fun aiConnection(settings: Settings, secret: (Secret, String) -> Credential, allowLocalHttp: Boolean): AiConnectionCheck {
     val base = AiConnection.apiBase(settings.aiService, settings.aiServerUrl, allowLocalHttp)
     if (base.url == null) return AiConnectionCheck(null, null,
         if (settings.aiServerUrl.isBlank()) AiSetupProblem.ADD_ADDRESS
         else AiSetupProblem.CHECK_ADDRESS)
-    val token = when (settings.aiService) {
-        AiService.OPENAI -> secret(Secret.OPENAI_API_KEY)
-            ?: return AiConnectionCheck(null, null, AiSetupProblem.ADD_KEY)
-        AiService.OWN_SERVER -> secret(Secret.SERVER_TOKEN)
+    val credential = secret(settings.aiSecret, base.url)
+    if (credential.problem != null) return AiConnectionCheck(null, null, credential.problem)
+    if (settings.aiService == AiService.OPENAI && credential.value == null) {
+        return AiConnectionCheck(null, null, AiSetupProblem.ADD_KEY)
     }
-    return AiConnectionCheck(base, token, null)
+    return AiConnectionCheck(base, credential.value, null)
 }
+
+internal val Settings.aiSecret: Secret
+    get() = if (aiService == AiService.OPENAI) Secret.OPENAI_API_KEY else Secret.SERVER_TOKEN
+
+/** Recheck after a potentially slow key read, before sending the prompt or pictures. */
+internal fun Settings.canSendAiRequest(current: Settings, expectedVersion: Int, state: Map<Secret, SecretState>): Boolean =
+    current.aiKeyboard && current.aiService == aiService &&
+        (aiService == AiService.OPENAI || aiServerUrl == current.aiServerUrl) &&
+        state.getValue(aiSecret).version == expectedVersion
 
 /** Whether this Android version can save to the gallery without a storage permission (Android 10+). */
 val gallerySupported: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
@@ -98,21 +107,25 @@ fun saveToGallery(context: Context, bytes: ByteArray, mimeType: String, timeMs: 
     }
 }
 
-/**
- * What the chosen service still needs, for the chip, Create and the options, or null when it is set
- * up. [saved]: the saved key and token hints; [stillRefused]: the service turned that one down.
- */
-fun aiSetupOf(s: Settings, saved: Map<Secret, String?>, stillRefused: (Secret) -> Boolean): AiSetup? = when (s.aiService) {
-    AiService.OPENAI -> when {
-        saved[Secret.OPENAI_API_KEY] == null -> AiSetup.NO_KEY
-        stillRefused(Secret.OPENAI_API_KEY) -> AiSetup.BAD_KEY
-        else -> null
-    }
-    AiService.OWN_SERVER -> when {
-        s.aiServerUrl.isBlank() -> AiSetup.NO_SERVER
-        AiConnection.apiBase(s.aiService, s.aiServerUrl, BuildConfig.DEBUG).url == null -> AiSetup.BAD_SERVER
-        stillRefused(Secret.SERVER_TOKEN) -> AiSetup.BAD_TOKEN
-        else -> null
+/** Show a different action when an older token has no binding or the server changed. */
+internal fun aiSetupOf(s: Settings, state: Map<Secret, SecretState>): AiSetup? {
+    val credential = state.getValue(s.aiSecret)
+    return when (s.aiService) {
+        AiService.OPENAI -> when {
+            !credential.saved -> AiSetup.NO_KEY
+            credential.refused -> AiSetup.BAD_KEY
+            else -> null
+        }
+        AiService.OWN_SERVER -> {
+            val base = AiConnection.apiBase(s.aiService, s.aiServerUrl, BuildConfig.DEBUG).url
+            when {
+                s.aiServerUrl.isBlank() -> AiSetup.NO_SERVER
+                base == null -> AiSetup.BAD_SERVER
+                credential.needsReview(base) -> AiSetup.REVIEW_TOKEN
+                credential.refused -> AiSetup.BAD_TOKEN
+                else -> null
+            }
+        }
     }
 }
 

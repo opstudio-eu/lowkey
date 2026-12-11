@@ -14,7 +14,7 @@ import android.widget.ImageButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -394,13 +394,19 @@ private fun HistoryChip(
         if (previewing) AbovePopup { ClipPreview(entry, editArmed, actions) }
         when (entry) {
             is ClipEntry.Text -> Text(
-                entry.text.trim().replace(Regex("\\s+"), " "),
+                remember(entry.text) { clipChipLabel(entry.text) },
                 color = c.chipText, fontSize = if (height > 30.dp) 13.sp else 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 160.dp).padding(horizontal = 10.dp),
             )
             is ClipEntry.Image -> Thumbnail(entry.thumbnail, height)
             is ClipEntry.Screenshot -> Thumbnail(entry.thumbnail, height)
+        }
+        // A non-pasteable image still opens preview and edit. Keep the action legible
+        // independently of the colours of the underlying thumbnail.
+        if (editable && !chip.pasteable) {
+            Icon(SlimIcons.Edit, null, tint = c.keyText, modifier = Modifier.align(Alignment.BottomEnd)
+                .background(c.key, RoundedCornerShape(4.dp)).padding(2.dp).size(16.dp))
         }
     }
 }
@@ -440,11 +446,13 @@ private fun ClipPreview(entry: ClipEntry, editArmed: Boolean?, actions: Keyboard
         val bitmap = loaded?.bitmap ?: small
         if (entry is ClipEntry.Text) {
             val title = stringResource(R.string.clip_preview)
-            Text(
-                entry.text, color = c.keyText, fontSize = 14.sp,
-                modifier = Modifier.widthIn(max = maxWidth).heightIn(max = maxPreviewHeight)
-                    .semantics { paneTitle = title }.verticalScroll(rememberScrollState()).padding(6.dp),
-            )
+            val pages = remember(entry.text) { previewTextPages(entry.text) }
+            LazyColumn(
+                Modifier.widthIn(max = maxWidth).heightIn(max = maxPreviewHeight).semantics { paneTitle = title },
+                contentPadding = PaddingValues(6.dp),
+            ) {
+                items(pages.size) { i -> Text(pages[i], color = c.keyText, fontSize = 14.sp) }
+            }
         } else if (bitmap != null) {
             // Leave room for the action row on short screens and for adjacent app content.
             val widthLimit = minOf(300.dp, maxWidth)

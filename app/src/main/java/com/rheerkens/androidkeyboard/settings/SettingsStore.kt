@@ -34,23 +34,21 @@ class SettingsStore(context: Context) {
 
     private val lock = Any()
 
-    /** Every stored setting as SharedPreferences holds it, for a backup. */
-    fun exportValues(): Map<String, Any> = synchronized(lock) { prefs.all.filterValues { it != null }.mapValues { it.value!! } }
+    /** A backup may travel to another device. Only include transferable settings. */
+    fun exportValues(): Map<String, Any> = synchronized(lock) { portableSettings(prefs.all) }
 
     /**
-     * Replaces the stored settings with a backup's [values] (Boolean, Int, Long, Float, String
-     * or a set of strings) and loads them, as if the app had started with them.
+     * Recheck the entire snapshot before editing. A legacy backup may contain local choices,
+     * such as the server that receives this device's access token. Never overwrite those.
      */
     fun importValues(values: Map<String, Any>) = synchronized(lock) {
+        val restored = portableSettings(values)
+        if (restored.isEmpty()) return@synchronized
         prefs.edit(commit = true) {
-            clear()
-            for ((key, value) in values) {
-                @Suppress("UNCHECKED_CAST")
+            for (key in portableKeys) remove(key)
+            for ((key, value) in restored) {
                 when (value) {
                     is Boolean -> putBoolean(key, value)
-                    is Int -> putInt(key, value)
-                    is Long -> putLong(key, value)
-                    is Float -> putFloat(key, value)
                     is String -> putString(key, value)
                     is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
                 }
@@ -86,6 +84,7 @@ class SettingsStore(context: Context) {
             enabledKeyboards = enabled,
             currentKeyboard = current,
             showWithPhysicalKeyboard = prefs.getBoolean(K_SHOW_WITH_PHYSICAL, d.showWithPhysicalKeyboard),
+            hardwareShortcuts = prefs.getBoolean(K_HARDWARE_SHORTCUTS, d.hardwareShortcuts),
             recentScreenshots = prefs.getBoolean(K_SCREENSHOTS, d.recentScreenshots),
             clipExpiry = enumOr(prefs.getString(K_CLIP_EXPIRY, null), d.clipExpiry),
             dismissedLanguageHints = prefs.getStringSet(K_LANGUAGE_HINTS, null)?.toSet() ?: d.dismissedLanguageHints,
@@ -117,6 +116,7 @@ class SettingsStore(context: Context) {
             minimizedWithPhysicalKeyboard = prefs.getBoolean(K_MINIMIZED_PHYSICAL, d.minimizedWithPhysicalKeyboard),
             minimizedWithoutPhysicalKeyboard = prefs.getBoolean(K_MINIMIZED_TOUCH, d.minimizedWithoutPhysicalKeyboard),
             compactExpandHintSeen = prefs.getBoolean("compact_expand_hint_seen", d.compactExpandHintSeen),
+            setupSkipped = prefs.getBoolean("setup_skipped", d.setupSkipped),
             tourSeen = prefs.getBoolean("gesture_tour_seen", d.tourSeen),
         )
     }
@@ -139,6 +139,7 @@ class SettingsStore(context: Context) {
         remove(K_LAYOUTS)
         remove(K_LAYOUT)
         putBoolean(K_SHOW_WITH_PHYSICAL, s.showWithPhysicalKeyboard)
+        putBoolean(K_HARDWARE_SHORTCUTS, s.hardwareShortcuts)
         putBoolean(K_SCREENSHOTS, s.recentScreenshots)
         putString(K_CLIP_EXPIRY, s.clipExpiry.name)
         putStringSet(K_LANGUAGE_HINTS, s.dismissedLanguageHints)
@@ -170,6 +171,7 @@ class SettingsStore(context: Context) {
         putBoolean(K_MINIMIZED_PHYSICAL, s.minimizedWithPhysicalKeyboard)
         putBoolean(K_MINIMIZED_TOUCH, s.minimizedWithoutPhysicalKeyboard)
         putBoolean("compact_expand_hint_seen", s.compactExpandHintSeen)
+        putBoolean("setup_skipped", s.setupSkipped)
         putBoolean("gesture_tour_seen", s.tourSeen)
     }
 
@@ -245,10 +247,43 @@ class SettingsStore(context: Context) {
         const val K_AUDIO_INPUT = "audio_input"
         const val K_LAST_MODE = "last_mode"
         const val K_SHOW_WITH_PHYSICAL = "show_with_physical_keyboard"
+        const val K_HARDWARE_SHORTCUTS = "hardware_shortcuts"
         const val K_SCREENSHOTS = "recent_screenshots"
         const val K_CLIP_EXPIRY = "clip_expiry"
         const val K_LANGUAGE_HINTS = "dismissed_language_hints"
         const val K_MINIMIZED_PHYSICAL = "minimized_with_physical_keyboard"
         const val K_MINIMIZED_TOUCH = "minimized_without_physical_keyboard"
+
+        // A new preference stays local until explicitly added. In particular, never import AI
+        // settings, learning consent, recording/retention choices, clipboard or update policy.
+        private val portableBooleans = setOf(
+            K_NUMBER_ROW, K_POINTING_STICK, K_VIBRATE, K_AUTOCAP, K_AUTOCORRECT, K_STRIP,
+            K_SHOW_WITH_PHYSICAL, K_HARDWARE_SHORTCUTS, K_RULES, K_TERM_CASE,
+            K_SHADE_NUMBER_ROW, K_MINIMIZED_PHYSICAL, K_MINIMIZED_TOUCH,
+        )
+        private val portableStrings = setOf(
+            "keyboard_placement", K_HEIGHT, K_STICK_SPEED, "bottom_key", K_LAYOUT, K_KEYBOARD,
+            K_THEME, K_LOUPE_CORNERS, K_SPEECH_LANGUAGE, K_MODEL_RETENTION,
+        )
+        private val portableSets = setOf(K_LAYOUTS, K_KEYBOARDS)
+        private val portableKeys = portableBooleans + portableStrings + portableSets
+
+        /** Bound the layout list and reject text that cannot be stored in the preferences XML. */
+        private fun validText(text: String, limit: Int) = text.length <= limit &&
+            text.none { it < ' ' && it != '\n' && it != '\r' && it != '\t' }
+
+        /** Only values with the type used by [load] may reach SharedPreferences. */
+        fun portableSettings(values: Map<String, *>): Map<String, Any> = buildMap {
+            for ((key, value) in values) {
+                when (key) {
+                    in portableBooleans -> require(value is Boolean)
+                    in portableStrings -> require(value is String && validText(value, if (key == "keyboard_placement") 8192 else 256))
+                    in portableSets -> require(value is Set<*> && value.size <= 512 &&
+                        value.all { it is String && validText(it, 256) })
+                    else -> continue
+                }
+                put(key, requireNotNull(value))
+            }
+        }
     }
 }

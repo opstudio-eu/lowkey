@@ -105,6 +105,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import com.rheerkens.androidkeyboard.settings.ClipExpiry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -127,7 +128,9 @@ import com.rheerkens.androidkeyboard.ai.ImageApi
 import com.rheerkens.androidkeyboard.ai.AiClient
 import com.rheerkens.androidkeyboard.ai.InputImages
 import com.rheerkens.androidkeyboard.ai.PromptImage
-import com.rheerkens.androidkeyboard.ai.ImageJob
+import com.rheerkens.androidkeyboard.ai.AiSetupProblem
+import com.rheerkens.androidkeyboard.ai.aiSecret
+import com.rheerkens.androidkeyboard.ai.canSendAiRequest
 import com.rheerkens.androidkeyboard.ai.ImageReply
 import com.rheerkens.androidkeyboard.ai.imageJob
 import com.rheerkens.androidkeyboard.ai.saveToGallery
@@ -137,7 +140,6 @@ import com.rheerkens.androidkeyboard.ai.AiAction
 import com.rheerkens.androidkeyboard.ai.AiTask
 import com.rheerkens.androidkeyboard.keyboard.ui.AiFailure
 import com.rheerkens.androidkeyboard.ai.MAX_AI_TASKS
-import com.rheerkens.androidkeyboard.ai.AiService
 import com.rheerkens.androidkeyboard.ai.AiSetup
 import com.rheerkens.androidkeyboard.ai.actionResource
 import com.rheerkens.androidkeyboard.ai.Secret
@@ -266,8 +268,6 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
     /** The image that just finished, offered with Insert above the strip. */
     private val aiReady = MutableStateFlow<AiReady?>(null)
-    /** A key or token the service refused, with the saved hint it had then: until it changes, setup says so. */
-    private val aiRefused get() = AppGraph.secrets.refused
     /** An action that failed, offered with Try again in the same place. */
     private val aiFailure = MutableStateFlow<AiFailure?>(null)
     /** Retires the ready or failed card after a while, so it doesn't sit over the app for good. */
@@ -283,10 +283,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private var nextAiTask = 0L
 
     /** [editor]: the field the prompt was typed in, where its words come back if it fails or is stopped. */
-    /** [secret] and [secretVersion]: the credential the request went with, so a late 401 marks only that one. */
-    /** [images]: the pictures sent with the prompt, which come back with it after a failure or Stop. */
-    private class AiRun(val client: AiClient, val editor: String?, val secret: Secret?, val secretVersion: Int,
-        val images: List<PromptImage>, var job: Job? = null)
+    private class AiRun(
+        val client: AiClient, val editor: String?, val options: Settings, val secretVersion: Int,
+        val images: List<PromptImage>, var job: Job? = null,
+    )
     /** When Lowkey last put a created image on the system clipboard ([ClipDescription] time), or 0. */
     private var lastOwnClipAt = 0L
     /** A prompt that failed, was stopped or was closed unsent, offered again by the next prompt. */
@@ -407,7 +407,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         clipboardManager = getSystemService(ClipboardManager::class.java)
         clipboardReader = ClipboardReader(contentResolver)
         clipboardManager.addPrimaryClipChangedListener(clipboardListener)
-        clipHistory = ClipboardHistory(this, maxAgeMs = { settings.current.clipExpiry.millis })
+        clipHistory = ClipboardHistory(this, maxAgeMs = { settings.current.clipExpiry.millis },
+            keepCopies = { settings.current.clipExpiry != ClipExpiry.OFF })
         clipHistory.entries.onEach {
             scheduleClipPrune()
             refreshClipChips()
@@ -481,6 +482,24 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             preloadLanguages()
             if (inputViewActive && mode.value == InputMode.KEYS) refreshStrip()
         }.launchIn(scope)
+        settings.settings.map { it.hardwareShortcuts }.distinctUntilChanged().onEach { enabled ->
+            if (!enabled) closeShortcutClipboard()
+        }.launchIn(scope)
+        settings.settings.map { it.clipExpiry }.distinctUntilChanged().onEach { expiry ->
+            if (expiry == ClipExpiry.OFF) {
+                val discarded = lastClear
+                lastClear = null
+                fanSpec.value = fanSpec.value.copy(undoClear = false)
+                closeShortcutClipboard()
+                refreshClipboard()
+                refreshClipChips()
+                withContext(Dispatchers.IO) {
+                    discarded?.let { clipHistory.discard(it.entries) }
+                    clipHistory.forgetCopies()
+                }
+            }
+            scheduleClipPrune()
+        }.launchIn(scope)
         observedActiveId = AppGraph.models.state.value.activeId
         AppGraph.models.state.drop(1).onEach { s ->
             // A model switch (picker, companion page, or a finished download) ends any capture
@@ -526,8 +545,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 val promptImproving by aiPromptImproving.collectAsState()
                 val ready by aiReady.collectAsState()
                 val failure by aiFailure.collectAsState()
-                val savedSecrets by AppGraph.secrets.saved.collectAsState()
-                val refused by aiRefused.collectAsState()
+                val secrets by AppGraph.secrets.state.collectAsState()
                 val tasks by aiTasks.collectAsState()
                 val packs by AppGraph.languagePacks.state.collectAsState()
                 val keyboards = remember(s.enabledKeyboards, packs.installed) { AppGraph.usableKeyboards(s) }
@@ -572,7 +590,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                     models = models,
                     pickerOpen = picker && m == InputMode.VOICE,
                     // In the image prompt window, Enter is its Create button.
-                    enterKind = if (inPrompt) promptEnterKind(aiSetup(s, savedSecrets, refused), promptEmpty, promptImproving) else ek,
+                    enterKind = if (inPrompt) promptEnterKind(aiSetupOf(s, secrets), promptEmpty, promptImproving) else ek,
                     rowHeightDp = s.keyboardHeight.rowHeightDp,
                     colors = colors,
                     background = background,
@@ -1312,20 +1330,25 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      * something new is copied.
      */
     private fun clearClipboardHistory() {
-        val primary = try { clipboardManager.primaryClip } catch (_: RuntimeException) { null }
+        // With history disabled, don't read, clear or retain Android's clipboard for Undo.
+        val historyEnabled = settings.current.clipExpiry != ClipExpiry.OFF
+        val primary = if (!historyEnabled) null else try { clipboardManager.primaryClip } catch (_: RuntimeException) { null }
         if (clipChips.value.isEmpty() && primary == null) {
             showNote(keyboardString(R.string.ime_clipboard_history_empty))
             return
         }
         forgetClear()
-        lastClear = ClearedClips(clipHistory.clear(), primary, clipsClearedAt)
+        val cleared = clipHistory.clear()
+        lastClear = ClearedClips(cleared, primary, clipsClearedAt)
         clipsClearedAt = System.currentTimeMillis()
-        try {
-            clipboardManager.clearPrimaryClip()
-        } catch (_: RuntimeException) {
-            // Some devices refuse; the history is cleared anyway.
+        if (historyEnabled) {
+            try {
+                clipboardManager.clearPrimaryClip()
+            } catch (_: RuntimeException) {
+                // Some devices refuse; the history is cleared anyway.
+            }
         }
-        fanSpec.value = fanSpec.value.copy(undoClear = true)
+        fanSpec.value = fanSpec.value.copy(undoClear = lastClear != null)
         refreshClipChips()
         refreshClipboard()
         showNote(keyboardString(R.string.ime_clipboard_history_cleared))
@@ -1817,7 +1840,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             if (key in claimedHardwareKeys) return true
         } else {
             claimedHardwareKeys.remove(key)
-            val shortcut = hardwareShortcut(keyCode, event.metaState, clipboardPick.value != null)
+            val shortcut = hardwareShortcut(keyCode, event.metaState, clipboardPick.value != null,
+                enabled = settings.current.hardwareShortcuts)
             if (shortcut != null && runHardwareShortcut(shortcut)) {
                 claimedHardwareKeys.add(key)
                 return true
@@ -2171,7 +2195,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         clipboardJob?.cancel()
         strip.value = strip.value.copy(clipboard = null, imagePasteSupported = false)
         if (!inputViewActive || mode.value != InputMode.KEYS || bridge.isSensitiveField ||
-            !settings.current.suggestionStrip) return
+            !settings.current.suggestionStrip || settings.current.clipExpiry == ClipExpiry.OFF) return
         val target = bridge.captureTarget() ?: return
         clipboardJob = scope.launch {
             val content = withContext(Dispatchers.IO) { readClip() }?.takeUnless { clipExpired(it.copiedAtMs) }
@@ -2219,6 +2243,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private fun recordClipboard(changed: Boolean) {
         val privateFocus = currentInputStarted && EditorBridge.isSensitive(currentInputEditorInfo)
         if (privateFocus && !changed) return
+        if (!privateFocus && settings.current.clipExpiry == ClipExpiry.OFF) return
         scope.launch(Dispatchers.IO) {
             val content = readClip() ?: return@launch
             if (privateFocus) {
@@ -2385,20 +2410,21 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (session != composerSession) return keyboardString(R.string.ai_ui_reopen_prompt)
         val text = prompt.trim()
         if (text.isEmpty()) return keyboardString(R.string.ai_ui_describe_first)
-        if (!settings.current.aiKeyboard) return keyboardString(R.string.ai_ui_disabled)
+        val options = settings.current
+        if (!options.aiKeyboard) return keyboardString(R.string.ai_ui_disabled)
         if (aiTasks.value.size >= MAX_AI_TASKS) return keyboardString(R.string.ai_ui_task_limit)
         if (promptImagesLoading > 0) return keyboardString(R.string.ai_ui_wait_picture)
         val images = promptImagesFlow.value
-        val check = imageJob(settings.current, text, AppGraph.secrets::get, allowLocalHttp = BuildConfig.DEBUG, images.map { it.image })
-        val job = check.job ?: return keyboardString(check.problem?.resource ?: R.string.ai_ui_not_configured)
+        val secrets = AppGraph.secrets.state.value
+        if (aiSetupOf(options, secrets) != null) return keyboardString(R.string.ai_ui_not_configured)
         // The wand's window didn't take the field's saved draft, so that stays.
         if (session != wandSession) retryPrompt = null
         val editor = composerEditor
         promptImagesEpoch++
         promptImagesFlow.value = emptyList()
-        startImageTask(text, job, editor, images)
+        startImageTask(text, options, secrets.getValue(options.aiSecret).version, editor, images)
         // Back in the app's field, the strip says where the image is being made.
-            pendingAiCard = PendingAiCard(editor, note = keyboardString(R.string.ai_ui_creating_note))
+        pendingAiCard = PendingAiCard(editor, note = keyboardString(R.string.ai_ui_creating_note))
         return null
     }
 
@@ -2441,7 +2467,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             return
         }
         if (!bridge.acceptsImage(entry.mimeType)) {
-            showNote(keyboardString(R.string.ai_ui_image_copied) + " · " + keyboardString(R.string.ai_ui_paste_hint), warn = true)
+            showNote(keyboardString(R.string.ai_ui_copied_paste_hint), warn = true)
             return
         }
         val target = bridge.captureTarget() ?: return
@@ -2543,9 +2569,6 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         openCompanion(Destination.SETTINGS_EXPERIMENTAL, setting)
     }
 
-    private fun aiSetup(s: Settings, saved: Map<Secret, String?>, refused: Set<Secret> = aiRefused.value): AiSetup? =
-        aiSetupOf(s, saved) { AppGraph.secrets.isRefused(it, saved, refused) }
-
     /** Enter in the prompt window: what its button says, dimmed while there is nothing to send. */
     private fun promptEnterKind(setup: AiSetup?, empty: Boolean, improving: Boolean): EnterKind = if (improving) {
         // As the window's Create: dimmed until Improve ends, even if the service was switched meanwhile.
@@ -2555,7 +2578,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         AiSetup.NO_SERVER -> EnterKind.ADD_SERVER
         AiSetup.BAD_SERVER -> EnterKind.FIX_SERVER
         AiSetup.BAD_KEY -> EnterKind.FIX_KEY
-        AiSetup.BAD_TOKEN -> EnterKind.FIX_TOKEN
+        AiSetup.BAD_TOKEN, AiSetup.REVIEW_TOKEN -> EnterKind.FIX_TOKEN
         null -> if (empty) EnterKind.CREATE_EMPTY else EnterKind.CREATE
     }
 
@@ -2567,22 +2590,32 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     }
 
     /** Creates an image in the background; other actions can start or be stopped meanwhile. */
-    private fun startImageTask(prompt: String, job: ImageJob, editor: String?, images: List<PromptImage>) {
+    private fun startImageTask(
+        prompt: String, options: Settings, version: Int, editor: String?, images: List<PromptImage>,
+    ) {
         val id = ++nextAiTask
-        val secret = if (settings.current.aiService == AiService.OPENAI) Secret.OPENAI_API_KEY else Secret.SERVER_TOKEN
-        val run = AiRun(AiClient(), editor, secret, AppGraph.secrets.version(secret), images)
+        val run = AiRun(AiClient(), editor, options, version, images)
         aiRuns[id] = run
         val action = if (images.isEmpty()) AiAction.CREATE_IMAGE else AiAction.EDIT_IMAGE
         aiTasks.value = aiTasks.value + AiTask(id, action, prompt, System.currentTimeMillis())
         val clipAtSubmit = clipTime()
         run.job = scope.launch {
             try {
-                val reply = withContext(Dispatchers.IO) { run.client.generate(job) }
+                val (reply, problem) = withContext(Dispatchers.IO) {
+                    val check = imageJob(options, prompt, { secret, base ->
+                        AppGraph.secrets.read(secret, base, version)
+                    }, BuildConfig.DEBUG, images.map { it.image })
+                    ensureActive()
+                    if (!options.canSendAiRequest(settings.current, version, AppGraph.secrets.state.value)) {
+                        null to AiSetupProblem.SETTINGS_CHANGED
+                    } else check.job?.let(run.client::generate) to check.problem
+                }
                 // Stopped meanwhile: drop whatever came back.
                 if (aiRuns[id] !== run) return@launch
                 // The result is here: from now on it is kept, so it leaves the list (and can't be stopped).
                 finishAiTask(id)
                 when (reply) {
+                    null -> failed(prompt, run, keyboardString(problem?.resource ?: R.string.ai_ui_not_configured))
                     is ImageReply.Image -> if (!deliverImage(reply, clipAtSubmit, editor)) retryPrompt = RetryPrompt(editor, prompt, images)
                     is ImageReply.Failed -> failed(prompt, run, reply.presentation.localized(textResources), refused = reply.refused)
                     is ImageReply.Link -> failed(prompt, run, keyboardString(R.string.ai_ui_missing_image))
@@ -2597,11 +2630,15 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private fun failed(prompt: String, run: AiRun, message: String, refused: Boolean = false) {
         val editor = run.editor
         retryPrompt = RetryPrompt(editor, prompt, run.images)
-        val openAi = run.secret == Secret.OPENAI_API_KEY
+        val secret = run.options.aiSecret
+        val openAi = secret == Secret.OPENAI_API_KEY
+        val sameService = run.options.canSendAiRequest(settings.current, run.secretVersion, AppGraph.secrets.state.value)
         // A refused key keeps the composer saying so ("Fix key") until it is changed; only the key this
         // request went with, if it is still the saved one (not one replaced or switched away from meanwhile).
-        if (refused) run.secret?.let { AppGraph.secrets.markRefused(it, run.secretVersion) }
-        val noToken = !openAi && AppGraph.secrets.saved.value[Secret.SERVER_TOKEN] == null
+        if (refused && sameService) scope.launch(Dispatchers.IO) {
+            AppGraph.secrets.markRefused(secret, run.secretVersion)
+        }
+        val noToken = !openAi && !AppGraph.secrets.state.value.getValue(secret).saved
         val reason = when {
             !refused -> message
             openAi -> keyboardString(R.string.ai_ui_key_refused)
@@ -2610,7 +2647,6 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
         // The fix is for the credential this request went with; if the service was switched since,
         // that one isn't in use any more, so Try again (with the current one) is offered instead.
-        val sameService = (settings.current.aiService == AiService.OPENAI) == openAi
         val fix = when {
             !refused || !sameService -> null
             openAi -> keyboardString(AiSetup.BAD_KEY.actionResource)

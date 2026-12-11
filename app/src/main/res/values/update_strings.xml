@@ -33,15 +33,15 @@
     <string name="updates_install_generic">Updating Lowkey</string>
     <string name="updates_completed">Lowkey updated to %1$s</string>
     <string name="updates_tap_open">Tap to open Lowkey.</string>
-    <string name="updates_error_invalid">The update information is invalid.</string>
+    <string name="updates_error_invalid">Invalid update details. Check again later or view the releases on GitHub.</string>
     <string name="updates_error_check">Couldn’t check for updates. Check your connection and try again.</string>
     <string name="updates_error_checksum">The download was damaged. Try again.</string>
     <string name="updates_error_download_space">Not enough storage for the update (about %1$d MB).</string>
     <string name="updates_error_download">The download failed. Check your connection and try again.</string>
     <string name="updates_error_no_installer">Android’s installer didn’t open. Try again.</string>
     <string name="updates_error_install_space">Not enough storage to install the update.</string>
-    <string name="updates_error_mismatch">Android refused the update: it doesn’t match the installed app.</string>
-    <string name="updates_error_blocked">Android blocked the update.</string>
+    <string name="updates_error_mismatch">The update does not match this app. Check the original installation source for a compatible version.</string>
+    <string name="updates_error_blocked">Android blocked the update. Check the installation permissions for Lowkey.</string>
     <string name="updates_error_install">The update couldn’t be installed. Try again.</string>
     <string name="updates_checked_now">Checked just now</string>
 </resources>

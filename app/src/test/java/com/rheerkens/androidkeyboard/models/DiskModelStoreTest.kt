@@ -204,7 +204,50 @@ class DiskModelStoreTest {
     }
 
     @Test
-    fun activeModelIsProtectedAndOthersDelete() = runTest {
+    fun removingTheOnlyActiveModelRequiresConfirmationAndSurvivesRestart() = runTest {
+        val setting = MemorySetting()
+        val s = store(setting = setting)
+        s.download("small"); runCurrent()
+        assertEquals(DeleteResult.ActiveModelProtected, s.delete("small"))
+        assertEquals("small", setting.id)
+        assertEquals(DeleteResult.Deleted, s.delete("small", confirmActive = true))
+        assertNull(s.state.value.activeId)
+        assertNull(setting.id)
+        assertTrue(s.state.value.installed.isEmpty())
+        assertFalse(File(tmp.root, "small").exists())
+        assertEquals(ModelStoreState(), store(setting = setting).state.value)
+    }
+
+    @Test
+    fun removalDoesNotSelectAnotherModelOrDeleteAReplacementDownload() = runTest {
+        val s = store()
+        s.download("small"); runCurrent()
+        s.download("medium"); runCurrent()
+        assertEquals(DeleteResult.Deleted, s.delete("medium", confirmActive = true))
+        assertEquals(setOf("small"), s.state.value.installed)
+        assertNull(s.state.value.activeId)
+        s.download("medium"); runCurrent()
+        assertEquals("medium", s.state.value.activeId)
+        assertTrue(File(s.modelDir("medium"), ".complete").isFile)
+    }
+
+    @Test
+    fun finishingADownloadDuringConfirmationKeepsTheNewSelection() = runTest {
+        val fetcher = FakeFetcher()
+        val setting = MemorySetting()
+        val s = store(setting = setting, fetcher = fetcher)
+        s.download("small"); runCurrent()
+        fetcher.gate = CompletableDeferred()
+        s.download("medium"); runCurrent()
+        fetcher.gate!!.complete(Unit); runCurrent()
+        assertEquals(DeleteResult.Deleted, s.delete("small", confirmActive = true))
+        assertEquals("medium", setting.id)
+        assertEquals("medium", s.state.value.activeId)
+        assertEquals(setOf("medium"), store(setting = setting).state.value.installed)
+    }
+
+    @Test
+    fun newlyActiveModelIsProtectedAndOthersDelete() = runTest {
         val s = store()
         s.download("small"); runCurrent()
         s.download("medium"); runCurrent()

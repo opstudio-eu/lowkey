@@ -14,8 +14,11 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
 import java.util.Base64
+import javax.net.ssl.SSLException
 
 /** Pictures added to the prompt (`images/edits`) and Improve (`chat/completions`). */
 class PromptInputTest {
@@ -24,14 +27,44 @@ class PromptInputTest {
     private val on = Settings(aiKeyboard = true)
     private val own = Settings(aiKeyboard = true, aiService = AiService.OWN_SERVER, aiServerUrl = "https://ai.example")
 
+    @Test fun transportFailuresKeepActionableLocalMessagesForBothActions() {
+        val image = imageJob(own, "cat", { _, _ -> Credential(null) }, false).job!!
+        val prompt = promptJob(own, "cat", { _, _ -> Credential(null) }, false, 0).job!!
+        for ((error, expected) in listOf(
+            SocketTimeoutException() to R.string.ai_ui_request_timeout,
+            UnknownHostException() to R.string.ai_ui_request_host,
+            SSLException("TLS") to R.string.ai_ui_request_tls,
+            java.io.IOException("Cleartext denied") to R.string.ai_ui_address_https,
+            java.io.IOException() to R.string.ai_ui_request_connect,
+            SecurityException() to R.string.ai_ui_request_permission,
+            IllegalArgumentException() to R.string.ai_ui_request_link,
+        )) {
+            val client = AiClient { throw error }
+            assertEquals(expected, (client.generate(image) as ImageReply.Failed).presentation.resource)
+            assertEquals(expected, (client.improve(prompt) as PromptReply.Failed).presentation.resource)
+        }
+    }
+
+    @Test fun oversizedResponseAndImageHaveDifferentMessages() {
+        val prompt = promptJob(own, "cat", { _, _ -> Credential(null) }, false, 0).job!!
+        val client = AiClient { FakeConnection(200, "x".repeat(256 * 1024 + 1)) }
+        assertEquals(R.string.ai_ui_request_too_large, (client.improve(prompt) as PromptReply.Failed).presentation.resource)
+        val image = imageJob(own, "cat", { _, _ -> Credential(null) }, false).job!!
+        val download = AiClient { url ->
+            if (url == image.endpoint) FakeConnection(200, """{"data":[{"url":"https://cdn.example/cat"}]}""")
+            else FakeConnection(200, "x".repeat(ImageApi.MAX_IMAGE_BYTES + 1))
+        }
+        assertEquals(R.string.ai_ui_image_large, (download.generate(image) as ImageReply.Failed).presentation.resource)
+    }
+
     @Test
     fun picturesSendTheRequestToEdits() {
-        val job = imageJob(on, "make it night", { "sk-test" }, false, listOf(InputImage(png, "image/png"))).job!!
+        val job = imageJob(on, "make it night", { _, _ -> Credential("sk-test") }, false, listOf(InputImage(png, "image/png"))).job!!
         assertEquals("https://api.openai.com/v1/images/edits", job.endpoint)
         assertEquals(1, job.images.size)
-        assertEquals("https://api.openai.com/v1/images/generations", imageJob(on, "a cat", { "sk-test" }, false).job!!.endpoint)
+        assertEquals("https://api.openai.com/v1/images/generations", imageJob(on, "a cat", { _, _ -> Credential("sk-test") }, false).job!!.endpoint)
         val many = List(ImageApi.MAX_INPUT_IMAGES + 2) { InputImage(png, "image/png") }
-        assertEquals(ImageApi.MAX_INPUT_IMAGES, imageJob(on, "x", { "sk-test" }, false, many).job!!.images.size)
+        assertEquals(ImageApi.MAX_INPUT_IMAGES, imageJob(on, "x", { _, _ -> Credential("sk-test") }, false, many).job!!.images.size)
     }
 
     @Test
@@ -40,7 +73,7 @@ class PromptInputTest {
         assertEquals("https://h.example/v1", base("https://h.example/v1/images/edits"))
         assertEquals("https://h.example/v1", base("https://h.example/v1/chat/completions"))
         assertEquals("https://ai.example/v1/images/edits",
-            imageJob(own, "x", { null }, false, listOf(InputImage(png, "image/png"))).job!!.endpoint)
+            imageJob(own, "x", { _, _ -> Credential(null) }, false, listOf(InputImage(png, "image/png"))).job!!.endpoint)
     }
 
     @Test
@@ -69,7 +102,7 @@ class PromptInputTest {
     fun clientUploadsPicturesAsMultipart() {
         val answer = """{"data":[{"b64_json":"${Base64.getEncoder().encodeToString(png)}"}]}"""
         val fake = FakeConnection(200, answer)
-        val job = imageJob(on, "add a hat", { "sk-test" }, false, listOf(InputImage(jpeg, "image/jpeg"))).job!!
+        val job = imageJob(on, "add a hat", { _, _ -> Credential("sk-test") }, false, listOf(InputImage(jpeg, "image/jpeg"))).job!!
         val reply = AiClient { fake }.generate(job)
         assertTrue(reply is ImageReply.Image)
         val type = fake.headers["Content-Type"]!!
@@ -83,7 +116,7 @@ class PromptInputTest {
 
     @Test
     fun improveAsksTheTextModel() {
-        val job = promptJob(on.copy(promptServerModel = "custom-model"), "  cat on a skateboard ", { "sk-test" }, false, imageCount = 0).job!!
+        val job = promptJob(on.copy(promptServerModel = "custom-model"), "  cat on a skateboard ", { _, _ -> Credential("sk-test") }, false, imageCount = 0).job!!
         assertEquals("https://api.openai.com/v1/chat/completions", job.endpoint)
         assertEquals("gpt-6-luna", job.model)
         val body = JSONObject(PromptApi.requestBody(job.prompt, job.model, job.openAi, job.imageCount))
@@ -94,13 +127,13 @@ class PromptInputTest {
         assertEquals("system", messages.getJSONObject(0).getString("role"))
         assertFalse(messages.getJSONObject(0).getString("content").contains("can't see"))
         assertEquals("cat on a skateboard", messages.getJSONObject(1).getString("content"))
-        assertEquals(AiSetupProblem.TYPE_WORDS, promptJob(on, " ", { "sk-test" }, false, 0).problem)
-        assertEquals(AiSetupProblem.ADD_KEY, promptJob(on, "x", { null }, false, 0).problem)
+        assertEquals(AiSetupProblem.TYPE_WORDS, promptJob(on, " ", { _, _ -> Credential("sk-test") }, false, 0).problem)
+        assertEquals(AiSetupProblem.ADD_KEY, promptJob(on, "x", { _, _ -> Credential(null) }, false, 0).problem)
     }
 
     @Test
     fun improveOnOwnServerSendsOnlyStandardFields() {
-        val job = promptJob(own, "cat", { null }, false, imageCount = 2).job!!
+        val job = promptJob(own, "cat", { _, _ -> Credential(null) }, false, imageCount = 2).job!!
         assertEquals("https://ai.example/v1/chat/completions", job.endpoint)
         assertNull(job.model)
         val body = JSONObject(PromptApi.requestBody(job.prompt, job.model, job.openAi, job.imageCount))
@@ -108,7 +141,7 @@ class PromptInputTest {
         assertFalse(body.has("reasoning_effort"))
         assertFalse(body.has("max_completion_tokens"))
         assertTrue(body.getJSONArray("messages").getJSONObject(0).getString("content").contains("2 pictures"))
-        assertEquals("llama", promptJob(own.copy(promptServerModel = " llama "), "cat", { null }, false, 0).job!!.model)
+        assertEquals("llama", promptJob(own.copy(promptServerModel = " llama "), "cat", { _, _ -> Credential(null) }, false, 0).job!!.model)
     }
 
     @Test

@@ -10,6 +10,9 @@ enum class AiSetupProblem(@StringRes val resource: Int) {
     ADD_ADDRESS(R.string.ai_ui_setup_server_info),
     CHECK_ADDRESS(R.string.ai_ui_setup_server_check),
     ADD_KEY(R.string.ai_ui_setup_key_info),
+    CHECK_TOKEN(R.string.experimental_check_token),
+    CREDENTIAL_UNAVAILABLE(R.string.ai_ui_credential_unavailable),
+    SETTINGS_CHANGED(R.string.ai_ui_settings_changed),
 }
 
 enum class AiAddressProblem(@StringRes val resource: Int) {
@@ -47,7 +50,7 @@ internal val AiSetup.actionResource get() = when (this) {
     AiSetup.NO_SERVER -> R.string.ai_ui_setup_add_server
     AiSetup.BAD_SERVER -> R.string.ai_ui_setup_fix_server
     AiSetup.BAD_KEY -> R.string.ai_ui_setup_fix_key
-    AiSetup.BAD_TOKEN -> R.string.ai_ui_setup_fix_token
+    AiSetup.BAD_TOKEN, AiSetup.REVIEW_TOKEN -> R.string.ai_ui_setup_fix_token
 }
 
 internal val AiSetup.chipResource get() = when (this) {
@@ -56,12 +59,13 @@ internal val AiSetup.chipResource get() = when (this) {
     AiSetup.BAD_SERVER -> R.string.ai_ui_setup_bad_address
     AiSetup.BAD_KEY -> R.string.ai_ui_setup_key_refused
     AiSetup.BAD_TOKEN -> R.string.ai_ui_setup_token_refused
+    AiSetup.REVIEW_TOKEN -> R.string.ai_ui_review_token
 }
 
 internal val AiSetup.rowResource get() = when (this) {
     AiSetup.NO_KEY, AiSetup.BAD_KEY -> R.string.experimental_key_title
     AiSetup.NO_SERVER, AiSetup.BAD_SERVER -> R.string.ai_ui_server
-    AiSetup.BAD_TOKEN -> R.string.experimental_token
+    AiSetup.BAD_TOKEN, AiSetup.REVIEW_TOKEN -> R.string.experimental_token
 }
 
 internal val AiSetup.valueResource get() = when (this) {
@@ -69,6 +73,7 @@ internal val AiSetup.valueResource get() = when (this) {
     AiSetup.NO_SERVER -> R.string.ai_ui_setup_address_missing
     AiSetup.BAD_SERVER -> R.string.ai_ui_setup_address_wrong
     AiSetup.BAD_KEY, AiSetup.BAD_TOKEN -> R.string.ai_ui_setup_refused
+    AiSetup.REVIEW_TOKEN -> R.string.ai_ui_review_token
 }
 
 internal val ImageModel.speedResource get() =

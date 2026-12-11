@@ -56,8 +56,9 @@ object AiConnection {
             path.endsWith("/v1") -> path
             else -> "$path/v1"
         }
-        val port = if (uri.port >= 0) ":${uri.port}" else ""
-        return ApiBase("$scheme://${hostForUrl(host)}$port$base", null)
+        val defaultPort = if (scheme == "https") 443 else 80
+        val port = if (uri.port >= 0 && uri.port != defaultPort) ":${uri.port}" else ""
+        return ApiBase("$scheme://${hostForUrl(host.lowercase())}$port$base", null)
     }
 
     private fun hostForUrl(host: String) = if (':' in host && !host.startsWith("[")) "[$host]" else host
@@ -106,4 +107,5 @@ enum class AiSetup(
     /** The service turned the saved key down (401); it stays so until the key changes. */
     BAD_KEY("key refused", "API key", "Refused", "Fix key", "OpenAI API key"),
     BAD_TOKEN("token refused", "Token", "Refused", "Fix token", "Access token"),
+    REVIEW_TOKEN("check token", "Token", "Check token", "Fix token", "Access token"),
 }

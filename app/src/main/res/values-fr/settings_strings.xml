@@ -70,4 +70,8 @@
     <string name="settings_space_language">Changement de langue</string>
     <string name="settings_space_emoji_hint">Touchez pour les émojis ; appuyez longuement pour changer de langue</string>
     <string name="settings_space_language_hint">Touchez la touche globe pour changer de langue</string>
+    <string name="settings_app_language">Langue de l’application</string>
+    <string name="settings_shortcuts">Raccourcis clavier</string>
+    <string name="settings_clips_off">Ne pas garder de copies</string>
+    <string name="settings_clips_off_hint">Lowkey efface son historique et ne garde plus de copies. Vous pouvez toujours coller depuis Android. Les captures récentes ont leur propre réglage.</string>
 </resources>

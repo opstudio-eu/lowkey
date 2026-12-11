@@ -67,8 +67,6 @@ data class ModelInfo(
     val installedBytes: Long get() = artifacts.sumOf { it.sizeBytes }
 
     val sizeMb: Int get() = (installedBytes / 1_000_000).toInt()
-    val sizeLabel: String get() = "$sizeMb MB"
-    val sizeShort: String get() = if (sizeMb >= 1000) "%.1f GB".format(sizeMb / 1000.0) else "$sizeMb MB"
 }
 
 /**

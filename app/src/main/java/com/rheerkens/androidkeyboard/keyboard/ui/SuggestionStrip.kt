@@ -110,14 +110,14 @@ fun RowScope.SuggestionStrip(
             }
             !strip.typingWord -> ReviewableClipboardChip(strip.clipboard, strip.imagePasteSupported, actions, onReviewText)
             else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                var overflow by remember(strip.slots) { mutableStateOf(setOf<Int>()) }
                 strip.slots.forEachIndexed { i, s ->
                     if (i > 0) Box(Modifier.width(1.dp).height(20.dp).background(c.chipDivider))
-                    SuggestionChip(s, Modifier.weight(1f).fillMaxHeight(), center = i == 1, actions = actions) { clipped ->
-                        if (s?.emojiName == null) overflow = if (clipped) overflow + i else overflow - i
-                    }
+                    SuggestionChip(s, Modifier.weight(1f).fillMaxHeight(), center = i == 1, actions = actions)
                 }
-                if (overflow.isNotEmpty() && onReviewText != null) ReviewTextButton(actions, onReviewText)
+                // Reserve the same space during typing. Changing widths after text layout moves
+                // the tap targets and schedules another composition for each new suggestion.
+                if (onReviewText != null) ReviewTextButton(actions, onReviewText)
+                else Spacer(Modifier.width(44.dp))
             }
         }
     }
@@ -193,8 +193,7 @@ private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, a
 }
 
 @Composable
-private fun SuggestionChip(s: Suggestion?, modifier: Modifier, center: Boolean, actions: KeyboardActions,
-    onOverflow: (Boolean) -> Unit) {
+private fun SuggestionChip(s: Suggestion?, modifier: Modifier, center: Boolean, actions: KeyboardActions) {
     val c = LocalKeyboardColors.current
     if (s == null) {
         Spacer(modifier)
@@ -227,7 +226,6 @@ private fun SuggestionChip(s: Suggestion?, modifier: Modifier, center: Boolean, 
                 fontWeight = if (center || s.isPersonal) FontWeight.Medium else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                onTextLayout = { onOverflow(it.hasVisualOverflow) },
             )
         }
     }

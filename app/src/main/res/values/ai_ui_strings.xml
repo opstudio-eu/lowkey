@@ -100,6 +100,16 @@
     <string name="ai_ui_request_bad">The service did not accept the request. Check the model, prompt and pictures.</string>
     <string name="ai_ui_request_server">The AI service had a problem (%1$d). Try again.</string>
     <string name="ai_ui_request_other">The AI service answered with a fault code (%1$d). Check the service settings.</string>
+    <string name="ai_ui_copied_paste_hint">Image copied. Touch and hold the text box, then tap Paste.</string>
+    <string name="ai_ui_credential_unavailable">Couldn’t read the saved key or token. Try again or replace it in Settings.</string>
+    <string name="ai_ui_settings_changed">AI settings changed. Check them and try again.</string>
+    <string name="ai_ui_review_token">Check token</string>
+    <string name="ai_ui_request_timeout">The AI service took too long to respond. Try again later.</string>
+    <string name="ai_ui_request_host">Can’t find the AI service. Check the address and your connection.</string>
+    <string name="ai_ui_request_tls">Couldn’t connect securely. Check the server address and certificate.</string>
+    <string name="ai_ui_request_too_large">The AI response is too large. Try a shorter prompt.</string>
+    <string name="ai_ui_request_permission">Lowkey is not allowed to use the internet. Check network access.</string>
+    <string name="ai_ui_request_link">The AI service returned an invalid link. Check the service settings.</string>
     <string name="ai_ui_request_connect">Could not reach the service. Check the connection and try again.</string>
     <string name="ai_ui_image_invalid">The service returned an unreadable or unsupported image.</string>
     <string name="ai_ui_image_large">The image is too large.</string>

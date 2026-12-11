@@ -33,15 +33,15 @@
     <string name="updates_install_generic">Lowkey bijwerken</string>
     <string name="updates_completed">Lowkey bijgewerkt naar %1$s</string>
     <string name="updates_tap_open">Tik om Lowkey te openen.</string>
-    <string name="updates_error_invalid">De update-informatie is ongeldig.</string>
+    <string name="updates_error_invalid">Ongeldige updategegevens. Controleer later opnieuw of bekijk de versies op GitHub.</string>
     <string name="updates_error_check">Kan niet op updates controleren. Controleer je verbinding en probeer opnieuw.</string>
     <string name="updates_error_checksum">De download is beschadigd. Probeer opnieuw.</string>
     <string name="updates_error_download_space">Onvoldoende opslagruimte voor de update (ongeveer %1$d MB).</string>
     <string name="updates_error_download">De download is mislukt. Controleer je verbinding en probeer opnieuw.</string>
     <string name="updates_error_no_installer">Het Android-installatieprogramma ging niet open. Probeer opnieuw.</string>
     <string name="updates_error_install_space">Onvoldoende opslagruimte om de update te installeren.</string>
-    <string name="updates_error_mismatch">Android heeft de update geweigerd: die komt niet overeen met de geïnstalleerde app.</string>
-    <string name="updates_error_blocked">Android heeft de update geblokkeerd.</string>
+    <string name="updates_error_mismatch">De update past niet bij deze installatie. Zoek een passende versie bij de oorspronkelijke aanbieder.</string>
+    <string name="updates_error_blocked">Android blokkeerde de update. Controleer de installatierechten van Lowkey.</string>
     <string name="updates_error_install">De update kon niet worden geïnstalleerd. Probeer opnieuw.</string>
     <string name="updates_checked_now">Net gecontroleerd</string>
 </resources>

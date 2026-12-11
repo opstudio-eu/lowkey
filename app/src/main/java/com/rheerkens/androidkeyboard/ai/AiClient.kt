@@ -81,7 +81,9 @@ class AiClient(
         open(url).also { active = it; opened.get()?.add(it) }
     }
 
-    fun generate(job: ImageJob): ImageReply = request({ ImageReply.Failed(failure(it, "image service")) }) {
+    fun generate(job: ImageJob): ImageReply = request({ error ->
+        ImageReply.Failed("Image request failed", presentation = failure(error, image = true))
+    }) {
         val reply = if (job.images.isEmpty()) {
             val body = ImageApi.requestBody(job.prompt, job.model, job.quality).toByteArray(Charsets.UTF_8)
             post(job.endpoint, job.token, "application/json", body, MAX_RESPONSE_BYTES, READ_TIMEOUT_MS, ImageApi::parse)
@@ -95,7 +97,9 @@ class AiClient(
     }
 
     /** A rewritten prompt for [job]'s, from the service's text model. */
-    fun improve(job: PromptJob): PromptReply = request({ PromptReply.Failed(failure(it, "AI service")) }) {
+    fun improve(job: PromptJob): PromptReply = request({ error ->
+        PromptReply.Failed("Prompt request failed", presentation = failure(error, image = false))
+    }) {
         val body = PromptApi.requestBody(job.prompt, job.model, job.openAi, job.imageCount).toByteArray(Charsets.UTF_8)
         post(job.endpoint, job.token, "application/json", body, MAX_PROMPT_RESPONSE_BYTES, PROMPT_READ_TIMEOUT_MS, PromptApi::parse)
     }
@@ -117,18 +121,17 @@ class AiClient(
         started.remove()
     }
 
-    /** What went wrong with the connection to the [service], for the user. */
-    private fun failure(e: Exception, service: String): String = when (e) {
-        is SocketTimeoutException -> "The $service took too long"
-        is UnknownHostException -> "Can't reach the $service. Check the address and your connection"
-        is SSLException -> "The $service's secure connection failed"
-        is TooLarge -> if (service == "image service") "The image is too large" else "The $service sent too much"
-        is IOException ->
-            if (e.message?.contains("Cleartext", ignoreCase = true) == true) "Use https:// for your server" else "Can't reach the $service"
-        is SecurityException -> "Lowkey isn't allowed to use the internet"
-        // A malformed link in the answer, or an address the platform refuses.
-        else -> "The $service sent a bad link"
-    }
+    /** Never display a raw platform error, URL or provider response to the user. */
+    private fun failure(e: Exception, image: Boolean): AiReplyError = AiReplyError(when (e) {
+        is SocketTimeoutException -> R.string.ai_ui_request_timeout
+        is UnknownHostException -> R.string.ai_ui_request_host
+        is SSLException -> R.string.ai_ui_request_tls
+        is TooLarge -> if (image) R.string.ai_ui_image_large else R.string.ai_ui_request_too_large
+        is IOException -> if (e.message?.contains("Cleartext", ignoreCase = true) == true)
+            R.string.ai_ui_address_https else R.string.ai_ui_request_connect
+        is SecurityException -> R.string.ai_ui_request_permission
+        else -> R.string.ai_ui_request_link
+    })
 
     private class TooLarge : IOException("Response too large")
 
@@ -175,9 +178,6 @@ class AiClient(
             val mime = ImageApi.sniffMime(bytes) ?: return ImageReply.Failed(
                 "The service sent something that isn't an image", presentation = AiReplyError(R.string.ai_ui_image_invalid))
             return ImageReply.Image(bytes, mime)
-        } catch (e: IOException) {
-            if (e is TooLarge) throw e
-            return ImageReply.Failed("Couldn't download the image", presentation = AiReplyError(R.string.ai_ui_image_download_failed))
         } finally {
             connection.disconnect()
         }

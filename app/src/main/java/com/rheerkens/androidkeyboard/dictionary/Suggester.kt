@@ -71,13 +71,21 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
         newestFirst.filter { it.text.lowercase().startsWith(lower) && it.text.length > typed.length }
             .sortedBy { it.text.length }
             .forEach { add(Suggestion(it.text, isPersonal = true)) }
+        if (out.size >= limit) return out
         // 2. Exact personal term with different case ("viewmodel" → "ViewModel").
-        newestFirst.filter { it.text.equals(typed, ignoreCase = true) && it.text != typed }
-            .forEach { add(Suggestion(it.text, isPersonal = true)) }
+        for (term in newestFirst) {
+            if (term.text.equals(typed, ignoreCase = true) && term.text != typed) {
+                add(Suggestion(term.text, isPersonal = true))
+                if (out.size >= limit) return out
+            }
+        }
         // 3. Personal multiword terms where a later word starts with the prefix ("comp" → "Jetpack Compose").
-        newestFirst.filter { term ->
-            term.text.split(' ').drop(1).any { it.lowercase().startsWith(lower) }
-        }.forEach { add(Suggestion(it.text, isPersonal = true)) }
+        for (term in newestFirst) {
+            if (' ' in term.text && term.text.split(' ').drop(1).any { it.lowercase().startsWith(lower) }) {
+                add(Suggestion(term.text, isPersonal = true))
+                if (out.size >= limit) return out
+            }
+        }
         val lexicons = listOf(lexicon()) + secondaryLexicons()
         // Explicit safe corrections and contractions (`cant` → `can't`, `its` → `it's`) must
         // survive prefix completions.
@@ -101,12 +109,21 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
                 best?.let { add(Suggestion(matchCase(typed, it))) }
             }
         }
-        if (Corrector.looksLikeAWord(typed)) {
+        if (out.size >= limit) return out
+        val isWord = Corrector.looksLikeAWord(typed)
+        if (isWord) {
             interleave(lexicons.map { lex -> Corrector.apostropheForms(typed, lex).map { it.first } })
                 .forEach { add(Suggestion(it)) }
+            if (out.size >= limit) return out
         }
+        // The first completion always precedes any spelling search. If it fills the strip,
+        // there is no need to scan any of the language pools.
         val completions = interleave(lexicons.map { lex -> lex.completions(typed, limit * 2).map { it.first } })
-        val corrections = if (Corrector.looksLikeAWord(typed) && lexicons.none { it.contains(typed) }) {
+        if (completions.isNotEmpty()) {
+            add(Suggestion(matchCase(typed, completions.first())))
+            if (out.size >= limit) return out
+        }
+        val corrections = if (isWord && lexicons.none { it.contains(typed) }) {
             interleave(lexicons.map { lex ->
                 checkActive()
                 listOfNotNull(lex.whitelist[lower]) + corrections(typed, lex, limit, checkActive).map { it.word }
@@ -115,13 +132,10 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
         // 4. Keep the best completion, but reserve a slot for a spelling correction: a typo
         //    can also happen to prefix a rare word ("teh" → "tehran" versus "the").
         if (completions.isNotEmpty()) {
-            add(Suggestion(matchCase(typed, completions.first())))
             corrections.firstOrNull()?.let { add(Suggestion(matchCase(typed, it))) }
             completions.drop(1).forEach { word -> add(Suggestion(matchCase(typed, word))) }
-            corrections.forEach { add(Suggestion(matchCase(typed, it))) }
-        } else {
-            corrections.forEach { add(Suggestion(matchCase(typed, it))) }
         }
+        corrections.forEach { add(Suggestion(matchCase(typed, it))) }
         return out
     }
 
@@ -176,11 +190,20 @@ class Suggester(private val lexicon: () -> Lexicon, private val keys: KeyGrid = 
             // Edit distances to every saved term are too slow for the input thread; without
             // them a saved term could still win, so the quick answer is "not sure".
             if (!search && terms.any { ' ' !in it.text }) return null
-            terms.filter { ' ' !in it.text }
-                .map { it.text to Corrector.distance(word.lowercase(), it.text.lowercase(), 1.0, keys, lex.folding) }
-                .filter { it.second <= 1.0 }
-                .minByOrNull { it.second }
-                ?.let { return it.first }
+            if (terms.isNotEmpty()) {
+                val lower = word.lowercase()
+                var best: String? = null
+                var distance = Double.MAX_VALUE
+                for (term in terms) {
+                    if (' ' in term.text) continue
+                    val d = Corrector.distance(lower, term.text.lowercase(), 1.0, keys, lex.folding)
+                    if (d <= 1.0 && d < distance) {
+                        best = term.text
+                        distance = d
+                    }
+                }
+                if (best != null) return best
+            }
         }
         // Preserve language-specific casing/accent rules for known words in the active language.
         if (primaryRule == Corrector.Rule.Keep && lex.contains(word)) return null

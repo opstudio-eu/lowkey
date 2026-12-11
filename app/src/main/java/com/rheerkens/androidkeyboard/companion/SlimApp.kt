@@ -83,7 +83,6 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     var restoreTestFocus by remember(current) { mutableStateOf(false) }
     var resizeKeyboard by rememberSaveable { mutableStateOf(false) }
     var testDraft by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
-    var setupSkipped by rememberSaveable { mutableStateOf(false) }
     var themeHasChanges by remember { mutableStateOf(false) }
     var pendingRoute by rememberSaveable { mutableStateOf<List<String>?>(null) }
     var pendingStartsFresh by rememberSaveable { mutableStateOf(false) }
@@ -92,10 +91,10 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     val highlighter = remember { SettingHighlighter() }
     val ime = rememberImeStatus()
     val setup = keyboardSetupState(ime.enabled, ime.selected)
-    val onboarding = current == Destination.HOME && setup != KeyboardSetupState.READY && !setupSkipped
+    val settings by AppGraph.settings.settings.collectAsStateWithLifecycle()
+    val onboarding = current == Destination.HOME && setup != KeyboardSetupState.READY && !settings.setupSkipped
     // Setting the keyboard up here leads straight into the gesture tour, once.
     var cameFromSetup by rememberSaveable { mutableStateOf(false) }
-    val settings by AppGraph.settings.settings.collectAsStateWithLifecycle()
     val pageKey = current.name.takeUnless { onboarding }
     var lastAnimatedPage by rememberSaveable { mutableStateOf<String?>(null) }
     val pageEntry = remember(pageKey) { Animatable(if (pageKey == null || pageKey == lastAnimatedPage) 1f else 0f) }
@@ -107,9 +106,17 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
     val configuration = LocalConfiguration.current
     val fontScale = density.fontScale
     val screenWidth = configuration.screenWidthDp
-    val imeHeight = WindowInsets.ime.getBottom(density) / density.density
-    val keyboardVisible = imeHeight > 0f
-    val compactForIme = shouldCompactCompanionForIme(configuration.screenHeightDp, imeHeight)
+    // Only recompose the shell at the two visibility thresholds during an IME animation.
+    val imeInsets = WindowInsets.ime
+    val screenHeight = configuration.screenHeightDp
+    val keyboardVisible by remember(imeInsets, density) {
+        androidx.compose.runtime.derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
+    val compactForIme by remember(imeInsets, density, screenHeight) {
+        androidx.compose.runtime.derivedStateOf {
+            shouldCompactCompanionForIme(screenHeight, imeInsets.getBottom(density) / density.density)
+        }
+    }
     val activity = LocalActivity.current as? androidx.activity.ComponentActivity
 
     LaunchedEffect(activity, dark, home) {
@@ -196,7 +203,7 @@ fun SlimApp(pendingDestination: Destination?, onDestinationConsumed: () -> Strin
         }
     }
     if (onboarding) {
-        WelcomeScreen(setup = setup, onSkip = { setupSkipped = true })
+        WelcomeScreen(setup = setup, onSkip = { AppGraph.settings.update { it.copy(setupSkipped = true) } })
         return
     }
     val currentTitle = current.localizedTitle()

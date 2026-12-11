@@ -14,6 +14,11 @@ class CompanionImeLayoutTest {
         assertTrue(shouldCompactCompanionForIme(320, 200f))
     }
 
+    @Test fun exactlyEnoughRoomKeepsTheHeader() {
+        assertFalse(shouldCompactCompanionForIme(520, 300f))
+        assertTrue(shouldCompactCompanionForIme(520, 300.5f))
+    }
+
     @Test fun tallAreaAboveImeKeepsPageHeader() {
         assertFalse(shouldCompactCompanionForIme(850, 335f))
     }

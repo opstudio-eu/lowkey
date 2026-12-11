@@ -5,7 +5,8 @@ import android.view.KeyEvent.*
 internal enum class HardwareShortcut { DICTATE, CANCEL_DICTATION, RECOVER, CLIPBOARD, OLDER, NEWER, PASTE, CLOSE }
 
 /** Reserve exact modifier chords only. Right Alt can be AltGr on international layouts. */
-internal fun hardwareShortcut(keyCode: Int, metaState: Int, choosingClip: Boolean): HardwareShortcut? {
+internal fun hardwareShortcut(keyCode: Int, metaState: Int, choosingClip: Boolean, enabled: Boolean = true): HardwareShortcut? {
+    if (!enabled) return null
     val shift = metaState and META_SHIFT_MASK != 0
     val ctrl = metaState and META_CTRL_MASK != 0
     val alt = metaState and META_ALT_MASK != 0

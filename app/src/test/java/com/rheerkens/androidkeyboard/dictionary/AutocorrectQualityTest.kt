@@ -1,5 +1,8 @@
 package com.rheerkens.androidkeyboard.dictionary
 
+import com.rheerkens.androidkeyboard.keyboard.Layouts
+import kotlin.math.abs
+import kotlin.math.ceil
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -8,6 +11,26 @@ import java.io.File
 
 /** Autocorrect behaviour against the shipped English word list (`assets/dict/en_US.tsv.gz`). */
 class AutocorrectQualityTest {
+    @Test fun pooledCostsMatchIndividualDistancesIncludingDiscountedLengthDifferences() {
+        // All words start with the same folded letter. Keep the original search's length buckets.
+        val words = listOf("abc", "ab'cd", "abcd", "abdc", "abbcd", "abcdd", "abbcdd",
+            "abcde", "ábcdé", "abcé", "abcü", "abcu", "abcë", "abcł", "abcl",
+            "abcdefghi", "abccdeffghii", "abc'defghij", "abcж", "abcλ")
+        for (language in listOf("en_US", "de", "pl")) {
+            val keys = Layouts.keyGrid(TestLanguages.keyboard(language))
+            val folding = TestLanguages.language(language).folding
+            val lex = Lexicon.fromWords(words, folding = folding)
+            for (typed in words) {
+                val limit = Corrector.maxDistance(typed.length)
+                val expected = words.filter { it != typed && abs(it.length - typed.length) <= ceil(limit).toInt() }
+                    .associateWith { Corrector.distance(typed, it, keys = keys, folding = folding) }
+                    .filterValues { it <= limit }
+                val pooled = Corrector.corrections(typed, lex, limit = words.size, keys = keys)
+                assertEquals("$language $typed", expected, pooled.associate { it.word to it.distance })
+            }
+        }
+    }
+
     private val lexicon = File("src/main/assets/dict/en_US.dict").inputStream().use(Lexicon::parseGzip)
         .withExtraWords(BuiltInWords.ENGLISH + BuiltInWords.TECH, 120)
 

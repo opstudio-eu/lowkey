@@ -1,6 +1,11 @@
 <resources>
     <string name="voice_note_cancelled">Geannuleerd</string>
-    <string name="voice_note_failed">Kon het dicteren niet afronden. Controleer de microfoontoegang en het spraakmodel en probeer opnieuw.</string>
+    <string name="voice_note_failed">Dicteren mislukt. Herhaal.</string>
+    <string name="voice_note_allow_mic">Sta microfoon toe</string>
+    <string name="voice_note_mic_unavailable">Microfoon niet beschikbaar</string>
+    <string name="voice_note_check_model">Controleer spraakmodel</string>
+    <string name="voice_note_interrupted">Dicteren onderbroken</string>
+    <string name="voice_setup_step_title">Stap %1$d. %2$s</string>
     <string name="voice_note_ready_to_type">Klaar om te typen</string>
     <string name="voice_note_crash_named">%1$s stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>
     <string name="voice_note_crash">Het model stopte de vorige keer onverwacht. Gebruik de microfoon om het opnieuw te proberen.</string>

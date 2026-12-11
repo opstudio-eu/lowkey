@@ -135,7 +135,7 @@ private fun KeyboardTestEditor(
                     .semantics { contentDescription = testInput }.testTag("quick_test_input"),
                 decorationBox = { input ->
                     Box(Modifier.fillMaxWidth().heightIn(min = 40.dp)
-                        .border(1.dp, if (focused) colors.primary else colors.outlineVariant, fieldShape)
+                        .border(1.dp, if (focused) colors.primary else colors.outline, fieldShape)
                         .padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) {
                         if (draft.text.isEmpty()) Text(stringResource(R.string.test_placeholder),
                             style = style, color = colors.onSurfaceVariant, maxLines = 1,
@@ -156,7 +156,7 @@ private fun KeyboardTestEditor(
             IconButton(onClick = onClose) { Icon(SlimIcons.Close, stringResource(R.string.test_close)) }
         }
         Box(Modifier.fillMaxWidth().heightIn(min = 104.dp).background(colors.surfaceContainerLow, fieldShape)
-            .border(1.dp, if (focused) colors.primary else colors.outlineVariant, fieldShape)) {
+            .border(1.dp, if (focused) colors.primary else colors.outline, fieldShape)) {
             BasicTextField(value = draft, onValueChange = onDraftChange,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface, fontSize = 17.sp),
                 cursorBrush = SolidColor(colors.primary), keyboardOptions = options, minLines = 2, maxLines = 5,

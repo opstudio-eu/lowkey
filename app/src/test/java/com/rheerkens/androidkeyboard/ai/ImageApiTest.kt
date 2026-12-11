@@ -142,25 +142,25 @@ class ImageApiTest {
     @Test
     fun jobNeedsAKeyForOpenAi() {
         val on = Settings(aiKeyboard = true)
-        assertEquals(AiSetupProblem.ADD_KEY, imageJob(on, "cat", { null }, false).problem)
-        val job = imageJob(on, "  cat  ", { "sk-test" }, false).job!!
+        assertEquals(AiSetupProblem.ADD_KEY, imageJob(on, "cat", { _, _ -> Credential(null) }, false).problem)
+        val job = imageJob(on, "  cat  ", { _, _ -> Credential("sk-test") }, false).job!!
         assertEquals("cat", job.prompt)
         assertEquals("sk-test", job.token)
         assertEquals("https://api.openai.com/v1/images/generations", job.endpoint)
         assertEquals(ImageModel.FLARE.id, job.model)
-        assertEquals(AiSetupProblem.DESCRIBE, imageJob(on, " ", { "sk-test" }, false).problem)
+        assertEquals(AiSetupProblem.DESCRIBE, imageJob(on, " ", { _, _ -> Credential("sk-test") }, false).problem)
     }
 
     @Test
     fun ownServerTokenIsOptional() {
         val s = Settings(aiKeyboard = true, aiService = AiService.OWN_SERVER, aiServerUrl = "https://img.example")
-        val job = imageJob(s, "cat", { null }, false).job!!
+        val job = imageJob(s, "cat", { _, _ -> Credential(null) }, false).job!!
         assertNull(job.token)
         assertNull(job.model)
         assertTrue(!JSONObject(ImageApi.requestBody("x", null, null)).has("model"))
-        assertEquals("flux", imageJob(s.copy(imageServerModel = " flux "), "cat", { null }, false).job!!.model)
+        assertEquals("flux", imageJob(s.copy(imageServerModel = " flux "), "cat", { _, _ -> Credential(null) }, false).job!!.model)
         assertEquals("https://img.example/v1/images/generations", job.endpoint)
         assertEquals(AiSetupProblem.CHECK_ADDRESS,
-            imageJob(s.copy(aiServerUrl = "http://img.example"), "cat", { null }, false).problem)
+            imageJob(s.copy(aiServerUrl = "http://img.example"), "cat", { _, _ -> Credential(null) }, false).problem)
     }
 }

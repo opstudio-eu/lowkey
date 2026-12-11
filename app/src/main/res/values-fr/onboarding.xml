@@ -37,7 +37,7 @@
     <string name="voice_download_failed">Échec du téléchargement : %1$s</string>
     <string name="voice_download_retry_size">Réessayer · %1$s</string>
     <string name="voice_download_size">Télécharger · %1$s</string>
-    <string name="voice_download_progress">%1$d MB sur %2$s</string>
+    <string name="voice_download_progress">%1$d Mo sur %2$s</string>
     <string name="voice_models_on_device">%1$d sur cet appareil</string>
     <string name="setup_done">Terminé</string>
     <string name="setup_current">Étape en cours</string>

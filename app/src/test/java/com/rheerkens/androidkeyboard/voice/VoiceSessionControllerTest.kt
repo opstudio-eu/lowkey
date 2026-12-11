@@ -3,6 +3,7 @@ package com.rheerkens.androidkeyboard.voice
 import com.rheerkens.androidkeyboard.dictionary.PhraseRule
 import com.rheerkens.androidkeyboard.speech.SpeechEngine
 import com.rheerkens.androidkeyboard.speech.SpeechEvent
+import com.rheerkens.androidkeyboard.speech.SpeechFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -92,6 +93,25 @@ class VoiceSessionControllerTest {
     private fun TestScope.manual(config: VoiceConfig = VoiceConfig(autoCapitalize = false)): Pair<Harness, ManualEngine> {
         val engine = ManualEngine()
         return Harness(backgroundScope, this, engine, config) to engine
+    }
+
+    @Test
+    fun failuresHaveDistinctLocalizedMessagesAndNeverCommitOrLogDetails() = runTest {
+        val labels = SpeechFailure.entries.map(VoiceNotes::failureLabel)
+        assertEquals(labels.size, labels.distinct().size)
+        val (h, engine) = manual()
+        for (failure in SpeechFailure.entries) {
+            h.controller.start(); runCurrent()
+            val id = h.controller.currentSessionId!!
+            engine.emit(SpeechEvent.Partial(id, "private fixture"))
+            engine.emit(SpeechEvent.Error(id, failure))
+            runCurrent()
+            val result = (h.controller.state.value as VoiceState.Idle).last as VoiceOutcome.Cancelled
+            assertEquals(CancelReason.ENGINE_ERROR, result.reason)
+            assertEquals(failure, result.error)
+            assertTrue(h.sink.commits.isEmpty())
+            assertFalse(h.records.last().toString().contains("private fixture"))
+        }
     }
 
     @Test

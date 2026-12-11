@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +38,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
@@ -58,8 +61,12 @@ import com.rheerkens.androidkeyboard.ai.AiService
 import com.rheerkens.androidkeyboard.ai.ImageModel
 import com.rheerkens.androidkeyboard.ai.ImageQuality
 import com.rheerkens.androidkeyboard.ai.Secret
+import com.rheerkens.androidkeyboard.ai.SecretState
 import com.rheerkens.androidkeyboard.ai.gallerySupported
 import com.rheerkens.androidkeyboard.settings.Settings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Settings › Experimental: features still being tried out. For now, AI on the keyboard (✨),
@@ -69,8 +76,7 @@ import com.rheerkens.androidkeyboard.settings.Settings
 @Composable
 fun ExperimentalScreen(modifier: Modifier) {
     val s by AppGraph.settings.settings.collectAsStateWithLifecycle()
-    val saved by AppGraph.secrets.saved.collectAsStateWithLifecycle()
-    val refused by AppGraph.secrets.refused.collectAsStateWithLifecycle()
+    val credentials by AppGraph.secrets.state.collectAsStateWithLifecycle()
     val update: ((Settings) -> Settings) -> Unit = { AppGraph.settings.update(it) }
     val serviceLabels = AiService.entries.associateWith {
         if (it == AiService.OPENAI) it.label else stringResource(R.string.experimental_server_own)
@@ -105,6 +111,11 @@ fun ExperimentalScreen(modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), state = list) {
         item { PageSummary(stringResource(R.string.experimental_intro)) }
         item {
+            SettingsGroup(stringResource(R.string.experimental_sent)) {
+                GroupText(stringResource(R.string.experimental_sent_detail))
+            }
+        }
+        item {
             SettingsGroup(stringResource(R.string.experimental_keyboard)) {
                 val keyAdvice = stringResource(R.string.experimental_key_advice)
                 SwitchRow(
@@ -120,8 +131,7 @@ fun ExperimentalScreen(modifier: Modifier) {
                     )
                     when (s.aiService) {
                         AiService.OPENAI -> SecretRow(
-                            stringResource(R.string.experimental_key_title), Secret.OPENAI_API_KEY, saved[Secret.OPENAI_API_KEY],
-                            refused = AppGraph.secrets.isRefused(Secret.OPENAI_API_KEY, saved, refused),
+                            stringResource(R.string.experimental_key_title), Secret.OPENAI_API_KEY, credentials.getValue(Secret.OPENAI_API_KEY),
                             help = stringResource(R.string.experimental_key_charge),
                             required = true, field = stringResource(R.string.experimental_key),
                             replacement = stringResource(R.string.experimental_new_key), placeholder = "sk-…",
@@ -131,8 +141,8 @@ fun ExperimentalScreen(modifier: Modifier) {
                         AiService.OWN_SERVER -> {
                             ServerAddressRow(s.aiServerUrl) { v -> update { it.copy(aiServerUrl = v) } }
                             SecretRow(
-                                stringResource(R.string.experimental_token_title), Secret.SERVER_TOKEN, saved[Secret.SERVER_TOKEN],
-                                refused = AppGraph.secrets.isRefused(Secret.SERVER_TOKEN, saved, refused),
+                                stringResource(R.string.experimental_token_title), Secret.SERVER_TOKEN, credentials.getValue(Secret.SERVER_TOKEN),
+                                serverBase = AiConnection.apiBase(s.aiService, s.aiServerUrl, BuildConfig.DEBUG).url,
                                 help = stringResource(R.string.experimental_token_help),
                                 required = false, field = stringResource(R.string.experimental_token),
                                 replacement = stringResource(R.string.experimental_new_token), highlightTitle = "Access token",
@@ -182,22 +192,20 @@ fun ExperimentalScreen(modifier: Modifier) {
                 )
             }
         }
-        if (s.aiKeyboard) item {
-            SettingsGroup(stringResource(R.string.experimental_sent)) {
-                GroupText(stringResource(R.string.experimental_sent_detail))
-                if (s.aiService == AiService.OWN_SERVER) GroupText(stringResource(R.string.experimental_api_detail))
+        if (s.aiKeyboard && s.aiService == AiService.OWN_SERVER) item {
+            SettingsGroup(stringResource(R.string.experimental_service)) {
+                GroupText(stringResource(R.string.experimental_api_detail))
             }
         }
         item { Spacer(Modifier.padding(12.dp)) }
     }
 }
 
-/** A key or token: shows whether one is saved (and its last four characters), and edits it in a dialog. */
+/** Never reveal part of the credential, even for short values restored from older versions. */
 @Composable
 private fun SecretRow(
-    title: String, secret: Secret, hint: String?, help: String, required: Boolean,
-    /** Whether the selected AI service refused the saved value. */
-    refused: Boolean = false,
+    title: String, secret: Secret, credential: SecretState, help: String, required: Boolean,
+    serverBase: String? = null,
     /** The field's own short label (the dialog's title already names it), and its placeholder. */
     field: String, replacement: String, placeholder: String? = null,
     /** A link above [help]: its words and where it leads (where to get the key). */
@@ -206,29 +214,44 @@ private fun SecretRow(
     looksWrong: (String) -> String? = { null },
     highlightTitle: String,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    // "ends in …a1B2", kept on one line, so the last characters don't read as a word.
-    val ends = hint?.let { "…\u2060" + it.removePrefix("…") }
+    var open by rememberSaveable(secret, serverBase) { mutableStateOf(false) }
+    val token = secret == Secret.SERVER_TOKEN
+    val needsAddress = token && serverBase == null
+    val needsReview = token && credential.needsReview(serverBase)
     val state = when {
-        ends == null -> stringResource(if (required) R.string.experimental_not_set else R.string.experimental_none)
-        refused -> stringResource(R.string.experimental_refused_suffix, ends)
-        else -> stringResource(R.string.experimental_saved_suffix, ends)
+        needsAddress -> stringResource(R.string.ai_ui_setup_server_info)
+        needsReview -> stringResource(R.string.experimental_check_token)
+        !credential.saved -> stringResource(if (required) R.string.experimental_not_set else R.string.experimental_none)
+        credential.refused -> stringResource(R.string.experimental_refused)
+        else -> stringResource(R.string.experimental_saved)
     }
-    ValueRow(title, state, warn = (hint == null && required) || refused, highlightTitle) { open = true }
+    ValueRow(title, state, warn = (!credential.saved && required) || credential.refused || needsReview, highlightTitle) { open = true }
     if (open) {
         var text by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
-        // Remove takes a second tap: the dialog is usually opened to replace a key, not to lose it.
         var confirmRemove by remember { mutableStateOf(false) }
         val hasSpaces = stringResource(R.string.experimental_credential_space)
         val storeFailed = stringResource(R.string.experimental_credential_store)
+        val scope = rememberCoroutineScope()
+        var busy by remember { mutableStateOf(false) }
+        fun save(value: String?) {
+            if (busy) return
+            busy = true
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    AppGraph.secrets.set(secret, value, serverBase, credential.version)
+                }
+                busy = false
+                if (ok) open = false else error = storeFailed
+            }
+        }
         ExperimentalInputDialog(
-            onDismissRequest = { open = false },
+            onDismissRequest = { if (!busy) open = false },
             title = title,
             text = {
                 Column {
-                    if (refused && ends != null) {
-                        Text(stringResource(R.string.experimental_credential_refused, ends),
+                    if (needsAddress || needsReview || credential.refused) {
+                        Text(if (needsAddress || needsReview) state else stringResource(R.string.experimental_credential_refused),
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.padding(bottom = 8.dp))
                     }
@@ -236,8 +259,9 @@ private fun SecretRow(
                     val advisory = text.trim().takeIf { it.isNotEmpty() }?.let(looksWrong)
                     OutlinedTextField(
                         value = text,
-                        onValueChange = { text = it; error = null },
-                        label = { Text(if (hint == null) field else replacement) },
+                        enabled = !busy && !needsAddress,
+                        onValueChange = { text = it; error = null; confirmRemove = false },
+                        label = { Text(if (credential.saved) replacement else field) },
                         placeholder = placeholder?.let { { Text(it) } },
                         singleLine = true,
                         // Red only for what stops Save; an unusual-looking key is just advised on.
@@ -246,13 +270,15 @@ private fun SecretRow(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                         // Keys are pasted, not typed. The clipboard is read only on this tap.
                         trailingIcon = {
-                            TextButton(onClick = { clipboard.getText()?.text?.trim()?.let { text = it; error = null } }) {
+                            TextButton(enabled = !busy && !needsAddress, onClick = {
+                                clipboard.getText()?.text?.trim()?.let { text = it; error = null; confirmRemove = false }
+                            }) {
                                 Text(stringResource(R.string.tools_paste))
                             }
                         },
                         supportingText = {
                             Column {
-                                if (error != null) Text(error!!)
+                                if (error != null) Text(error!!, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                                 else if (advisory != null) Text(advisory, color = MaterialTheme.colorScheme.tertiary)
                                 if (link != null) Text(modifier = Modifier.padding(top = 4.dp), text = androidx.compose.ui.text.buildAnnotatedString {
                                     withLink(androidx.compose.ui.text.LinkAnnotation.Url(link.second,
@@ -269,24 +295,25 @@ private fun SecretRow(
             },
             confirmButton = {
                 // Nothing to save until something is pasted or typed.
-                TextButton(enabled = text.isNotBlank(), onClick = {
+                TextButton(enabled = !busy && !needsAddress && text.isNotBlank(), onClick = {
                     when {
                         text.isBlank() -> Unit
                         text.trim().any { it.isWhitespace() } -> error = hasSpaces
-                        !AppGraph.secrets.set(secret, text) -> error = storeFailed
-                        else -> open = false
+                        else -> save(text)
                     }
                 }) { Text(stringResource(R.string.ui_save)) }
             },
             dismissButton = {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (hint != null) TextButton(onClick = {
-                        if (confirmRemove) { AppGraph.secrets.set(secret, null); open = false } else confirmRemove = true
-                    }) {
+                    if (credential.saved) TextButton(
+                        enabled = !busy,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        onClick = { if (confirmRemove) save(null) else confirmRemove = true },
+                    ) {
                         Text(stringResource(if (confirmRemove) R.string.experimental_confirm_remove else R.string.languages_remove),
                             color = MaterialTheme.colorScheme.error)
                     }
-                    TextButton(onClick = { open = false }) { Text(stringResource(R.string.ui_cancel)) }
+                    TextButton(enabled = !busy, onClick = { open = false }) { Text(stringResource(R.string.ui_cancel)) }
                 }
             },
         )

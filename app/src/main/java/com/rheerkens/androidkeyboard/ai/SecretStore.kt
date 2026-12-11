@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.security.GeneralSecurityException
 import java.security.KeyStore
+import java.security.MessageDigest
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -21,53 +22,80 @@ enum class Secret(val key: String) {
     SERVER_TOKEN("ai_server_token"),
 }
 
-/**
- * API keys and tokens, encrypted with a key that never leaves Android's keystore, in their own
- * preferences file: outside Settings, so a backup export never contains them, and (like all app
- * data) excluded from Android's cloud backup. [saved] shows the last four characters of each, for
- * the settings page; the value itself is read only when a request is sent.
- */
+/** Public state is just metadata. A missing binding belongs to an older, unverified token. */
+internal data class SecretState(
+    val saved: Boolean = false,
+    val refused: Boolean = false,
+    val serverId: String? = null,
+    val version: Int = 0,
+) {
+    fun needsReview(serverBase: String?): Boolean =
+        saved && (serverBase == null || serverId != serverBinding(serverBase))
+
+    fun read(secret: Secret, base: String, expectedVersion: Int, decrypt: () -> String?): Credential {
+        if (version != expectedVersion) return Credential(null, AiSetupProblem.SETTINGS_CHANGED)
+        if (!saved) return Credential(null)
+        if (secret == Secret.SERVER_TOKEN && needsReview(base)) return Credential(null, AiSetupProblem.CHECK_TOKEN)
+        val value = decrypt() ?: return Credential(null, AiSetupProblem.CREDENTIAL_UNAVAILABLE)
+        return Credential(value)
+    }
+}
+
+// Use the canonical API base, including its path. Keep no additional copy of the user's address.
+internal fun serverBinding(base: String): String =
+    java.util.Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-256").digest(base.toByteArray()))
+
+/** No data class / toString exposing plaintext credentials. */
+internal class Credential(val value: String?, val problem: AiSetupProblem? = null)
+
+/** Encrypted separately from settings. Only the IO dispatcher touches the keystore. */
 class SecretStore(context: Context) {
     private val prefs = context.getSharedPreferences("secrets", Context.MODE_PRIVATE)
-    private val _saved = MutableStateFlow(Secret.entries.associateWith { hint(it) })
-    /** For each secret, a hint like "…a1B2" while one is saved, else null. */
-    val saved: StateFlow<Map<Secret, String?>> = _saved.asStateFlow()
+    private fun refusedKey(secret: Secret) = secret.key + "_refused"
+    private val _state = MutableStateFlow(Secret.entries.associateWith { secret ->
+        SecretState(
+            saved = prefs.contains(secret.key),
+            refused = prefs.contains(secret.key) && prefs.getBoolean(refusedKey(secret), false),
+            serverId = if (secret == Secret.SERVER_TOKEN) prefs.getString(SERVER_BINDING, null) else null,
+        )
+    })
+    internal val state: StateFlow<Map<Secret, SecretState>> = _state.asStateFlow()
 
-    private val _refused = MutableStateFlow(Secret.entries.filter { prefs.getBoolean(refusedKey(it), false) }.toSet())
-    /**
-     * Keys or tokens the AI service refused (401). The keyboard and Settings say "Refused" until that
-     * secret is saved again (or removed); kept with the secrets, so a restart doesn't forget it.
-     */
-    val refused: StateFlow<Set<Secret>> = _refused.asStateFlow()
-
-    /** Counts saves of each secret in this process, so a late answer can tell whether its key is still the saved one. */
-    private val versions = IntArray(Secret.entries.size)
-
-    @Synchronized
-    fun version(secret: Secret): Int = versions[secret.ordinal]
-
-    /** Marks [secret] refused, if it is still the value saved at [version]. */
-    @Synchronized
-    fun markRefused(secret: Secret, version: Int) {
-        if (versions[secret.ordinal] != version || prefs.getString(secret.key, null) == null) return
-        prefs.edit { putBoolean(refusedKey(secret), true) }
-        _refused.value = _refused.value + secret
+    init {
+        // Old suffix hints could contain the whole value for short tokens.
+        if (Secret.entries.any { prefs.contains(it.key + "_hint") }) {
+            prefs.edit { Secret.entries.forEach { remove(it.key + "_hint") } }
+        }
     }
 
-    /** Whether [secret]'s saved value is the one that was refused. */
-    fun isRefused(secret: Secret, saved: Map<Secret, String?> = this.saved.value, refused: Set<Secret> = this.refused.value): Boolean =
-        secret in refused && saved[secret] != null
+    private fun publish(secret: Secret, value: SecretState) {
+        _state.value = _state.value + (secret to value)
+    }
 
-    private fun refusedKey(secret: Secret) = secret.key + "_refused"
+    /** Ignore a late 401 after replacement. An anonymous request cannot invalidate a token. */
+    @Synchronized
+    internal fun markRefused(secret: Secret, version: Int) {
+        val current = state.value.getValue(secret)
+        if (current.version != version || !current.saved) return
+        prefs.edit { putBoolean(refusedKey(secret), true) }
+        publish(secret, current.copy(refused = true))
+    }
 
     @Synchronized
-    fun get(secret: Secret): String? {
+    internal fun read(secret: Secret, base: String, expectedVersion: Int): Credential =
+        state.value.getValue(secret).read(secret, base, expectedVersion) {
+            decrypt(secret, base)
+        }
+
+    private fun decrypt(secret: Secret, base: String): String? {
         val stored = prefs.getString(secret.key, null) ?: return null
         return try {
             val bytes = Base64.decode(stored, Base64.NO_WRAP)
             if (bytes.size <= IV_BYTES) return null
             val cipher = Cipher.getInstance(TRANSFORMATION)
-            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV_BYTES))
+            val savedKey = key(create = false) ?: return null
+            cipher.init(Cipher.DECRYPT_MODE, savedKey, GCMParameterSpec(128, bytes, 0, IV_BYTES))
+            if (secret == Secret.SERVER_TOKEN) cipher.updateAAD(base.toByteArray())
             String(cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES), Charsets.UTF_8)
         } catch (_: GeneralSecurityException) {
             null
@@ -80,62 +108,51 @@ class SecretStore(context: Context) {
         }
     }
 
-    /** Saves [value] (trimmed), or removes the secret when it is null or blank. Returns false if it couldn't be encrypted. */
+    /** A transient keystore error must never reset the key or delete a different secret. */
     @Synchronized
-    fun set(secret: Secret, value: String?): Boolean {
+    internal fun set(secret: Secret, value: String?, serverBase: String?, expectedVersion: Int): Boolean {
+        val current = state.value.getValue(secret)
+        if (current.version != expectedVersion) return false
         val text = value?.trim().orEmpty()
-        if (text.isEmpty()) {
-            prefs.edit(commit = true) { remove(secret.key).remove(hintKey(secret)).remove(refusedKey(secret)) }
-        } else {
-            val sealed = seal(text) ?: run {
-                // A key the keystore invalidated (or lost) can't come back: start over with a new one.
-                // Secrets sealed with the old key can't be read either, so they go too.
-                resetKey()
-                seal(text)
-            } ?: return false
-            prefs.edit(commit = true) {
-                putString(secret.key, Base64.encodeToString(sealed, Base64.NO_WRAP))
-                putString(hintKey(secret), "…" + text.takeLast(4))
-                remove(refusedKey(secret))
-            }
+        val base = if (secret == Secret.SERVER_TOKEN && text.isNotEmpty()) serverBase ?: return false else null
+        val encoded = if (text.isEmpty()) null else {
+            val sealed = seal(text, base) ?: return false
+            Base64.encodeToString(sealed, Base64.NO_WRAP)
         }
-        versions[secret.ordinal]++
-        _saved.value = Secret.entries.associateWith { hint(it) }
-        _refused.value = _refused.value - secret
+        val serverId = base?.let(::serverBinding)
+        val previous = prefs.getString(secret.key, null)
+        fun persist(ciphertext: String?, id: String?, refused: Boolean): Boolean {
+            val editor = prefs.edit().putString(secret.key, ciphertext).putBoolean(refusedKey(secret), refused)
+            if (secret == Secret.SERVER_TOKEN) editor.putString(SERVER_BINDING, id)
+            return editor.commit()
+        }
+        if (!persist(encoded, serverId, false)) {
+            // SharedPreferences also updates its in-memory map on a failed disk write.
+            persist(previous, current.serverId, current.refused)
+            return false
+        }
+        publish(secret, SecretState(saved = encoded != null, serverId = serverId, version = current.version + 1))
         return true
     }
 
-    private fun seal(text: String): ByteArray? = try {
+    private fun seal(text: String, base: String?): ByteArray? = try {
         val cipher = Cipher.getInstance(TRANSFORMATION)
-        cipher.init(Cipher.ENCRYPT_MODE, key())
+        val encryptionKey = key(create = true) ?: throw GeneralSecurityException()
+        cipher.init(Cipher.ENCRYPT_MODE, encryptionKey)
+        if (base != null) cipher.updateAAD(base.toByteArray())
         cipher.iv + cipher.doFinal(text.toByteArray(Charsets.UTF_8))
     } catch (_: GeneralSecurityException) {
         null
     } catch (_: java.security.ProviderException) {
-        // Key generation failing inside the keystore, which some devices report this way.
         null
     } catch (_: java.io.IOException) {
         null
     }
 
-    private fun resetKey() {
-        try {
-            KeyStore.getInstance(KEYSTORE).apply { load(null) }.deleteEntry(ALIAS)
-        } catch (_: GeneralSecurityException) {
-        } catch (_: java.io.IOException) {
-        } catch (_: java.security.ProviderException) {
-        }
-        prefs.edit(commit = true) { Secret.entries.forEach { remove(it.key).remove(hintKey(it)) } }
-    }
-
-    private fun hint(secret: Secret): String? =
-        if (prefs.contains(secret.key)) prefs.getString(hintKey(secret), "saved") else null
-
-    private fun hintKey(secret: Secret) = secret.key + "_hint"
-
-    private fun key(): SecretKey {
+    private fun key(create: Boolean): SecretKey? {
         val store = KeyStore.getInstance(KEYSTORE).apply { load(null) }
         (store.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        if (!create) return null
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE).apply {
             init(
                 KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -148,6 +165,7 @@ class SecretStore(context: Context) {
     }
 
     private companion object {
+        const val SERVER_BINDING = "server_binding"
         const val KEYSTORE = "AndroidKeyStore"
         const val ALIAS = "lowkey-secrets"
         const val TRANSFORMATION = "AES/GCM/NoPadding"

@@ -20,3 +20,13 @@ internal fun previewTextPages(text: String): List<String> {
         }
     }
 }
+
+/** A single-line chip should never lay out an entire long document. The preview keeps every page. */
+internal fun clipChipLabel(text: String): String {
+    val label = text.trim().replace(whitespace, " ")
+    if (label.length <= 120) return label
+    val end = if (label[119].isHighSurrogate()) 119 else 120
+    return label.take(end) + "…"
+}
+
+private val whitespace = Regex("\\s+")

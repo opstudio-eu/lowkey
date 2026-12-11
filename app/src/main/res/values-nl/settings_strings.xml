@@ -70,4 +70,8 @@
     <string name="settings_space_language">Taalwissel</string>
     <string name="settings_space_emoji_hint">Tik voor emoji; houd ingedrukt om van taal te wisselen</string>
     <string name="settings_space_language_hint">Tik op de wereldbol om van taal te wisselen</string>
+    <string name="settings_app_language">App-taal</string>
+    <string name="settings_shortcuts">Sneltoetsen</string>
+    <string name="settings_clips_off">Geen kopieën bewaren</string>
+    <string name="settings_clips_off_hint">Lowkey wist de geschiedenis en bewaart geen kopieën meer. Je kunt nog steeds plakken vanuit Android. Recente schermafbeeldingen stel je apart in.</string>
 </resources>

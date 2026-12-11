@@ -2,6 +2,11 @@ package com.rheerkens.androidkeyboard.speech
 
 import kotlinx.coroutines.flow.Flow
 
+/** Only this category crosses into voice UI state. Never show an exception message or file path. */
+enum class SpeechFailure { PERMISSION, MICROPHONE, MODEL, INTERRUPTED, RECOGNITION }
+
+internal class SpeechException(val failure: SpeechFailure, cause: Throwable? = null) : Exception(cause)
+
 /** Events from one capture. Every event carries the [sessionId] passed to [SpeechEngine.start]. */
 sealed interface SpeechEvent {
     val sessionId: Long
@@ -21,7 +26,7 @@ sealed interface SpeechEvent {
     /** Final text after [SpeechEngine.stop]. Emitted at most once, then the flow completes. */
     data class Final(override val sessionId: Long, val text: String) : SpeechEvent
 
-    data class Error(override val sessionId: Long, val message: String) : SpeechEvent
+    data class Error(override val sessionId: Long, val failure: SpeechFailure) : SpeechEvent
 }
 
 /**

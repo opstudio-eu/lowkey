@@ -33,4 +33,10 @@ class HardwareShortcutTest {
         assertEquals(HardwareShortcut.CLOSE, hardwareShortcut(KEYCODE_ESCAPE, 0, true))
         assertNull(hardwareShortcut(KEYCODE_DPAD_LEFT, META_SHIFT_ON, true))
     }
+    @Test fun disabledShortcutsLeaveBothChordsAndNavigationToTheHost() {
+        for (code in listOf(KEYCODE_D, KEYCODE_R, KEYCODE_V)) {
+            assertNull(hardwareShortcut(code, META_CTRL_ON or META_ALT_LEFT_ON, false, enabled = false))
+        }
+        assertNull(hardwareShortcut(KEYCODE_ENTER, 0, true, enabled = false))
+    }
 }

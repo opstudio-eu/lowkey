@@ -294,7 +294,9 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
                 Text(note.text, color = if (note.warn) c.amber else c.muted,
                     fontSize = 13.sp, maxLines = if (barHeight > 48) 2 else 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
-                        .semantics { liveRegion = LiveRegionMode.Polite })
+                        .semantics {
+                            if (state.voice !is VoiceState.Listening) liveRegion = LiveRegionMode.Polite
+                        })
             } else {
                 ClipHistoryRow(state.clipHistory, state.inputSession, actions,
                     Modifier.weight(1f).height(barHeight.dp), chipHeight = (barHeight - 12).dp)

@@ -23,7 +23,6 @@
     <string name="image_crop_reset">Uitsnede herstellen</string>
     <string name="image_note_hint">Tik voor een notitie · sleep om te verplaatsen · tik erop om te bewerken</string>
     <string name="image_eraser_hint">Sleep over een tekening om die te wissen · maak ongedaan om ze terug te zetten</string>
-    <string name="image_color">Kleur</string>
     <string name="image_blur">Vervagen</string>
     <string name="image_filled">Vullen</string>
     <string name="image_caption">Voeg een bijschrift toe…</string>

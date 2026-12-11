@@ -27,4 +27,6 @@
     <string name="languages_size">%1$.1f MB download</string>
     <string name="languages_switch_emoji">Hold the emoji key to switch keyboards.</string>
     <string name="languages_switch_globe">Tap the globe key to switch keyboards.</string>
+    <string name="languages_started">Downloading %1$s…</string>
+    <string name="languages_ready">%1$s is ready to use.</string>
 </resources>

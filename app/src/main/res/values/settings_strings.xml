@@ -70,4 +70,8 @@
     <string name="settings_space_language">Language switch</string>
     <string name="settings_space_emoji_hint">Tap for emoji; hold to switch language</string>
     <string name="settings_space_language_hint">A globe key; tap to switch language</string>
+    <string name="settings_app_language">App language</string>
+    <string name="settings_shortcuts">Keyboard shortcuts</string>
+    <string name="settings_clips_off">Do not keep copies</string>
+    <string name="settings_clips_off_hint">Lowkey clears its history and stops keeping copies. You can still paste from Android. Recent screenshots have their own switch.</string>
 </resources>

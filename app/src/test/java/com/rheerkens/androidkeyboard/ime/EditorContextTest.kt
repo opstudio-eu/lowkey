@@ -37,4 +37,10 @@ class EditorContextTest {
         assertEquals("teh", EditorContext("https://teh").word)
         assertEquals("https://teh", EditorContext("https://teh").token)
     }
+    @org.junit.Test fun openingQuotesAndFrenchSpacingKeepSentenceStart() {
+        for (prefix in listOf("«\u00a0", "Oui. «\u202f", "Yes! “", "‘")) {
+            org.junit.Assert.assertTrue(prefix, EditorContext(prefix + "test").wordStartsSentence)
+        }
+        org.junit.Assert.assertFalse(EditorContext("un «\u00a0test").wordStartsSentence)
+    }
 }

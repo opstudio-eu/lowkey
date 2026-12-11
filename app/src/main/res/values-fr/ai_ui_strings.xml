@@ -100,6 +100,16 @@
     <string name="ai_ui_request_bad">Le service n’a pas accepté la requête. Vérifiez le modèle, la demande et les images.</string>
     <string name="ai_ui_request_server">Le service d’IA a rencontré un problème (%1$d). Réessayez.</string>
     <string name="ai_ui_request_other">Le service d’IA a renvoyé un code d’erreur (%1$d). Vérifiez ses paramètres.</string>
+    <string name="ai_ui_copied_paste_hint">Image copiée. Appuyez longuement sur le champ de texte, puis touchez Coller.</string>
+    <string name="ai_ui_credential_unavailable">Impossible de lire la clé ou le jeton enregistré. Réessayez ou remplacez-le dans les paramètres.</string>
+    <string name="ai_ui_settings_changed">Les paramètres d’IA ont changé. Vérifiez-les et réessayez.</string>
+    <string name="ai_ui_review_token">Vérifier le jeton</string>
+    <string name="ai_ui_request_timeout">Le service d’IA a mis trop de temps à répondre. Réessayez plus tard.</string>
+    <string name="ai_ui_request_host">Service d’IA introuvable. Vérifiez l’adresse et votre connexion.</string>
+    <string name="ai_ui_request_tls">Échec de la connexion sécurisée. Vérifiez l’adresse et le certificat du serveur.</string>
+    <string name="ai_ui_request_too_large">La réponse du service d’IA est trop volumineuse. Essayez une demande plus courte.</string>
+    <string name="ai_ui_request_permission">Lowkey n’a pas l’autorisation d’accéder à Internet. Vérifiez les autorisations réseau.</string>
+    <string name="ai_ui_request_link">Le service d’IA a renvoyé un lien non valide. Vérifiez les paramètres du service.</string>
     <string name="ai_ui_request_connect">Impossible de joindre le service. Vérifiez la connexion, puis réessayez.</string>
     <string name="ai_ui_image_invalid">Le service a renvoyé une image illisible ou non prise en charge.</string>
     <string name="ai_ui_image_large">L’image est trop volumineuse.</string>

@@ -65,9 +65,11 @@ internal fun KeyboardTools(state: KeyboardUiState, actions: KeyboardActions) {
             val colors = LocalKeyboardColors.current
             var expanded by remember(note.id) { mutableStateOf(false) }
             val status = stringResource(if (expanded) R.string.tools_hide_last_message else R.string.tools_last_message)
+            val expansion = stringResource(if (expanded) R.string.ui_expanded else R.string.ui_collapsed)
             Text(status, color = colors.keyText, fontSize = 14.sp,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { expanded = !expanded }.padding(10.dp))
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics { stateDescription = expansion }.padding(10.dp))
             if (expanded) Text(note.text, color = if (note.warn) colors.amber else colors.keyText,
                 fontSize = 14.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
         }

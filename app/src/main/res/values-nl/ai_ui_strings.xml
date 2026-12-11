@@ -100,6 +100,16 @@
     <string name="ai_ui_request_bad">De dienst accepteert het verzoek niet. Controleer het model, de prompt en de afbeeldingen.</string>
     <string name="ai_ui_request_server">Er is een probleem bij de AI-dienst (%1$d). Probeer opnieuw.</string>
     <string name="ai_ui_request_other">De AI-dienst gaf een foutcode (%1$d). Controleer de dienstinstellingen.</string>
+    <string name="ai_ui_copied_paste_hint">Afbeelding gekopieerd. Houd het tekstveld ingedrukt en tik op Plakken.</string>
+    <string name="ai_ui_credential_unavailable">Kan de opgeslagen sleutel of het token niet lezen. Probeer het opnieuw of vervang het via Instellingen.</string>
+    <string name="ai_ui_settings_changed">De AI-instellingen zijn gewijzigd. Controleer ze en probeer het opnieuw.</string>
+    <string name="ai_ui_review_token">Token controleren</string>
+    <string name="ai_ui_request_timeout">De AI-dienst reageerde niet op tijd. Probeer het later opnieuw.</string>
+    <string name="ai_ui_request_host">Kan de AI-dienst niet vinden. Controleer het adres en je verbinding.</string>
+    <string name="ai_ui_request_tls">Beveiligde verbinding mislukt. Controleer het serveradres en het certificaat.</string>
+    <string name="ai_ui_request_too_large">Het antwoord van de AI-dienst is te groot. Probeer een kortere prompt.</string>
+    <string name="ai_ui_request_permission">Lowkey heeft geen toegang tot internet. Controleer de netwerktoegang.</string>
+    <string name="ai_ui_request_link">De AI-dienst stuurde een ongeldige link. Controleer de instellingen van de dienst.</string>
     <string name="ai_ui_request_connect">Kan de dienst niet bereiken. Controleer je verbinding en probeer opnieuw.</string>
     <string name="ai_ui_image_invalid">De dienst stuurde een onleesbare of niet-ondersteunde afbeelding terug.</string>
     <string name="ai_ui_image_large">De afbeelding is te groot.</string>

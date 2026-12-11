@@ -62,6 +62,7 @@ class ClipboardHistory(
     private val clock: () -> Long = System::currentTimeMillis,
     /** How long a clip is kept, or null to keep it until the process ends. */
     private val maxAgeMs: () -> Long? = { null },
+    private val keepCopies: () -> Boolean = { true },
 ) {
     private val dir = File(context.cacheDir, DIR).apply {
         deleteRecursively()
@@ -76,7 +77,7 @@ class ClipboardHistory(
     /** Call on an IO dispatcher: copying an image reads it from the source app's provider. */
     @Synchronized
     fun record(content: ClipboardContent) {
-        if (content.sensitive) return
+        if (!keepCopies() || content.sensitive) return
         // Order by when it was copied, not when the keyboard first saw it (e.g. after a restart).
         val now = content.copiedAtMs.takeIf { it in 1..clock() } ?: clock()
         val current = _entries.value
@@ -91,8 +92,22 @@ class ClipboardHistory(
                     ?: copyImage(content.uri, content.mimeType, content.thumbnail, now)
                     ?: return
         }
+        // An external image provider can take seconds. Respect a change made during the copy.
+        if (!keepCopies()) {
+            if (entry is ClipEntry.Image && current.none { it.key == entry.key }) entry.file.delete()
+            return
+        }
         push(entry)
         prune()
+    }
+
+    /** Stop retaining clipboard copies without invalidating a generated image shared via FileProvider. */
+    @Synchronized
+    fun forgetCopies() {
+        val (kept, removed) = _entries.value.partition { it.isGeneratedImage() }
+        _entries.value = kept
+        deleteImages(removed)
+        removed.forEach { usedAt.remove(it.key) }
     }
 
     /**
@@ -166,9 +181,13 @@ class ClipboardHistory(
 
     /** The clips not yet expired, without waiting for a copy in progress (for the main thread). */
     fun current(): List<ClipEntry> {
-        val cutoff = clock() - (maxAgeMs() ?: return _entries.value)
-        return _entries.value.filter { lastUse(it) > cutoff }
+        val age = maxAgeMs()
+        val cutoff = if (age == null) Long.MIN_VALUE else clock() - age
+        val showCopies = keepCopies()
+        return _entries.value.filter { (showCopies || it.isGeneratedImage()) && lastUse(it) > cutoff }
     }
+
+    private fun ClipEntry.isGeneratedImage() = this is ClipEntry.Image && uri == sourceUri
 
     private fun lastUse(entry: ClipEntry) = maxOf(entry.timeMs, usedAt[entry.key] ?: 0L)
 
@@ -197,7 +216,9 @@ class ClipboardHistory(
     @Synchronized
     fun discard(cleared: List<ClipEntry>) {
         val current = _entries.value
-        deleteImages(cleared.filter { e -> current.none { it.key == e.key } })
+        val discarded = cleared.filter { e -> current.none { it.key == e.key } }
+        deleteImages(discarded)
+        discarded.forEach { usedAt.remove(it.key) }
     }
 
     private fun deleteImages(entries: List<ClipEntry>) {
@@ -207,7 +228,8 @@ class ClipboardHistory(
     private fun push(entry: ClipEntry) {
         val (kept, evicted) = pushNewest(_entries.value, entry, max) { it.key }
         _entries.value = kept
-        evicted.forEach { (it as? ClipEntry.Image)?.file?.delete() }
+        deleteImages(evicted)
+        evicted.forEach { usedAt.remove(it.key) }
     }
 
     private fun copyImage(source: Uri, mimeType: String, thumbnail: Bitmap?, timeMs: Long): ClipEntry.Image? {

@@ -6,7 +6,10 @@
     <string name="models_delete_title">Delete %1$s?</string>
     <string name="models_delete_space">This frees %1$s. You can download it again later.</string>
     <string name="models_deleted">%1$s deleted.</string>
-    <string name="models_protected">Choose another model before deleting %1$s.</string>
+    <string name="models_protected">%1$s is now active. Confirm again to delete it.</string>
+    <string name="models_delete_active_space">Deleting the active model frees %1$s. To dictate again, choose or download a model.</string>
+    <string name="models_delete_in_use">Finish dictating before deleting a model.</string>
+    <string name="models_delete_failed">Couldn’t remove all files for %1$s. Try again later.</string>
     <string name="models_hide_details">Hide details</string>
     <string name="models_show_details">Show details</string>
     <string name="models_active">Active</string>
@@ -18,5 +21,5 @@
     <string name="models_download">Download %1$s, %2$s</string>
     <string name="models_retry">Retry %1$s, %2$s</string>
     <string name="models_source">%1$s. %2$s. License: %3$s.</string>
-    <string name="models_active_info">This is the model you dictate with. Choose another one before deleting it.</string>
+    <string name="models_active_info">This model is used for dictation.</string>
 </resources>

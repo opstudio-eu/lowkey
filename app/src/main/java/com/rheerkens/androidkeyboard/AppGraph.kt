@@ -287,7 +287,7 @@ object AppGraph {
     }
 
     /** Saves the saved words, speech rules and settings to [uri]; returns what to tell the user. */
-    suspend fun exportBackup(context: Context, uri: android.net.Uri): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    suspend fun exportBackup(context: Context, uri: android.net.Uri): Result<String> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
             val d = dictionary.state.value
             val out = context.contentResolver.openOutputStream(uri, "wt") ?: error("The file couldn't be opened")
@@ -298,7 +298,7 @@ object AppGraph {
             context.getString(R.string.backup_saved,
                 context.resources.getQuantityString(R.plurals.dictionary_words, d.terms.size, d.terms.size),
                 context.resources.getQuantityString(R.plurals.backup_speech_rules, d.rules.size, d.rules.size))
-        }.getOrElse { context.getString(R.string.backup_save_failed) }
+        }
     }
 
     /** Parses a backup for review without changing the app or reopening the file after consent. */
@@ -311,7 +311,7 @@ object AppGraph {
         }
 
     /** Applies the exact backup the user reviewed. */
-    suspend fun applyBackup(context: Context, contents: com.rheerkens.androidkeyboard.backup.BackupContents): String =
+    suspend fun applyBackup(context: Context, contents: com.rheerkens.androidkeyboard.backup.BackupContents): Result<String> =
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         runCatching {
             val (terms, rules) = dictionary.import(contents.terms, contents.rules)
@@ -323,7 +323,7 @@ object AppGraph {
                 context.resources.getQuantityString(R.plurals.dictionary_words, terms, terms),
                 context.resources.getQuantityString(R.plurals.backup_speech_rules, rules, rules),
             ) + if (missing.isEmpty()) "" else " " + context.getString(R.string.backup_redownload, missing.joinToString(", "))
-        }.getOrElse { context.getString(R.string.backup_apply_failed) }
+        }
     }
 
     /**

@@ -40,6 +40,8 @@ enum class AutoStop(val label: String, val millis: Long) {
 
 /** How long copied clips stay in the keyboard's clipboard history, since copied or last pasted. */
 enum class ClipExpiry(val label: String, val millis: Long?) {
+    // A user-created image or an explicitly edited screenshot still needs a temporary read grant.
+    OFF("Do not keep copies", 600_000),
     TEN_MINUTES("10 minutes", 600_000),
     ONE_HOUR("1 hour", 3_600_000),
     ONE_DAY("1 day", 86_400_000),
@@ -119,6 +121,8 @@ data class Settings(
     val currentKeyboard: String = DEFAULT_KEYBOARD,
     /** Keep the keyboard on screen with a physical keyboard connected (Android hides it otherwise). */
     val showWithPhysicalKeyboard: Boolean = true,
+    val hardwareShortcuts: Boolean = true,
+    val setupSkipped: Boolean = false,
     /**
      * Show recent screenshots next to clipboard history in the minimized bar. On by default; they
      * appear once all photos are allowed (Home's setup step 5 or the Settings switch asks).

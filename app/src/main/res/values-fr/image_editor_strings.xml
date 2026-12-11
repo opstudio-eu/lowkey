@@ -23,7 +23,6 @@
     <string name="image_crop_reset">Réinitialiser le cadrage</string>
     <string name="image_note_hint">Touchez pour ajouter une note · faites-la glisser pour la déplacer · touchez-la pour la modifier</string>
     <string name="image_eraser_hint">Passez sur un dessin pour l’effacer · annulez la dernière action pour le rétablir</string>
-    <string name="image_color">Couleur</string>
     <string name="image_blur">Flou</string>
     <string name="image_filled">Remplir</string>
     <string name="image_caption">Ajouter une légende…</string>

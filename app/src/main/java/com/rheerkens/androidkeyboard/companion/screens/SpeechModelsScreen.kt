@@ -3,20 +3,26 @@ package com.rheerkens.androidkeyboard.companion.screens
 import com.rheerkens.androidkeyboard.models.label
 
 import com.rheerkens.androidkeyboard.R
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import android.os.StatFs
 import android.text.format.Formatter
+import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -34,7 +40,7 @@ import com.rheerkens.androidkeyboard.models.ModelInfo
 import com.rheerkens.androidkeyboard.models.ModelStoreState
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
@@ -45,32 +51,34 @@ import kotlinx.coroutines.withContext
 @Composable
 fun SpeechModelsScreen(modifier: Modifier) {
     val context = LocalContext.current
-    val resources = LocalResources.current
+    val scope = rememberCoroutineScope()
     val state by AppGraph.models.state.collectAsStateWithLifecycle()
-    // Re-read when models are added or removed and every 5% of a download's progress. Deleted files are
-    // removed in the background, so a few later reads pick up the space they free.
+    // Re-read when models are added or removed and every 5% of a download's progress.
     val downloadSteps = state.downloads.mapValues { (it.value * 20).toInt() }
     val freeSpace = { StatFs(context.filesDir.absolutePath).availableBytes }
-    var freeBytes by remember { mutableLongStateOf(freeSpace()) }
+    var freeBytes by remember { mutableStateOf<Long?>(null) }
     LaunchedEffect(state.installed, state.usedMb, downloadSteps, state.errors) {
-        repeat(4) { attempt ->
-            if (attempt > 0) delay(1_000)
-            freeBytes = withContext(Dispatchers.IO) { freeSpace() }
-        }
+        freeBytes = withContext(Dispatchers.IO) { freeSpace() }
     }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<Pair<String, DeleteResult>?>(null) }
+    var pendingFocus by remember { mutableStateOf(false) }
     LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item {
-            PageSummary(stringResource(R.string.models_storage, state.usedMb, Formatter.formatShortFileSize(context, freeBytes)))
+            PageSummary(stringResource(R.string.models_storage, state.usedMb,
+                freeBytes?.let { Formatter.formatShortFileSize(context, it) } ?: "…"))
         }
-        message?.let { item { Note(it, Modifier.padding(horizontal = 4.dp)) } }
         listOf(true to R.string.models_multilingual, false to R.string.models_english).forEach { (multilingual, title) ->
             item(key = "group-$title") { GroupTitle(stringResource(title)) }
             val group = ModelCatalog.models.filter { it.languages.isNotEmpty() == multilingual }
                 .sortedByDescending { it.recommended }
             items(group, key = { it.id }) { model ->
-                ModelRow(model, state, onDelete = { deleting = model.id; message = null })
+                val result = feedback?.takeIf { it.first == model.id }?.second
+                ModelRow(model, state, result, focusResult = result != null && pendingFocus,
+                    onFocused = { pendingFocus = false },
+                    onDelete = { deleting = model.id; feedback = null },
+                    clearFeedback = { feedback = null })
                 HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
@@ -81,33 +89,68 @@ fun SpeechModelsScreen(modifier: Modifier) {
     deleting?.let { id ->
         val model = ModelCatalog.byId(id)
         if (model == null) { deleting = null; return@let }
+        // Keep the text and the consent in sync even if a different download finishes meanwhile.
+        val active = rememberSaveable(id) { state.activeId == id }
         AlertDialog(
-            onDismissRequest = { deleting = null },
+            onDismissRequest = { if (!removing) deleting = null },
             title = { Text(stringResource(R.string.models_delete_title, model.name)) },
-            text = { Text(stringResource(R.string.models_delete_space, model.sizeShort)) },
+            text = {
+                Text(stringResource(if (active) R.string.models_delete_active_space else R.string.models_delete_space,
+                    stringResource(R.string.picker_size_mb, model.sizeMb)),
+                    modifier = Modifier.verticalScroll(rememberScrollState()))
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    message = when (AppGraph.models.delete(id)) {
-                        DeleteResult.Deleted -> resources.getString(R.string.models_deleted, model.name)
-                        DeleteResult.ActiveModelProtected -> resources.getString(R.string.models_protected, model.name)
-                        DeleteResult.NotInstalled -> null
+                TextButton(enabled = !removing, onClick = {
+                    if (removing) return@TextButton
+                    removing = true
+                    scope.launch {
+                        try {
+                            val result = AppGraph.speechEngine.deleteWhenIdle(AppGraph.models, id, active)
+                            feedback = id to result
+                            pendingFocus = result != DeleteResult.InUse
+                        } finally {
+                            removing = false
+                            deleting = null
+                        }
                     }
-                    deleting = null
                 }) { Text(stringResource(R.string.ui_delete), color = MaterialTheme.colorScheme.error) }
             },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(R.string.ui_keep)) } },
+            dismissButton = { TextButton(enabled = !removing, onClick = { deleting = null }) { Text(stringResource(R.string.ui_keep)) } },
         )
     }
 }
 
 @Composable
-private fun ModelRow(model: ModelInfo, state: ModelStoreState, onDelete: () -> Unit) {
+private fun ModelRow(model: ModelInfo, state: ModelStoreState, result: DeleteResult?,
+    focusResult: Boolean, onFocused: () -> Unit, onDelete: () -> Unit, clearFeedback: () -> Unit) {
     val store = AppGraph.models
     val colors = MaterialTheme.colorScheme
     val installed = model.id in state.installed
     val active = installed && model.id == state.activeId
     val progress = state.downloads[model.id]
     val error = state.errors[model.id]
+    val size = stringResource(R.string.picker_size_mb, model.sizeMb)
+    val nameFocus = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
+    val context = LocalContext.current
+    val focusWithTalkBack = result != null && result != DeleteResult.InUse &&
+        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    val resultAnchor = remember { FocusReturnAnchor() }.takeIf { focusWithTalkBack }
+    LaunchedEffect(result, installed, progress != null, focusResult) {
+        if (result == null) return@LaunchedEffect
+        if (progress != null || (result == DeleteResult.Deleted && installed && model.id in store.state.value.installed)) {
+            clearFeedback()
+            return@LaunchedEffect
+        }
+        if (!focusResult) return@LaunchedEffect
+        if (resultAnchor != null) {
+            resultAnchor.restore(accessibilityOnly = true)
+        } else if (inputMode.inputMode == InputMode.Keyboard) {
+            withFrameNanos { }
+            nameFocus.requestFocus()
+        }
+        onFocused()
+    }
     var details by rememberSaveable(model.id) { mutableStateOf(false) }
     val cancelDownload = stringResource(R.string.languages_cancel_download, model.name)
     val useModel = stringResource(R.string.languages_use, model.name)
@@ -116,41 +159,56 @@ private fun ModelRow(model: ModelInfo, state: ModelStoreState, onDelete: () -> U
         Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(end = 20.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             // Only the name toggles details, so each action button keeps its own accessible label.
-            Column(Modifier.weight(1f).heightIn(min = 64.dp)
+            Column(Modifier.weight(1f).heightIn(min = 64.dp).focusRequester(nameFocus)
                 .clickable(role = Role.Button, onClickLabel = stringResource(if (details) R.string.models_hide_details else R.string.models_show_details)) { details = !details }
                 .semantics { stateDescription = detailsState }
                 .padding(start = 20.dp, top = 10.dp, bottom = 10.dp), verticalArrangement = Arrangement.Center) {
                 Text(model.name, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyLarge)
                 Text(when {
-                    active -> stringResource(R.string.models_active) + " · " + model.sizeShort
-                    installed -> stringResource(R.string.models_installed) + " · " + model.sizeShort
-                    progress != null -> stringResource(R.string.models_progress, (progress * 100).toInt(), model.sizeShort)
-                    else -> stringResource(R.string.models_not_downloaded) + " · " + model.sizeShort
+                    active -> stringResource(R.string.models_active) + " · " + size
+                    installed -> stringResource(R.string.models_installed) + " · " + size
+                    progress != null -> stringResource(R.string.models_progress, (progress * 100).toInt(), size)
+                    else -> stringResource(R.string.models_not_downloaded) + " · " + size
                 } + if (model.recommended) " · " + stringResource(R.string.models_recommended) else "",
                     color = if (active) colors.primary else colors.onSurfaceVariant,
                     fontWeight = if (active) FontWeight.Medium else null,
                     style = MaterialTheme.typography.bodySmall)
             }
             when {
-                active -> Icon(SlimIcons.Check, stringResource(R.string.models_active), Modifier.padding(horizontal = 8.dp).size(22.dp), tint = colors.primary)
                 progress != null -> TextButton(onClick = { store.cancelDownload(model.id) }) {
                     Text(stringResource(R.string.ui_cancel), Modifier.clearAndSetSemantics { contentDescription = cancelDownload })
                 }
                 installed -> {
-                    FilledTonalButton(onClick = { store.setActive(model.id) }) {
+                    if (active) Icon(SlimIcons.Check, null, Modifier.padding(horizontal = 8.dp).size(22.dp), tint = colors.primary)
+                    else FilledTonalButton(onClick = { clearFeedback(); store.setActive(model.id) }) {
                         Text(stringResource(R.string.ui_use), Modifier.clearAndSetSemantics { contentDescription = useModel })
                     }
                     IconButton(onClick = onDelete, Modifier.offset(x = 8.dp)) {
                         Icon(SlimIcons.Trash, stringResource(R.string.models_delete, model.name), tint = colors.onSurfaceVariant)
                     }
                 }
-                else -> OutlinedButton(onClick = { store.download(model.id) },
+                else -> OutlinedButton(onClick = { clearFeedback(); store.download(model.id) },
                     contentPadding = PaddingValues(horizontal = 16.dp)) {
                     Icon(SlimIcons.Download, null, Modifier.size(18.dp).padding(end = 4.dp))
                     val action = stringResource(if (error != null) R.string.ui_retry else R.string.ui_download)
-                    val actionLabel = stringResource(if (error != null) R.string.models_retry else R.string.models_download, model.name, model.sizeShort)
+                    val actionLabel = stringResource(if (error != null) R.string.models_retry else R.string.models_download, model.name, size)
                     Text(action, Modifier.clearAndSetSemantics { contentDescription = actionLabel })
                 }
+            }
+        }
+        if (result != null) {
+            val message = when (result) {
+                DeleteResult.Deleted, DeleteResult.NotInstalled -> stringResource(R.string.models_deleted, model.name)
+                DeleteResult.ActiveModelProtected -> stringResource(R.string.models_protected, model.name)
+                DeleteResult.InUse -> stringResource(R.string.models_delete_in_use)
+                DeleteResult.Failed -> stringResource(R.string.models_delete_failed, model.name)
+            }
+            val success = result == DeleteResult.Deleted || result == DeleteResult.NotInstalled
+            val live = if (resultAnchor == null && result != DeleteResult.InUse)
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+            FocusReturnAction(resultAnchor, message, Modifier.fillMaxWidth().then(live)) { target ->
+                Text(message, target.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),
+                    color = if (success) colors.onSurfaceVariant else colors.error, style = MaterialTheme.typography.bodyMedium)
             }
         }
         if (progress != null) LinearProgressIndicator(progress = { progress },
