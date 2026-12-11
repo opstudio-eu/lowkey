@@ -184,6 +184,7 @@
     <string name="choice_cancel">Annuler</string>
     <plurals name="voice_note_inserted">
         <item quantity="one">%d mot inséré</item>
+        <item quantity="many">%d mots insérés</item>
         <item quantity="other">%d mots insérés</item>
     </plurals>
 </resources>

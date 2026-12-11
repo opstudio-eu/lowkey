@@ -15,6 +15,7 @@
     <string name="theme_keep_editing">Continuer à modifier</string>
     <plurals name="backup_speech_rules">
         <item quantity="one">%1$d règle de dictée</item>
+        <item quantity="many">%1$d règles de dictée</item>
         <item quantity="other">%1$d règles de dictée</item>
     </plurals>
     <string name="backup_apply_failed">Impossible de terminer l’importation de cette sauvegarde.</string>

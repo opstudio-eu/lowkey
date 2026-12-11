@@ -20,12 +20,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -64,7 +66,10 @@ class LocalSpeechEngine(
     private val housekeeping = CoroutineScope(SupervisorJob() + native)
 
     /** Stop signals are registered in [start] so a Stop before collection begins isn't lost. */
-    private val stopSignals = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+    private val stopSignals = MutableStateFlow<Map<Long, CompletableDeferred<Unit>>>(emptyMap())
+
+    /** Includes the interval when the microphone is open but the recognizer is still loading. */
+    internal val sessionActive = stopSignals.map { it.isNotEmpty() }.distinctUntilChanged()
 
     // Confined to the native thread.
     private var recognizer: Recognizer? = null
@@ -102,7 +107,7 @@ class LocalSpeechEngine(
 
     override fun start(sessionId: Long): Flow<SpeechEvent> {
         val stopSignal = CompletableDeferred<Unit>()
-        stopSignals[sessionId] = stopSignal
+        stopSignals.update { it + (sessionId to stopSignal) }
         return channelFlow {
             try {
                 val audio = Channel<FloatArray>(MAX_QUEUED_CHUNKS, BufferOverflow.DROP_OLDEST)
@@ -170,7 +175,7 @@ class LocalSpeechEngine(
                 }
                 send(SpeechEvent.Final(sessionId, text))
             } finally {
-                stopSignals.remove(sessionId)
+                stopSignals.update { it - sessionId }
                 withContext(NonCancellable + native) {
                     if (streamOwner == sessionId) {
                         runCatching { recognizer?.abort() }
@@ -186,12 +191,12 @@ class LocalSpeechEngine(
     }
 
     override fun stop(sessionId: Long) {
-        stopSignals[sessionId]?.complete(Unit)
+        stopSignals.value[sessionId]?.complete(Unit)
     }
 
     override fun cancel(sessionId: Long) {
         // The caller cancels collection; the flow's finally block aborts this session's stream.
-        stopSignals.remove(sessionId)
+        stopSignals.update { it - sessionId }
     }
 
     /** Frees the loaded model; the next capture loads it again. Deferred while a stream is open. */
@@ -208,9 +213,9 @@ class LocalSpeechEngine(
      * A session registers before loading and keeps its stop signal through final transcription.
      */
     suspend fun deleteWhenIdle(store: ModelStore, id: String, confirmActive: Boolean): DeleteResult {
-        if (stopSignals.isNotEmpty()) return DeleteResult.InUse
+        if (stopSignals.value.isNotEmpty()) return DeleteResult.InUse
         return withContext(native) {
-            if (streamOwner != null || stopSignals.isNotEmpty()) return@withContext DeleteResult.InUse
+            if (streamOwner != null || stopSignals.value.isNotEmpty()) return@withContext DeleteResult.InUse
             if (loadedId?.substringBefore('|') == id) closeLoaded()
             store.delete(id, confirmActive)
         }

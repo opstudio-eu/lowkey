@@ -336,7 +336,7 @@ private fun LazyListScope.topPage(
             if (Build.VERSION.SDK_INT >= 33) {
                 val context = LocalContext.current
                 val locale = LocalConfiguration.current.locales[0]
-                LinkRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale),
+                LinkRow(stringResource(R.string.settings_app_language), locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) },
                     highlightTitle = "App language") {
                     val uri = android.net.Uri.fromParts("package", context.packageName, null)
                     try {

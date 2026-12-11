@@ -22,4 +22,5 @@
     <string name="models_retry">Retry %1$s, %2$s</string>
     <string name="models_source">%1$s. %2$s. License: %3$s.</string>
     <string name="models_active_info">This model is used for dictation.</string>
+    <string name="models_delete_retry">The model was kept. You can try deleting it again now.</string>
 </resources>

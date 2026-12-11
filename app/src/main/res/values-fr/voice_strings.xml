@@ -24,26 +24,32 @@
     <string name="voice_memory_ready">Prêt pour votre prochaine dictée.</string>
     <plurals name="voice_note_cancelled_words">
         <item quantity="one">Annulé · %1$d mot écarté</item>
+        <item quantity="many">Annulé · %1$d mots écartés</item>
         <item quantity="other">Annulé · %1$d mots écartés</item>
     </plurals>
     <plurals name="voice_note_left_in_field">
         <item quantity="one">Arrêté · %1$d mot conservé dans le champ</item>
+        <item quantity="many">Arrêté · %1$d mots conservés dans le champ</item>
         <item quantity="other">Arrêté · %1$d mots conservés dans le champ</item>
     </plurals>
     <plurals name="voice_note_word_count">
         <item quantity="one">%1$d mot</item>
+        <item quantity="many">%1$d mots</item>
         <item quantity="other">%1$d mots</item>
     </plurals>
     <plurals name="voice_note_rules">
         <item quantity="one">%1$d règle</item>
+        <item quantity="many">%1$d règles</item>
         <item quantity="other">%1$d règles</item>
     </plurals>
     <plurals name="voice_memory_seconds">
         <item quantity="one">%1$d seconde</item>
+        <item quantity="many">%1$d secondes</item>
         <item quantity="other">%1$d secondes</item>
     </plurals>
     <plurals name="voice_memory_minutes">
         <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="voice_entry">Passer à la dictée</string>

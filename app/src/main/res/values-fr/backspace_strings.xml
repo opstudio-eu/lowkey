@@ -31,10 +31,12 @@
     <string name="fan_numbers">Chiffres</string>
     <plurals name="backspace_word_count">
         <item quantity="one">%1$d mot</item>
+        <item quantity="many">%1$d mots</item>
         <item quantity="other">%1$d mots</item>
     </plurals>
     <plurals name="backspace_delete_word_count">
         <item quantity="one">Effacer %1$d mot</item>
+        <item quantity="many">Effacer %1$d mots</item>
         <item quantity="other">Effacer %1$d mots</item>
     </plurals>
 </resources>

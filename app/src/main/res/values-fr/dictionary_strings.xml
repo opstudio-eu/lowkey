@@ -46,14 +46,17 @@
     <string name="dictionary_word_too_long">Utilisez au maximum %1$d caractères.</string>
     <plurals name="dictionary_words">
         <item quantity="one">%1$d mot</item>
+        <item quantity="many">%1$d mots</item>
         <item quantity="other">%1$d mots</item>
     </plurals>
     <plurals name="dictionary_matches">
         <item quantity="one">%1$d résultat pour « %2$s »</item>
+        <item quantity="many">%1$d résultats pour « %2$s »</item>
         <item quantity="other">%1$d résultats pour « %2$s »</item>
     </plurals>
     <plurals name="dictionary_rule_count">
         <item quantity="one">%1$d règle</item>
+        <item quantity="many">%1$d règles</item>
         <item quantity="other">%1$d règles</item>
     </plurals>
 </resources>

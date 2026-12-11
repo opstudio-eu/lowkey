@@ -117,10 +117,12 @@
     <string name="ai_ui_prompt_missing">Le service d’IA n’a pas renvoyé de demande reformulée. Réessayez.</string>
     <plurals name="ai_ui_attached">
         <item quantity="one">%1$d image jointe</item>
+        <item quantity="many">%1$d images jointes</item>
         <item quantity="other">%1$d images jointes</item>
     </plurals>
     <plurals name="ai_ui_running">
         <item quantity="one">%1$d image en cours de création</item>
+        <item quantity="many">%1$d images en cours de création</item>
         <item quantity="other">%1$d images en cours de création</item>
     </plurals>
 </resources>

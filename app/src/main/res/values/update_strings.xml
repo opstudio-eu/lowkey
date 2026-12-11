@@ -44,4 +44,6 @@
     <string name="updates_error_blocked">Android blocked the update. Check the installation permissions for Lowkey.</string>
     <string name="updates_error_install">The update couldn’t be installed. Try again.</string>
     <string name="updates_checked_now">Checked just now</string>
+    <string name="updates_notifications_retry">Notifications are still off. Choose Allow to try again, or check for updates here.</string>
+    <string name="updates_notifications_settings">Notifications are off. Enable them in Android settings or check for updates here.</string>
 </resources>

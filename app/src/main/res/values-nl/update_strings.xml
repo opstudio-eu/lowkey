@@ -44,4 +44,6 @@
     <string name="updates_error_blocked">Android blokkeerde de update. Controleer de installatierechten van Lowkey.</string>
     <string name="updates_error_install">De update kon niet worden geïnstalleerd. Probeer opnieuw.</string>
     <string name="updates_checked_now">Net gecontroleerd</string>
+    <string name="updates_notifications_retry">Meldingen staan nog uit. Kies Toestaan om het opnieuw te proberen of controleer hier op updates.</string>
+    <string name="updates_notifications_settings">Meldingen staan uit. Schakel ze in via de Android-instellingen of controleer hier op updates.</string>
 </resources>

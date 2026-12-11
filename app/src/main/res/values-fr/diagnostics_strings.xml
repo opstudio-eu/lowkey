@@ -21,30 +21,37 @@
     <string name="diagnostics_technical_log">Journal technique (en anglais)</string>
     <plurals name="diagnostics_crash_count">
         <item quantity="one">Lowkey a enregistré %1$d plantage. Copiez le rapport pour le joindre à un signalement.</item>
+        <item quantity="many">Lowkey a enregistré %1$d plantages. Copiez le rapport pour le joindre à un signalement.</item>
         <item quantity="other">Lowkey a enregistré %1$d plantages. Copiez le rapport pour le joindre à un signalement.</item>
     </plurals>
     <plurals name="diagnostics_show_reports">
         <item quantity="one">Afficher %1$d rapport</item>
+        <item quantity="many">Afficher %1$d rapports</item>
         <item quantity="other">Afficher %1$d rapports</item>
     </plurals>
     <plurals name="diagnostics_show_sessions">
         <item quantity="one">Afficher %1$d session</item>
+        <item quantity="many">Afficher %1$d sessions</item>
         <item quantity="other">Afficher %1$d sessions</item>
     </plurals>
     <plurals name="diagnostics_words_left">
         <item quantity="one">%1$d mot laissé dans le champ</item>
+        <item quantity="many">%1$d mots laissés dans le champ</item>
         <item quantity="other">%1$d mots laissés dans le champ</item>
     </plurals>
     <plurals name="diagnostics_words_discarded">
         <item quantity="one">%1$d mot ignoré</item>
+        <item quantity="many">%1$d mots ignorés</item>
         <item quantity="other">%1$d mots ignorés</item>
     </plurals>
     <plurals name="diagnostics_words_inserted">
         <item quantity="one">%1$d mot inséré</item>
+        <item quantity="many">%1$d mots insérés</item>
         <item quantity="other">%1$d mots insérés</item>
     </plurals>
     <plurals name="diagnostics_test_audio_count">
         <item quantity="one">Lit %1$d extrait fourni à la place du microphone, pour les émulateurs et les démonstrations.</item>
+        <item quantity="many">Lit %1$d extraits fournis à tour de rôle à la place du microphone, pour les émulateurs et les démonstrations.</item>
         <item quantity="other">Lit %1$d extraits fournis à tour de rôle à la place du microphone, pour les émulateurs et les démonstrations.</item>
     </plurals>
 </resources>

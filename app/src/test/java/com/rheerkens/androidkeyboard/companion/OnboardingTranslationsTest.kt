@@ -31,8 +31,13 @@ class OnboardingTranslationsTest {
         ).all { it in english })
         for (locale in listOf("-nl", "-fr")) {
             val localized = strings(locale)
-            assertEquals(locale, english.keys, localized.keys)
-            for ((key, source) in english) {
+            // French has a separate category for multiples of a million.
+            val expected = if (locale == "-fr") {
+                english + english.filterKeys { it.endsWith(":other") }
+                    .mapKeys { it.key.removeSuffix(":other") + ":many" }
+            } else english
+            assertEquals(locale, expected.keys, localized.keys)
+            for ((key, source) in expected) {
                 val target = localized.getValue(key)
                 assertTrue("$locale $key must not be blank", target.isNotBlank())
                 assertEquals("$locale $key placeholders",

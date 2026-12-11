@@ -95,9 +95,11 @@ fun UpdatesSection() {
         onPauseOrDispose { }
     }
     val activity = LocalActivity.current
+    var denied by rememberSaveable { mutableStateOf(false) }
     var needsSettings by rememberSaveable { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         canNotify = granted && Updates.canNotify(context)
+        denied = !canNotify
         // The permission result must never take the user out of Lowkey.
         needsSettings = !canNotify && activity != null && Build.VERSION.SDK_INT >= 33 &&
             !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
@@ -136,7 +138,12 @@ fun UpdatesSection() {
             )
             if (settings.checkForUpdates && !canNotify && Build.VERSION.SDK_INT >= 33) {
                 Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    Note(stringResource(R.string.updates_notifications_off))
+                    val explanation = when {
+                        needsSettings -> R.string.updates_notifications_settings
+                        denied -> R.string.updates_notifications_retry
+                        else -> R.string.updates_notifications_off
+                    }
+                    Note(stringResource(explanation), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     TextButton(
                         onClick = {
                             if (needsSettings) {

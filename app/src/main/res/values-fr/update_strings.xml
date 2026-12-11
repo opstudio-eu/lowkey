@@ -44,4 +44,6 @@
     <string name="updates_error_blocked">Android a bloqué la mise à jour. Vérifiez les autorisations d’installation de Lowkey.</string>
     <string name="updates_error_install">Impossible d’installer la mise à jour. Réessayez.</string>
     <string name="updates_checked_now">Vérifié à l’instant</string>
+    <string name="updates_notifications_retry">Les notifications restent désactivées. Choisissez Autoriser pour réessayer ou vérifiez les mises à jour ici.</string>
+    <string name="updates_notifications_settings">Les notifications sont désactivées. Activez-les dans les paramètres Android ou vérifiez les mises à jour ici.</string>
 </resources>

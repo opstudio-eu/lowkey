@@ -22,4 +22,5 @@
     <string name="models_retry">Réessayer pour %1$s, %2$s</string>
     <string name="models_source">%1$s. %2$s. Licence : %3$s.</string>
     <string name="models_active_info">Ce modèle est utilisé pour la dictée.</string>
+    <string name="models_delete_retry">Le modèle a été conservé. Vous pouvez réessayer de le supprimer.</string>
 </resources>

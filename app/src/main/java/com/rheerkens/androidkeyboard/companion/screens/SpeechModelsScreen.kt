@@ -197,14 +197,19 @@ private fun ModelRow(model: ModelInfo, state: ModelStoreState, result: DeleteRes
             }
         }
         if (result != null) {
+            // Show the reason immediately. Announce retry only after recording has ended.
+            val busy = if (result == DeleteResult.InUse) {
+                val recording by AppGraph.speechEngine.sessionActive.collectAsStateWithLifecycle(initialValue = true)
+                recording
+            } else false
             val message = when (result) {
                 DeleteResult.Deleted, DeleteResult.NotInstalled -> stringResource(R.string.models_deleted, model.name)
                 DeleteResult.ActiveModelProtected -> stringResource(R.string.models_protected, model.name)
-                DeleteResult.InUse -> stringResource(R.string.models_delete_in_use)
+                DeleteResult.InUse -> stringResource(if (busy) R.string.models_delete_in_use else R.string.models_delete_retry)
                 DeleteResult.Failed -> stringResource(R.string.models_delete_failed, model.name)
             }
             val success = result == DeleteResult.Deleted || result == DeleteResult.NotInstalled
-            val live = if (resultAnchor == null && result != DeleteResult.InUse)
+            val live = if (resultAnchor == null && !busy)
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
             FocusReturnAction(resultAnchor, message, Modifier.fillMaxWidth().then(live)) { target ->
                 Text(message, target.padding(start = 20.dp, end = 20.dp, bottom = 10.dp),

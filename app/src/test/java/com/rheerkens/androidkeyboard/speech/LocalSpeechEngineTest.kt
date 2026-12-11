@@ -9,6 +9,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -125,6 +126,7 @@ class LocalSpeechEngineTest {
         suspend fun remove() = h.engine.deleteWhenIdle(store, modelId, confirmActive = true)
         val session = h.engine.start(3)
         assertEquals(DeleteResult.InUse, remove())
+        assertTrue(h.engine.sessionActive.first())
         val job = launch { session.collect {} }
         runCurrent()
         assertEquals(DeleteResult.InUse, remove())
@@ -132,6 +134,7 @@ class LocalSpeechEngineTest {
         assertEquals(DeleteResult.InUse, remove())
         assertEquals(0, deletes)
         job.join()
+        assertFalse(h.engine.sessionActive.first())
         assertEquals(DeleteResult.Deleted, remove())
         assertFalse(h.engine.isWarm)
         assertEquals(1, deletes)

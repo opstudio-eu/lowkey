@@ -255,7 +255,7 @@ class SettingsStore(context: Context) {
         const val K_MINIMIZED_TOUCH = "minimized_without_physical_keyboard"
 
         // A new preference stays local until explicitly added. In particular, never import AI
-        // settings, learning consent, recording/retention choices, clipboard or update policy.
+        // settings, learning consent, recording or transcript retention, clipboard or update policy.
         private val portableBooleans = setOf(
             K_NUMBER_ROW, K_POINTING_STICK, K_VIBRATE, K_AUTOCAP, K_AUTOCORRECT, K_STRIP,
             K_SHOW_WITH_PHYSICAL, K_HARDWARE_SHORTCUTS, K_RULES, K_TERM_CASE,
