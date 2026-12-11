@@ -660,6 +660,8 @@ internal fun VoiceLanguage(
 private fun BackupSettings() {
     val context = LocalContext.current
     val readFailed = stringResource(R.string.backup_read_failed)
+    val saveFailed = stringResource(R.string.backup_save_failed)
+    val applyFailed = stringResource(R.string.backup_apply_failed)
     var failed by rememberSaveable { mutableStateOf(false) }
     val readErrors = BackupReadFailure.entries.associateWith { reason ->
         stringResource(when (reason) {
@@ -688,7 +690,7 @@ private fun BackupSettings() {
         try {
             val result = AppGraph.exportBackup(context, uri)
             failed = result.isFailure
-            message = result.getOrElse { context.getString(R.string.backup_save_failed) }
+            message = result.getOrElse { saveFailed }
         } finally { busy = false }
     } }
     val import = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -764,7 +766,7 @@ private fun BackupSettings() {
                         try {
                             val result = AppGraph.applyBackup(context, backup)
                             failed = result.isFailure
-                            message = result.getOrElse { context.getString(R.string.backup_apply_failed) }
+                            message = result.getOrElse { applyFailed }
                             focusFeedback = ImportFeedback.APPLIED
                         } finally { busy = false }
                     }
