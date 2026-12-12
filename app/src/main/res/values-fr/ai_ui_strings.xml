@@ -128,9 +128,9 @@
     <string name="ai_image_short">Image</string>
     <string name="ai_create_detail">Décrivez une image à placer dans le presse-papiers</string>
     <string name="ai_read_text">Lire le texte</string>
-    <string name="ai_read_detail">Extrayez un code, un numéro ou du texte d’une image</string>
+    <string name="ai_read_detail">Extrayez le texte de l’écran ou d’une image</string>
     <string name="ai_rewrite_detail">Améliorez ou modifiez votre texte</string>
-    <string name="ai_read_hint">Quoi extraire ? (facultatif)</string>
+    <string name="ai_read_hint">Que lire ou répondre ? (facultatif)</string>
     <string name="ai_rewrite_hint">Que faut-il modifier ? (facultatif)</string>
     <string name="ai_read_label">Texte à lire</string>
     <string name="ai_rewrite_label">Consigne de réécriture</string>
@@ -139,7 +139,7 @@
     <string name="ai_change_action">%1$s. Changer d’action IA</string>
     <string name="ai_stop_read">Arrêter la lecture</string>
     <string name="ai_stop_rewrite">Arrêter la réécriture</string>
-    <string name="ai_found">Texte trouvé</string>
+    <string name="ai_found">Résultat</string>
     <string name="ai_suggestion">Suggestion</string>
     <string name="ai_replace">Remplacer</string>
     <string name="ai_discard_suggestion">Supprimer la suggestion</string>
@@ -176,4 +176,15 @@
     <string name="ai_fallback_copied">%1$s · texte copié</string>
     <string name="ai_choose_picture_action">Choisissez Lire le texte ou Créer une image pour ajouter des images</string>
     <string name="ai_unavailable_field">Champ d’origine inaccessible. Copiez le texte.</string>
+    <string name="ai_capture_title">Capture</string>
+    <string name="ai_capture_action">Faire une capture de l’écran actuel</string>
+    <string name="ai_capture_hint">Capturez l’écran derrière le clavier.</string>
+    <string name="ai_capture_channel">Captures pour Lire le texte</string>
+    <string name="ai_capture_notification">Capture d’un seul écran pour Lire le texte</string>
+    <string name="ai_capture_failed">Capture impossible. Réessayez ou choisissez une photo.</string>
+    <string name="ai_capture_review">Vérifier la capture</string>
+    <string name="ai_capture_preview">Capture de l’écran actuel</string>
+    <string name="ai_capture_notice">Lire enverra toute cette image à votre service d’IA. Vérifiez qu’elle ne contient rien de privé.</string>
+    <string name="ai_capture_discard">Supprimer</string>
+    <string name="ai_capture_use">Utiliser la capture</string>
 </resources>

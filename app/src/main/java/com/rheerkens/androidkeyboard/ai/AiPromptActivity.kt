@@ -4,6 +4,7 @@ import com.rheerkens.androidkeyboard.R
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -11,6 +12,7 @@ import androidx.core.view.HapticFeedbackConstantsCompat
 import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -18,9 +20,14 @@ import androidx.lifecycle.lifecycleScope
 import com.rheerkens.androidkeyboard.BuildConfig
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -58,6 +65,7 @@ import com.rheerkens.androidkeyboard.companion.Destination
 import com.rheerkens.androidkeyboard.companion.theme.resolveDark
 import com.rheerkens.androidkeyboard.keyboard.ui.AiComposerActions
 import com.rheerkens.androidkeyboard.keyboard.ui.AiPromptCard
+import com.rheerkens.androidkeyboard.keyboard.ui.ScreenshotPreview
 import com.rheerkens.androidkeyboard.keyboard.ui.AiUi
 import com.rheerkens.androidkeyboard.keyboard.ui.LocalKeyboardColors
 import com.rheerkens.androidkeyboard.keyboard.ui.StripNote
@@ -81,8 +89,12 @@ class AiPromptActivity : ComponentActivity() {
     private var session = -1
     private var trayOpen by mutableStateOf(false)
 
-    /** The system's photo picker is open over the window, which stays (and keeps its words) meanwhile. */
+    /** Android's photo picker or capture permission dialog is open. Keep the prompt and its draft. */
     private var picking = false
+    private var captureOpen by mutableStateOf(false)
+    private var screenPreview by mutableStateOf<Bitmap?>(null)
+    private var captureJob: Job? = null
+    private val focused = MutableStateFlow(false)
     /** Counts returns from the photo picker: each one gives the box the focus and the keyboard back. */
     private var refocus by mutableStateOf(0)
 
@@ -112,6 +124,27 @@ class AiPromptActivity : ComponentActivity() {
     }
     private val pickSome = registerForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(ImageApi.MAX_INPUT_IMAGES)) {
         picked(it)
+    }
+    private val requestCapture = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        picking = false
+        val grant = it.data
+        if (!captureOpen || isFinishing) return@registerForActivityResult
+        if (it.resultCode != RESULT_OK || grant == null) {
+            endCapture()
+            return@registerForActivityResult
+        }
+        captureJob = lifecycleScope.launch {
+            val bitmap = withTimeoutOrNull(8_000L) {
+                // Let the system dialog finish sliding away. Do not capture another app on focus loss.
+                focused.first { hasFocus -> hasFocus }
+                delay(300)
+                val insets = ViewCompat.getRootWindowInsets(window.decorView)
+                if (!hasWindowFocus() || insets?.isVisible(WindowInsetsCompat.Type.ime()) != false) return@withTimeoutOrNull null
+                ScreenCaptureService.capture(this@AiPromptActivity, grant)
+            }
+            captureJob = null
+            if (bitmap == null) endCapture(failed = true) else screenPreview = bitmap
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -155,6 +188,21 @@ class AiPromptActivity : ComponentActivity() {
             val recent by host.recentImages.collectAsState()
             val dark = resolveDark(settings.theme, isSystemInDarkTheme())
             val colors = remember(keyboardTheme, dark) { resolveKeyboardColors(keyboardTheme, dark) }
+            if (captureOpen) {
+                // The window itself is transparent. Remove the prompt and its focused text field so
+                // the one frame shows the app the user was replying to, without Lowkey in front.
+                BackHandler { endCapture() }
+                screenPreview?.let { bitmap ->
+                    CompositionLocalProvider(LocalKeyboardColors provides colors) {
+                        ScreenshotPreview(bitmap, onCancel = { endCapture() }, onUse = {
+                            host.addPromptScreenshot(bitmap, session)
+                            trayOpen = false
+                            endCapture()
+                        })
+                    }
+                }
+                return@setContent
+            }
             val focus = remember { FocusRequester() }
             val keyboard = LocalSoftwareKeyboardController.current
             val view = LocalView.current
@@ -222,6 +270,7 @@ class AiPromptActivity : ComponentActivity() {
                         }
                     }
                     override fun onPickPhotos() = pickPhotos(host)
+                    override fun onTakeScreenshot() = takeScreenshot(host)
                     override fun onAddRecent(entry: ClipEntry) = host.addPromptImage(entry)
                     override fun onRemoveImage(id: Long) = host.removePromptImage(id)
                     override fun onImprove() = improve(host)
@@ -295,7 +344,7 @@ class AiPromptActivity : ComponentActivity() {
             // Only once the window has the focus: until then the keyboard shown is still the app's.
             if (shown) {
                 if (hasWindowFocus()) imeSeen = true
-            } else if (imeSeen && hasWindowFocus() && !isFinishing && !picking) {
+            } else if (imeSeen && hasWindowFocus() && !isFinishing && !picking && !captureOpen) {
                 // Just after the window took the focus, a hide without a Back since then is the app's (Chrome
                 // hides its keyboard as it loses the focus, and that can land after): the keyboard comes back.
                 if (SystemClock.uptimeMillis() - focusedAt < APP_HIDE_GRACE_MS && AiComposerLink.backAt < focusedAt) {
@@ -316,10 +365,41 @@ class AiPromptActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        focused.value = hasFocus
+        if (!hasFocus && captureJob != null) endCapture(failed = true)
         if (!hasFocus) return
         focusedAt = SystemClock.uptimeMillis()
         // The keyboard stayed up from the app into the window, so no new insets say it is shown.
         if (ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true) imeSeen = true
+    }
+
+    private fun takeScreenshot(host: AiComposerHost) {
+        if (action != AiAction.READ_TEXT || picking || captureOpen || textRunning || host.promptImageRoom() <= 0) return
+        note = null
+        captureOpen = true
+        picking = true
+        imeSeen = false
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
+        WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+        try {
+            val request = ScreenCaptureService.consent(this)
+            if (request == null) endCapture(failed = true) else requestCapture.launch(request)
+        } catch (_: RuntimeException) {
+            endCapture(failed = true)
+        }
+    }
+
+    private fun endCapture(failed: Boolean = false) {
+        captureJob?.cancel()
+        captureJob = null
+        screenPreview = null
+        captureOpen = false
+        picking = false
+        imeSeen = false
+        window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE or
+            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        if (failed) note = StripNote(getString(R.string.ai_capture_failed), warn = true)
+        refocus++
     }
 
     /** Photos in the tray: the system's photo picker, for as many pictures as there is room for. */
@@ -564,6 +644,7 @@ class AiPromptActivity : ComponentActivity() {
 
     /** Away from the window (Home, another app): it closes, as the prompt is for the app below. The photo picker keeps it. */
     override fun onStop() {
+        captureJob?.cancel()
         super.onStop()
         if (!picking && !isChangingConfigurations && !isFinishing) finishNow()
     }

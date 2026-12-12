@@ -126,9 +126,9 @@
     <string name="ai_image_short">Afbeelding</string>
     <string name="ai_create_detail">Beschrijf een afbeelding voor je klembord</string>
     <string name="ai_read_text">Tekst lezen</string>
-    <string name="ai_read_detail">Haal een code, nummer of tekst uit een afbeelding</string>
+    <string name="ai_read_detail">Haal tekst uit je scherm of een afbeelding</string>
     <string name="ai_rewrite_detail">Verbeter of wijzig je tekst</string>
-    <string name="ai_read_hint">Wat wil je eruit halen? (optioneel)</string>
+    <string name="ai_read_hint">Wat wil je lezen of antwoorden? (optioneel)</string>
     <string name="ai_rewrite_hint">Wat wil je wijzigen? (optioneel)</string>
     <string name="ai_read_label">Wat te lezen</string>
     <string name="ai_rewrite_label">Hoe herschrijven</string>
@@ -137,7 +137,7 @@
     <string name="ai_change_action">%1$s. Kies een andere AI-actie</string>
     <string name="ai_stop_read">Stop met lezen</string>
     <string name="ai_stop_rewrite">Stop met herschrijven</string>
-    <string name="ai_found">Gevonden tekst</string>
+    <string name="ai_found">Resultaat</string>
     <string name="ai_suggestion">Voorstel</string>
     <string name="ai_replace">Vervangen</string>
     <string name="ai_discard_suggestion">Voorstel verwijderen</string>
@@ -174,4 +174,15 @@
     <string name="ai_fallback_copied">%1$s · tekst gekopieerd</string>
     <string name="ai_choose_picture_action">Kies Tekst lezen of Afbeelding maken om afbeeldingen toe te voegen</string>
     <string name="ai_unavailable_field">Geen toegang tot het oorspronkelijke veld. Kopieer de tekst.</string>
+    <string name="ai_capture_title">Schermafdruk</string>
+    <string name="ai_capture_action">Maak een schermafdruk van het huidige scherm</string>
+    <string name="ai_capture_hint">Leg het scherm achter het toetsenbord vast.</string>
+    <string name="ai_capture_channel">Schermafdrukken voor Tekst lezen</string>
+    <string name="ai_capture_notification">Eén schermafdruk maken voor Tekst lezen</string>
+    <string name="ai_capture_failed">Dit scherm kon niet worden vastgelegd. Probeer het opnieuw of kies een foto.</string>
+    <string name="ai_capture_review">Schermafdruk bekijken</string>
+    <string name="ai_capture_preview">Schermafdruk van het huidige scherm</string>
+    <string name="ai_capture_notice">Lezen stuurt de hele afbeelding naar je AI-dienst. Controleer eerst of er privégegevens op staan.</string>
+    <string name="ai_capture_discard">Weggooien</string>
+    <string name="ai_capture_use">Gebruiken</string>
 </resources>

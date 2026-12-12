@@ -126,9 +126,9 @@
     <string name="ai_image_short">Image</string>
     <string name="ai_create_detail">Describe an image for your clipboard</string>
     <string name="ai_read_text">Read text</string>
-    <string name="ai_read_detail">Get a code, number or text from a picture</string>
+    <string name="ai_read_detail">Get text from your screen or a picture</string>
     <string name="ai_rewrite_detail">Polish or change the text you wrote</string>
-    <string name="ai_read_hint">What to get from it? (optional)</string>
+    <string name="ai_read_hint">What to read or reply? (optional)</string>
     <string name="ai_rewrite_hint">How to change it? (optional)</string>
     <string name="ai_read_label">What to read</string>
     <string name="ai_rewrite_label">How to rewrite</string>
@@ -137,7 +137,7 @@
     <string name="ai_change_action">%1$s. Change what AI does</string>
     <string name="ai_stop_read">Stop reading</string>
     <string name="ai_stop_rewrite">Stop rewriting</string>
-    <string name="ai_found">Text found</string>
+    <string name="ai_found">Result</string>
     <string name="ai_suggestion">Suggestion</string>
     <string name="ai_replace">Replace</string>
     <string name="ai_discard_suggestion">Discard the suggestion</string>
@@ -174,4 +174,15 @@
     <string name="ai_fallback_copied">%1$s · text copied</string>
     <string name="ai_choose_picture_action">Choose Read text or Create image to add pictures</string>
     <string name="ai_unavailable_field">Can’t access the original field. Copy the text instead.</string>
+    <string name="ai_capture_title">Screenshot</string>
+    <string name="ai_capture_action">Take a screenshot of the current screen</string>
+    <string name="ai_capture_hint">Capture the screen behind the keyboard.</string>
+    <string name="ai_capture_channel">Screenshots for Read text</string>
+    <string name="ai_capture_notification">Taking one screenshot for Read text</string>
+    <string name="ai_capture_failed">Couldn’t capture this screen. Try again or choose a photo.</string>
+    <string name="ai_capture_review">Review screenshot</string>
+    <string name="ai_capture_preview">Screenshot of the current screen</string>
+    <string name="ai_capture_notice">Read will send this entire picture to your AI service. Check for private details before you use it.</string>
+    <string name="ai_capture_discard">Discard</string>
+    <string name="ai_capture_use">Use screenshot</string>
 </resources>

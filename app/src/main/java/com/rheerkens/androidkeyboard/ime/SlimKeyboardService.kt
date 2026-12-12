@@ -153,6 +153,7 @@ import com.rheerkens.androidkeyboard.ai.AiPromptActivity
 import com.rheerkens.androidkeyboard.ai.aiSetupOf
 import com.rheerkens.androidkeyboard.ai.FieldText
 import com.rheerkens.androidkeyboard.ai.replacementText
+import com.rheerkens.androidkeyboard.ai.withoutScreenCaptures
 
 /**
  * Slim Keyboard input method: keys mode with suggestions, and a one-row voice mode with an
@@ -2472,7 +2473,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      * Reads [uri] into a picture for the prompt, shrunk for upload; a note says why when it can't.
      * False when there was no room for it.
      */
-    private fun attachPromptImage(uri: Uri): Boolean {
+    private fun attachPromptImage(uri: Uri): Boolean =
+        attachPromptImage { id -> InputImages.prepare(contentResolver, uri, id) }
+
+    private fun attachPromptImage(prepare: (Long) -> PromptImage?): Boolean {
         if (aiPromptAction.value == AiAction.REWRITE) {
             showNote(keyboardString(R.string.ai_choose_picture_action))
             return false
@@ -2486,12 +2490,13 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         promptImagesLoading++
         scope.launch {
             val image = try {
-                withContext(Dispatchers.IO) { InputImages.prepare(contentResolver, uri, id) }
+                withContext(Dispatchers.IO) { prepare(id) }
             } finally {
                 if (epoch == promptImagesEpoch) promptImagesLoading--
             }
             // Sent or closed meanwhile: it was for an older prompt.
             if (epoch != promptImagesEpoch) return@launch
+            if (image?.fromScreen == true && aiPromptAction.value != AiAction.READ_TEXT) return@launch
             // In the order they were added (ids count up), however long each took to read.
             if (image == null) showNote(keyboardString(R.string.ai_ui_picture_add_failed), warn = true)
             else promptImagesFlow.value = (promptImagesFlow.value + image).sortedBy { it.id }
@@ -2521,6 +2526,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (uris.size > room) showNote(keyboardString(R.string.ai_ui_picture_limit, ImageApi.MAX_INPUT_IMAGES), warn = true)
     }
 
+    override fun addPromptScreenshot(bitmap: Bitmap, session: Int) {
+        if (session != composerSession || aiPromptAction.value != AiAction.READ_TEXT) return
+        attachPromptImage { id -> InputImages.prepare(bitmap, id, fromScreen = true) }
+    }
+
     override fun removePromptImage(id: Long) {
         promptImagesFlow.value = promptImagesFlow.value.filterNot { it.id == id }
     }
@@ -2533,6 +2543,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         aiPromptEmpty.value = empty
         aiPromptImproving.value = improving
         if (aiPromptAction.value != action) {
+            if (action != AiAction.READ_TEXT) promptImagesFlow.value = promptImagesFlow.value.withoutScreenCaptures()
             aiPromptAction.value = action
             refreshClipChips()
             refreshClipboard()
@@ -2573,7 +2584,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         if (!options.aiKeyboard) return keyboardString(R.string.ai_ui_disabled)
         if (aiTasks.value.size >= MAX_AI_TASKS) return keyboardString(R.string.ai_ui_task_limit)
         if (promptImagesLoading > 0) return keyboardString(R.string.ai_ui_wait_picture)
-        val images = promptImagesFlow.value
+        val images = promptImagesFlow.value.withoutScreenCaptures()
         val secrets = AppGraph.secrets.state.value
         if (aiSetupOf(options, secrets) != null) return keyboardString(R.string.ai_ui_not_configured)
         // The wand's window didn't take the field's saved draft, so that stays.
@@ -2600,7 +2611,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     /** A dismissed draft belongs to this action, even if a different field uses another action next. */
     override fun composerClosed(draft: String, session: Int) {
         if (session != composerSession) return
-        val images = if (composerAction == AiAction.REWRITE) emptyList() else promptImagesFlow.value
+        val images = if (composerAction == AiAction.REWRITE) emptyList() else promptImagesFlow.value.withoutScreenCaptures()
         clearComposerInput()
         // The wand's image alone isn't a draft: it is still in the clipboard row, and the saved one stays.
         if (session == wandSession && draft.isBlank() && images.all { it.id == wandImage }) return

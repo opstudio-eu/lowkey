@@ -175,7 +175,7 @@ val settingsIndex: List<SettingEntry> = listOfNotNull(
     page("Experimental", Destination.SETTINGS_EXPERIMENTAL, "labs", "beta", "preview", "ai"),
     row("AI on the keyboard", Destination.SETTINGS_EXPERIMENTAL, "ai", "image generation", "generate image", "ai image",
         "openai", "picture", "meme", "sticker", "sparkle", "create image", "assistant", "read text", "ocr", "scan text",
-        "rewrite", "rephrase", "formal", "grammar"),
+        "screenshot", "capture screen", "read screen", "rewrite", "rephrase", "formal", "grammar"),
     row("AI service", Destination.SETTINGS_EXPERIMENTAL, "openai", "own server", "provider", "image generation"),
     row("OpenAI API key", Destination.SETTINGS_EXPERIMENTAL, "api key", "openai", "key", "image generation"),
     row("Image model", Destination.SETTINGS_EXPERIMENTAL, "gpt image", "flare", "sunburst", "image generation"),

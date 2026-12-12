@@ -1,5 +1,6 @@
 package com.rheerkens.androidkeyboard.ai
 
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
@@ -41,6 +42,9 @@ interface AiComposerHost {
 
     /** Adds photos picked in the system's photo picker, as many as there is room for. */
     fun addPromptPhotos(uris: List<Uri>, session: Int)
+
+    /** An approved preview from this Read text session. Never enters the gallery or clipboard. */
+    fun addPromptScreenshot(bitmap: Bitmap, session: Int)
 
     fun removePromptImage(id: Long)
 

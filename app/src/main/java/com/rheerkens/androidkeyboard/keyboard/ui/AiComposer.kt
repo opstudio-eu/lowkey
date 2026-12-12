@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -182,6 +185,8 @@ internal interface AiComposerActions {
     fun onToggleTray()
     /** Photos in the tray: the system's photo picker. */
     fun onPickPhotos()
+    /** Android asks before each one-frame capture. The user reviews it before attaching it. */
+    fun onTakeScreenshot()
     /** A recent image in the tray, added to the prompt. */
     fun onAddRecent(entry: ClipEntry)
     /** ✕ on an added picture: it isn't sent. */
@@ -728,8 +733,8 @@ private fun AddedPictures(images: List<com.rheerkens.androidkeyboard.ai.PromptIm
                             .border(1.dp, c.divider, RoundedCornerShape(10.dp)),
                     ) {
                         if (thumb != null) {
-                        Image(thumb.asImageBitmap(), stringResource(R.string.ai_ui_picture_num, i + 1), Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Crop)
+                            Image(thumb.asImageBitmap(), stringResource(R.string.ai_ui_picture_num, i + 1), Modifier.fillMaxSize(),
+                                contentScale = if (image.fromScreen) ContentScale.Fit else ContentScale.Crop)
                         }
                     }
                         ScrollTap(stringResource(R.string.ai_ui_remove_picture, i + 1), Modifier.align(Alignment.TopEnd).size(48.dp),
@@ -750,10 +755,30 @@ private fun AddedPictures(images: List<com.rheerkens.androidkeyboard.ai.PromptIm
     }
 }
 
-/**
- * The + tray: Photos (the system's photo picker, which needs no permission), then the images in the
- * clipboard row and recent screenshots. A tap adds one; a chip in the keyboard's clipboard row does too.
- */
+/** The whole frame that Read would send. The projection has already stopped. */
+@Composable
+internal fun ScreenshotPreview(bitmap: Bitmap, onCancel: () -> Unit, onUse: () -> Unit) {
+    val c = LocalKeyboardColors.current
+    Column(
+        Modifier.fillMaxSize().background(c.background).windowInsetsPadding(WindowInsets.safeDrawing).padding(16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(stringResource(R.string.ai_capture_review), color = c.keyText, fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        Image(bitmap.asImageBitmap(), stringResource(R.string.ai_capture_preview),
+            Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+        Text(stringResource(R.string.ai_capture_notice), color = c.keyText, fontSize = 14.sp, lineHeight = 20.sp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End)) {
+            val discard = stringResource(R.string.ai_capture_discard)
+            val use = stringResource(R.string.ai_capture_use)
+            CardButton(discard, discard, primary = false, onTap = onCancel)
+            CardButton(use, use, primary = true, onTap = onUse)
+        }
+    }
+}
+
+/** Photos, a fresh screenshot for Read text, and recent images. */
 @Composable
 private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
     val c = LocalKeyboardColors.current
@@ -762,27 +787,25 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
         else stringResource(R.string.ai_ui_pictures_full, ImageApi.MAX_INPUT_IMAGES)
     val removeFirst = stringResource(R.string.ai_ui_photo_remove_first)
     val titleColor = if (room) c.muted else c.keyText
-    val photos = @Composable {
-        ScrollTap(stringResource(R.string.ai_ui_choose_photos), Modifier.size(64.dp), onTap = if (room) actions::onPickPhotos else null) { pressed ->
-            Column(
-                Modifier.fillMaxSize().background(if (pressed) c.keyPressed else c.keyMod, RoundedCornerShape(10.dp)),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-            ) {
-                Icon(SlimIcons.Photos, null, tint = c.keyText, modifier = Modifier.size(22.dp))
-                Text(stringResource(R.string.ai_ui_photos), color = c.keyText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    val sources = @Composable {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (ai.action == AiAction.READ_TEXT) {
+                PictureSource(SlimIcons.Screenshot, stringResource(R.string.ai_capture_title),
+                    stringResource(R.string.ai_capture_action), if (room && !ai.textRunning) actions::onTakeScreenshot else null)
             }
+            PictureSource(SlimIcons.Photos, stringResource(R.string.ai_ui_photos),
+                stringResource(R.string.ai_ui_choose_photos), if (room) actions::onPickPhotos else null)
         }
     }
     if (ai.recentImages.isEmpty()) {
-        // Only Photos: one row, with what the tray is for beside it rather than above and below. At the
-        // limit only the tile dims; what it says stays readable.
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.alpha(if (room) 1f else DIMMED_ALPHA)) { photos() }
+            sources()
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(title, color = titleColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 2,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
-                Text(if (room) stringResource(R.string.ai_ui_photos_source) else removeFirst,
+                Text(if (!room) removeFirst else stringResource(if (ai.action == AiAction.READ_TEXT)
+                    R.string.ai_capture_hint else R.string.ai_ui_photos_source),
                     color = c.muted, fontSize = 12.sp, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
@@ -794,10 +817,10 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
             fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(bottom = 6.dp).semantics { heading() })
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).alpha(if (room) 1f else DIMMED_ALPHA),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            photos()
+            sources()
             ai.recentImages.forEach { entry ->
                 androidx.compose.runtime.key(entry.key) {
                     val thumb = when (entry) {
@@ -806,7 +829,8 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
                         is ClipEntry.Text -> null
                     }
                     val label = stringResource(if (entry is ClipEntry.Screenshot) R.string.ai_ui_add_screenshot else R.string.ai_ui_add_copied_image)
-                    ScrollTap(label, Modifier.size(64.dp), onTap = if (room) ({ actions.onAddRecent(entry) }) else null) { pressed ->
+                    ScrollTap(label, Modifier.size(64.dp).alpha(if (room) 1f else DIMMED_ALPHA),
+                        onTap = if (room) ({ actions.onAddRecent(entry) }) else null) { pressed ->
                         Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(c.key)
                             .border(if (pressed) 2.dp else 1.dp, if (pressed) c.enter else c.divider, RoundedCornerShape(10.dp))) {
                             if (thumb != null) {
@@ -816,6 +840,23 @@ private fun PictureTray(ai: AiUi, actions: AiComposerActions) {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PictureSource(
+    icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, description: String, onTap: (() -> Unit)?,
+) {
+    val c = LocalKeyboardColors.current
+    ScrollTap(description, Modifier.height(64.dp).alpha(if (onTap == null) DIMMED_ALPHA else 1f), onTap) { pressed ->
+        Column(
+            Modifier.fillMaxHeight().widthIn(min = 64.dp, max = 116.dp)
+                .background(if (pressed) c.keyPressed else c.keyMod, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+        ) {
+            Icon(icon, null, tint = c.keyText, modifier = Modifier.size(22.dp))
+            Text(label, color = c.keyText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
