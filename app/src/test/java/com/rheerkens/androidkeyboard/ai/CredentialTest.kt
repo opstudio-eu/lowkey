@@ -21,6 +21,7 @@ class CredentialTest {
         }
         assertEquals("example", imageJob(settings, "cat", read, false).job!!.token)
         assertEquals("example", promptJob(settings, "cat", read, false, 0).job!!.token)
+        assertEquals("example", textJob(settings, TextRequest.Rewrite("", "text"), read, false).job!!.token)
     }
 
     @Test fun changingHostPortOrBasePathAndOlderUnboundTokensRequireReviewBeforeReading() {
@@ -36,6 +37,7 @@ class CredentialTest {
             assertEquals(AiSetup.REVIEW_TOKEN, aiSetupOf(settings, mapOf(Secret.SERVER_TOKEN to credential)))
             assertEquals(AiSetupProblem.CHECK_TOKEN, imageJob(settings, "cat", read, false).problem)
             assertEquals(AiSetupProblem.CHECK_TOKEN, promptJob(settings, "cat", read, false, 0).problem)
+            assertEquals(AiSetupProblem.CHECK_TOKEN, textJob(settings, TextRequest.Rewrite("", "text"), read, false).problem)
         }
     }
 

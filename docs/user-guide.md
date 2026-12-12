@@ -174,7 +174,7 @@ Add an optional caption and tap **Attach** to return the edited image to the ori
 
 ## AI on the keyboard (experimental)
 
-Turn on **Settings → Experimental → AI on the keyboard** to get ✨ at the right of the keyboard's top strip. It opens a prompt box just above the keyboard. For now it creates images; more actions, such as cleaning up the text you wrote, will join it there as a choice in the same box.
+Turn on **Settings → Experimental → AI on the keyboard** to get ✨ at the right of the keyboard's top strip. It opens a prompt box just above the keyboard. The action chip at its top left picks what the AI does: **Create image**, **Read text** (get a code, number or other text from a picture) or **Rewrite** (polish or change the text you typed). While the box is open, each action keeps its own instructions. Switch back to pick up where you left off. The next ✨ opens with the last action you used, or with a saved draft for that field.
 
 Choose the **AI service** once; every action uses it:
 
@@ -199,9 +199,26 @@ Create closes the box, the app's field gets the keyboard back, and the image is 
 
 When an image is ready, a card shows above the strip (if the box is open then, once you close it); tap its thumbnail for a larger preview. If a key or token was refused, the card offers **Edit key** (or **Edit token**) instead of **Try again**. Where the app takes images from keyboards, the card has **Insert**; nothing goes into the app until you tap it. It is also first in your clipboard row and on the system clipboard (unless you copied something else in the meantime), so where an app takes no images from keyboards, long-press its field and choose **Paste**. It expires from the clipboard row like a copied image; turn on **Save to Gallery** to also keep each image in Pictures/Lowkey.
 
-Your own server receives `POST <address>/v1/images/generations` with JSON `prompt`, `n`, `quality` and, if set, `model`, and its answer gives `data[0].b64_json` (or an HTTPS `data[0].url`). With pictures added, the same fields go as `multipart/form-data` to `POST <address>/v1/images/edits`, with the pictures as `image` (one) or `image[]` (several). Improve sends `POST <address>/v1/chat/completions` with a system and a user message and, if set, the text `model`, and reads `choices[0].message.content`.
+Your own server receives `POST <address>/v1/images/generations` with JSON `prompt`, `n`, `quality` and, if set, `model`, and its answer gives `data[0].b64_json` (or an HTTPS `data[0].url`). With pictures added, the same fields go as `multipart/form-data` to `POST <address>/v1/images/edits`, with the pictures as `image` (one) or `image[]` (several). Improve sends `POST <address>/v1/chat/completions` with a system and a user message and, if set, the text `model`, and reads `choices[0].message.content`. Read text and Rewrite use the same endpoint; Read text sends the pictures as `image_url` parts with `data:` URLs.
 
-Only what is in the prompt box when you tap **Create** is sent: your words and the pictures you added, nothing else you type. **Improve** sends only the words (and how many pictures there are), not the pictures. Unsent words come back with the next prompt in the same field, not in another one. The API key and token are encrypted on the phone and never part of a backup. ✨ is hidden in password, private and number fields.
+### Read text from a picture or your screen
+
+Open the field where you want to reply, tap ✨ and choose **Read text**. Tap the picture button if the tray is closed.
+
+- **Screenshot** hides the keyboard and prompt. Lowkey requests permission from Android each time. Approve screen sharing if asked to take one picture of the screen behind Lowkey. Sharing stops before the preview appears. Check the whole picture for private details, then choose **Use screenshot** or **Discard**. Some apps block capture, so part or all of a picture may be blank.
+- **Photos** lets you choose an existing image. You can also add a picture from the clipboard row or recent screenshots.
+
+Leave the instruction blank to extract all the text, ask for a detail such as “just the code”, or try “Draft a short reply accepting the invitation”. Tap **Read** to send the attached pictures and instruction to your chosen AI service. Check the answer, then tap **Insert** to put it at the cursor or **Copy** to copy it. Lowkey leaves sending the message to you.
+
+If text is selected or the app cannot confirm the cursor position, **Insert** copies the answer to protect existing text. Changing pictures clears the result. A new capture stays in memory only for this Read text session. Switching actions or closing the prompt discards it. Lowkey keeps it out of your gallery and clipboard.
+
+Read text uses the same text model as Improve. If you use your own server, its **Text model** must accept pictures.
+
+### Rewrite your text
+
+Type in the app as usual, then tap ✨ and choose **Rewrite** on the action chip. The box shows the text it will change: the words you selected, or else everything in the field. Tap **Rewrite** to fix spelling, grammar and punctuation, or say what you want first, such as "more formal" or "in Dutch"; the chips **Fix mistakes**, **More formal**, **Friendlier** and **Shorter** do that in one tap. The suggestion shows in the box; your text doesn't change yet. Type another instruction (such as "shorter") and tap **Rewrite** again to change the suggestion further, or tap ✕ on it to start over from your own text. **Replace** puts the suggestion in place of your text (or your selection) and closes the box; **Copy** copies it. If the original text has changed, Lowkey leaves it alone and copies the suggestion. For longer messages, select up to 6,000 characters at a time. If an app cannot confirm the current selection, try selecting just the passage you want, then open ✨ again.
+
+Only what is in the prompt box when you tap **Create** is sent: your words and the pictures you added, nothing else you type. **Improve** sends only the words (and how many pictures there are), not the pictures. **Read** sends your words and the pictures you added. **Rewrite** sends your words and the text it shows: your selection, or the field's text. Nothing goes into the app's field until you tap **Insert** or **Replace**. If the original field does not regain focus within five seconds, Lowkey copies the answer to the clipboard. Closing the box saves the active draft for that field. The API key and token are encrypted on the phone and never part of a backup. ✨ is hidden in password, private and number fields.
 
 ## Choose light or dark
 

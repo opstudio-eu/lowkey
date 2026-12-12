@@ -16,6 +16,8 @@
     <string name="key_next">Next</string>
     <string name="key_previous">Prev</string>
     <string name="key_create">Create</string>
+    <string name="key_read">Read</string>
+    <string name="key_rewrite">Rewrite</string>
     <string name="key_add_key">Add key</string>
     <string name="key_add_server">Add server</string>
     <string name="key_fix_server">Fix server</string>

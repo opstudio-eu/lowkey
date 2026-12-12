@@ -8,7 +8,10 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /** A picture added to the prompt: [image] as it will be sent, [thumbnail] for the prompt box. */
-class PromptImage(val id: Long, val image: InputImage, val thumbnail: Bitmap?)
+class PromptImage(val id: Long, val image: InputImage, val thumbnail: Bitmap?, val fromScreen: Boolean = false)
+
+/** A live capture belongs only to the current Read text prompt, never a draft or an image edit. */
+internal fun List<PromptImage>.withoutScreenCaptures() = filterNot { it.fromScreen }
 
 /**
  * Pictures for the prompt, read from the clipboard history, a screenshot or the photo picker and
@@ -43,14 +46,19 @@ object InputImages {
             // No read access (SecurityException), or a file that isn't a picture after all.
             null
         } ?: return null
-        val png = bitmap.hasAlpha()
+        return prepare(bitmap, id, fromScreen = false)
+    }
+
+    /** Captures are already scaled by the virtual display and may still be on screen in the preview. */
+    fun prepare(bitmap: Bitmap, id: Long, fromScreen: Boolean): PromptImage? {
+        val png = fromScreen || bitmap.hasAlpha()
         val bytes = ByteArrayOutputStream().use { out ->
             if (!bitmap.compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) return null
             out.toByteArray()
         }
         val (tw, th) = fit(bitmap.width, bitmap.height, THUMB_SIDE)
         val thumbnail = Bitmap.createScaledBitmap(bitmap, tw, th, true)
-        if (thumbnail !== bitmap) bitmap.recycle()
-        return PromptImage(id, InputImage(bytes, if (png) "image/png" else "image/jpeg"), thumbnail)
+        if (!fromScreen && thumbnail !== bitmap) bitmap.recycle()
+        return PromptImage(id, InputImage(bytes, if (png) "image/png" else "image/jpeg"), thumbnail, fromScreen)
     }
 }

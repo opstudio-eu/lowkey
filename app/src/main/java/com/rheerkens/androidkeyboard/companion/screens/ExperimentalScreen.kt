@@ -70,8 +70,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * Settings › Experimental: features still being tried out. For now, AI on the keyboard (✨),
- * with OpenAI or the user's own OpenAI-compatible server, which creates images; later actions (such
- * as cleaning up text) share the same connection.
+ * with OpenAI or the user's own OpenAI-compatible server: it creates images, reads text from
+ * pictures and rewrites the field's text, all over the same connection.
  */
 @Composable
 fun ExperimentalScreen(modifier: Modifier) {
