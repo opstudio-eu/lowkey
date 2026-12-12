@@ -11,6 +11,7 @@ import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputContentInfo
 import com.rheerkens.androidkeyboard.ai.FieldText
+import com.rheerkens.androidkeyboard.ai.insertionText
 import com.rheerkens.androidkeyboard.keyboard.BackspaceScrub
 import com.rheerkens.androidkeyboard.keyboard.NumberPad
 import com.rheerkens.androidkeyboard.keyboard.ui.EditAction
@@ -221,7 +222,8 @@ class EditorBridge(private val connection: () -> InputConnection?) {
     fun fieldText(lastStart: Int, lastEnd: Int): FieldText? {
         val c = ic ?: return null
         val snapshot = c.getExtractedText(ExtractedTextRequest(), 0)
-        val (a, b) = snapshot?.takeIf { it.selectionStart >= 0 && it.selectionEnd >= 0 }?.let {
+            ?.takeIf { it.selectionStart >= 0 && it.selectionEnd >= 0 }
+        val (a, b) = snapshot?.let {
             val from = minOf(it.selectionStart, it.selectionEnd)
             val to = maxOf(it.selectionStart, it.selectionEnd)
             val text = it.text
@@ -233,11 +235,22 @@ class EditorBridge(private val connection: () -> InputConnection?) {
         val selected = c.getSelectedText(0)
         if ((selected?.length ?: 0) != b - a) return null
         if (a != b) return FieldText.of(null, selected, null, a)
+        // A cached caret may predate a selection. Null selected text alone doesn't rule one out.
+        if (snapshot == null || snapshot.startOffset != 0) return null
         val before = c.getTextBeforeCursor(FieldText.READ_LIMIT, 0) ?: return null
         val after = c.getTextAfterCursor(FieldText.READ_LIMIT, 0) ?: return null
         val field = FieldText.of(before, null, after, a) ?: return null
-        if (snapshot?.text != null && (snapshot.startOffset != 0 || snapshot.text.toString() != field.source)) return null
+        if (snapshot.text != null && snapshot.text.toString() != field.source) return null
         return field
+    }
+
+    /** Read text offers Insert, so it must never commit over highlighted words. */
+    fun insertAtCursor(target: Target, text: String): Boolean {
+        if (!isCurrent(target)) return false
+        target.connection.finishComposingText()
+        val (start, end) = currentSelection() ?: return false
+        if (start != end || hasSelection()) return false
+        return pasteText(target, insertionText(text, textBeforeCursor(1)))
     }
 
     /**

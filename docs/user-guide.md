@@ -172,7 +172,7 @@ Your own server receives `POST <address>/v1/images/generations` with JSON `promp
 
 ### Read text from a picture
 
-Choose **Read text** on the action chip. Add a picture with the picture button (a photo, a copied image or a recent screenshot, as for images), then tap **Read**. Without words, the AI returns all the text in the picture; to get only part of it, say so in the box, such as "just the verification code" or "the IBAN". The text shows in the box with **Insert**, which puts it at the cursor in the app's field and closes the box, and **Copy**. Adding or removing a picture clears the previous answer. To ask for something else, type it and tap **Read** again. With OpenAI it uses the same text model as Improve; with your own server, its **Text model** must take pictures.
+Choose **Read text** on the action chip. Add a picture with the picture button (a photo, a copied image or a recent screenshot, as for images), then tap **Read**. Without words, the AI returns all the text in the picture; to get only part of it, say so in the box, such as "just the verification code" or "the IBAN". The text shows in the box with **Insert**, which puts it at the cursor in the app's field and closes the box, and **Copy**. If text is selected when you return, Insert copies the answer to the clipboard to keep the selection intact. Adding or removing a picture clears the previous answer. To ask for something else, type it and tap **Read** again. With OpenAI it uses the same text model as Improve; with your own server, its **Text model** must take pictures.
 
 ### Rewrite your text
 

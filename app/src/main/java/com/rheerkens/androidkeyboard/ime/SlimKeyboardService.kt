@@ -146,7 +146,6 @@ import com.rheerkens.androidkeyboard.ai.AiComposerLink
 import com.rheerkens.androidkeyboard.ai.AiPromptActivity
 import com.rheerkens.androidkeyboard.ai.aiSetupOf
 import com.rheerkens.androidkeyboard.ai.FieldText
-import com.rheerkens.androidkeyboard.ai.insertionText
 import com.rheerkens.androidkeyboard.ai.replacementText
 
 /**
@@ -306,7 +305,9 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private var pendingTextEdit: PendingTextEdit? = null
 
     /** [field]: what Rewrite rewrote, to replace if the field still holds it; null for Read text, which inserts. */
-    private class PendingTextEdit(val editor: String, val text: String, val field: FieldText?)
+    private class PendingTextEdit(val editor: String, val text: String, val field: FieldText?) {
+        val expiresAt = SystemClock.elapsedRealtime() + TEXT_EDIT_TTL_MS
+    }
     /** The open prompt window reports whether its words are blank ([promptState]); until it does, the keyboard looks. */
     private var promptStateFromWindow = false
     /** The app's field the prompt window was opened from, where its image goes. */
@@ -850,7 +851,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         val same = EditorBridge.keyOf(info) == edit.editor
         if (!same && (info.inputType and InputType.TYPE_MASK_CLASS) == 0) return null
         pendingTextEdit = null
-        if (same) return edit
+        if (same && SystemClock.elapsedRealtime() < edit.expiresAt) return edit
         copyText(edit.text, "The text box changed")
         return null
     }
@@ -867,8 +868,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         markOwnEdit()
         val field = edit.field
         val done = if (field == null) {
-            bridge.finishComposingText()
-            bridge.pasteText(target, insertionText(edit.text, bridge.textBeforeCursor(1)))
+            bridge.insertAtCursor(target, edit.text)
         } else {
             // Only over the very text that was rewritten: the bridge checks it is still there.
             bridge.replaceRange(target, field.start, field.end, field.source, replacementText(edit.text, field.source),

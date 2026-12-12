@@ -470,7 +470,11 @@ private fun RunButton(ai: AiUi, canRun: Boolean, actions: AiComposerActions) {
             ai.improving -> "$button, available after Improve finishes or is stopped"
             setup != null -> "${setup.action}, in the AI settings"
             !canRun && ai.action == AiAction.READ_TEXT -> "$button, available once a picture is added"
-            !canRun && ai.action == AiAction.REWRITE -> "$button, choose up to ${TextApi.MAX_REWRITE_CHARS} characters"
+            !canRun && ai.action == AiAction.REWRITE -> when {
+                ai.field == null -> "$button, couldn't read the text in this app"
+                ai.field.source.isBlank() -> "$button, available once the text box has text"
+                else -> "$button, choose up to ${TextApi.MAX_REWRITE_CHARS} characters"
+            }
             else -> button
         },
         Modifier.height(48.dp).then(if (ready) Modifier else Modifier.semantics { disabled() }),
@@ -619,7 +623,7 @@ private fun FieldTextPanel(field: com.rheerkens.androidkeyboard.ai.FieldText?) {
     if (source.isNullOrBlank() || source.length > TextApi.MAX_REWRITE_CHARS) {
         Text(
             when {
-                field == null -> "Couldn't read the text. Close this, select the words you want, then tap ✨ again"
+                field == null -> "Couldn't read the text in this app. Try selecting a shorter passage"
                 source.isNullOrBlank() -> "The text box is empty. Close this, type something, then tap ✨ again"
                 else -> "Select up to ${TextApi.MAX_REWRITE_CHARS} characters in the app, then tap ✨ again"
             },

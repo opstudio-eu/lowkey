@@ -239,7 +239,7 @@ class AiPromptActivity : ComponentActivity() {
                     override fun onSelectAction(action: AiAction) = selectAction(host, action)
                     override fun onStopText() = stopText()
                     override fun onPreset(instruction: String) {
-                        if (textRunning) return
+                        if (submitted || textRunning) return
                         prompt = TextFieldValue(instruction, TextRange(instruction.length))
                         runText(host)
                     }

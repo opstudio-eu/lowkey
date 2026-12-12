@@ -103,7 +103,6 @@ object TextApi {
                 refused = code == 401)
         }
         val choice = json?.optJSONArray("choices")?.optJSONObject(0)
-        // Never offer a partial rewrite for Replace, including a reply above our own limit.
         if (choice?.opt("finish_reason") == "content_filter") return TextReply.Failed("The AI service filtered the answer")
         val message = choice?.optJSONObject("message")
         val text = when (val content = message?.opt("content")) {
@@ -112,6 +111,7 @@ object TextApi {
             is JSONArray -> (0 until content.length()).mapNotNull { content.optJSONObject(it)?.opt("text") as? String }.joinToString("")
             else -> null
         }
+        // Never offer a partial rewrite for Replace, including a reply above our own limit.
         if (original != null && (choice?.opt("finish_reason") == "length" || (text?.length ?: 0) > MAX_REPLY_CHARS)) {
             return TextReply.Failed("The answer was cut off. Try a shorter text")
         }

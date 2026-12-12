@@ -98,9 +98,26 @@ class EditorReplaceRangeTest {
         editor.withholdSnapshot = true
         editor.withholdSelection = true
         assertEquals(null, bridge(editor).fieldText(14, 23))
+        // A stale caret at the start of the actual selection must not expose both sides.
+        assertEquals(null, bridge(editor).fieldText(14, 14))
         editor.withholdSelection = false
         assertEquals(FieldText("change me", 14, true), bridge(editor).fieldText(23, 14))
         assertEquals(null, bridge(editor).fieldText(14, 22))
+    }
+
+    @Test
+    fun insertRequiresACurrentCaretAndNeverReplacesSelectedText() {
+        val editor = Editor("Code: old", 6, 9)
+        val b = bridge(editor)
+        val target = b.captureTarget()!!
+        assertFalse(b.insertAtCursor(target, "1234"))
+        assertEquals("Code: old", editor.text)
+        editor.selStart = 9
+        editor.withholdSnapshot = true
+        assertFalse(b.insertAtCursor(target, "1234"))
+        editor.withholdSnapshot = false
+        assertTrue(b.insertAtCursor(target, "1234"))
+        assertEquals("Code: old 1234", editor.text)
     }
 
     @Test
