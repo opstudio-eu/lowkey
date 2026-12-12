@@ -61,6 +61,8 @@
     <string name="home_test_field">Zone de test</string>
     <string name="home_finish_setup">Terminer la configuration du clavier</string>
     <string name="home_tour">Apprendre les gestes</string>
+    <string name="tour_did_you_know">Le saviez-vous ?</string>
+    <string name="tour_clip_edit">Maintenez le doigt sur une image du presse-papiers, faites-le glisser vers le haut et relâchez. Vous pouvez encadrer un détail, ajouter du texte ou flouter une zone avant de coller l’image.</string>
     <string name="home_tour_hint">Une visite rapide : déplacer le curseur, sélectionner, effacer et dicter</string>
     <string name="home_languages">Langues et dispositions</string>
     <string name="home_model_ready">Avec %1$s, la dictée fonctionne hors ligne sur votre appareil.</string>

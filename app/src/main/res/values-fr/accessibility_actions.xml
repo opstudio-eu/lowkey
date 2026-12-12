@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clip_copied_image">Image copiée</string>
+    <string name="clip_screenshot">Capture d’écran</string>
     <string name="clip_keyboard_position">Presse-papiers %1$d sur %2$d</string>
     <string name="clip_keyboard_controls">Flèches pour choisir, Entrée pour coller, Échap pour fermer</string>
     <string name="clip_keyboard_empty">Aucun élément du presse-papiers ne peut être collé ici</string>
-    <string name="clip_choose_item">Choisir un élément du presse-papiers</string>
-    <string name="clip_choose_text">Actions pour le texte copié : %1$s</string>
-    <string name="clip_choose_image">Actions pour l’image copiée</string>
-    <string name="clip_choose_screenshot">Actions pour la capture d’écran</string>
     <string name="tools_last_message">Afficher le dernier message</string>
     <string name="tools_hide_last_message">Masquer le dernier message</string>
     <string name="voice_panel_listening">Écoute en cours</string>

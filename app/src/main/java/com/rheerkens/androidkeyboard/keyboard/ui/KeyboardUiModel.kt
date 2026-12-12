@@ -247,6 +247,8 @@ interface KeyboardActions {
     fun loadPreview(entry: ClipEntry): Bitmap?
     /** Open an image clip or screenshot in the editor (slide up from its preview). */
     fun onEditClip(entry: ClipEntry)
+    /** Claim the one-time editing hint for a visible image and return its display time. */
+    fun takeClipEditHint(): Long? = null
     fun onSuggestionLongPress(suggestion: Suggestion)
     fun onAddToDictionary(word: String)
     fun onDismissStripPrompt()

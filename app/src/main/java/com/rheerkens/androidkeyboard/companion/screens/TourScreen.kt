@@ -19,6 +19,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -245,6 +246,27 @@ private fun TourNotice(text: String, action: String, onAction: () -> Unit) {
     }
 }
 
+/** The lesson stays in the tour after the user dismisses it on Home. */
+@Composable
+internal fun ClipEditLesson(modifier: Modifier = Modifier, onDismiss: (() -> Unit)? = null) {
+    val colors = MaterialTheme.colorScheme
+    SlimCard(modifier) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.tour_did_you_know), style = MaterialTheme.typography.titleMedium,
+                    color = colors.primary, modifier = Modifier.semantics { heading() })
+                Text(stringResource(R.string.tour_clip_edit), style = MaterialTheme.typography.bodyMedium,
+                    color = colors.onSurface)
+            }
+            if (onDismiss != null) {
+                IconButton(onClick = onDismiss) {
+                    Icon(SlimIcons.Close, stringResource(R.string.clip_dismiss_hint), tint = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
 /** What else the keyboard does that nothing on it shows. */
 private val moreTips = listOf(
     R.string.tour_tip_1,
@@ -261,6 +283,7 @@ private fun TourEnd(onClose: () -> Unit, onAgain: () -> Unit) {
         stringResource(R.string.tour_end_title), style = MaterialTheme.typography.headlineSmall,
         modifier = Modifier.padding(top = 8.dp).semantics { heading() },
     )
+    ClipEditLesson()
     Text(
         stringResource(R.string.tour_end_intro),
         style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,

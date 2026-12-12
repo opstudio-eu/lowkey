@@ -1,5 +1,7 @@
 <resources>
     <string name="image_edit_title">Edit image</string>
+    <string name="image_original">Original</string>
+    <string name="image_frame">Frame</string>
     <string name="image_save_failed">Couldn’t save the edited image</string>
     <string name="image_edited_clip">Edited image</string>
     <string name="image_copied">Copied. Tap it in the keyboard to paste.</string>

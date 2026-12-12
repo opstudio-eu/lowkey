@@ -443,40 +443,59 @@ public final class KeyboardTouchProbe extends Instrumentation {
         waitLabel("Switch to voice typing");
         tap(bounds(waitLabel("Image editor")));
         // The system clipboard outlives instrumentation; a previous probe can seed a text clip.
-        // Set up the single-image path first, then add a second clip below to test the chooser.
+        // Set up the single-image path first, then also exercise the row with multiple clips.
         tap(bounds(waitLabel("Copy text")));
         tap(bounds(waitLabel("Clear clipboard history")));
         waitLabel("Clipboard history cleared");
         tap(bounds(waitLabel("Clear clip")));
+        runOnMainSync(() -> {
+            com.rheerkens.androidkeyboard.settings.Settings before = TypingProbeConfig.resetClipEditHint();
+            if (savedSettings == null) savedSettings = before;
+        });
         tap(bounds(waitLabel("Copy image")));
-        waitLabel("Paste copied image");
-        tap(bounds(waitLabel("Clipboard actions")));
-        tap(bounds(waitLabel("Show clip preview")));
+        Rect image = bounds(waitLabel("Paste copied image"));
+        String hint = "Hold this image, then slide up to edit it.";
+        waitLabel(hint);
+        if (matchingLabel("Edit clipboard image") != null) throw new AssertionError("Unexpected edit button on thumbnail");
+        if (matchingLabel("Clipboard actions") != null) throw new AssertionError("Unexpected shared clipboard menu");
+        long down = SystemClock.uptimeMillis();
+        touchAt(down, MotionEvent.ACTION_DOWN, image.centerX(), image.centerY());
+        waitLabel("Slide up to edit");
+        if (matchingLabel(hint) != null) throw new AssertionError("Editing hint obscures the preview");
+        touchAt(down, MotionEvent.ACTION_UP, image.centerX(), image.centerY());
         waitLabel("Preview");
-        tap(bounds(waitLabel("Hide clip preview")));
-        waitLabel("Show clip preview");
-        tap(bounds(waitLabel("Close clipboard actions")));
+        tap(bounds(waitLabel("Close clip preview")));
         waitLabel("Paste copied image");
 
         if (!keyboardAction("Show clip preview")) throw new AssertionError("Missing clip preview accessibility action");
         waitLabel("Preview");
-        tap(bounds(waitLabel("Close clipboard actions")));
-        tap(bounds(waitLabel("Clipboard actions")));
-        tap(bounds(waitLabel("Paste this clip")));
+        tap(bounds(waitLabel("Close clip preview")));
+        tap(bounds(waitLabel("Paste copied image")));
         waitLabel("Image received: 24x24; permission requested");
 
         tap(bounds(waitLabel("Plain editor")));
         waitLabel("Copied image. This field doesn't accept images");
+        if (matchingLabel(hint) != null) throw new AssertionError("Editing hint repeated in another field");
         tap(bounds(waitLabel("Copy text")));
-        waitLabel("Clipboard actions");
-        tap(bounds(waitLabel("Clipboard actions")));
-        waitLabel("Choose a clipboard item");
-        tap(bounds(waitLabel("Actions for copied image")));
-        waitLabel("Edit clipboard image");
+        waitLabel("Paste copied text: " + ClipboardFixtureActivity.SAMPLE);
+        if (matchingLabel("Clipboard actions") != null) throw new AssertionError("Unexpected shared clipboard menu");
+        tap(bounds(waitLabel("Copied image. This field doesn't accept images")));
+        waitLabel("Preview");
+        waitLabel("Edit");
         if (nodes().stream().anyMatch(node -> "Paste this clip".contentEquals(String.valueOf(node.getContentDescription())))) {
-            throw new AssertionError("An unsupported target must not offer paste in the actions");
+            throw new AssertionError("An unsupported target must not offer paste in the preview");
         }
-        tap(bounds(waitLabel("Edit clipboard image")));
+        tap(bounds(waitLabel("Close clip preview")));
+        // Return to a field that accepts images to verify the complete edit and attach flow.
+        tap(bounds(waitLabel("Image editor")));
+        Rect editableImage = bounds(waitLabel("Paste copied image"));
+        down = SystemClock.uptimeMillis();
+        touchAt(down, MotionEvent.ACTION_DOWN, editableImage.centerX(), editableImage.centerY());
+        waitLabel("Slide up to edit");
+        int editY = editableImage.top - Math.round(42 * getTargetContext().getResources().getDisplayMetrics().density);
+        touchAt(down, MotionEvent.ACTION_MOVE, editableImage.centerX(), editY);
+        waitLabel("Release to edit");
+        touchAt(down, MotionEvent.ACTION_UP, editableImage.centerX(), editY);
         waitLabel("Edit image");
         tap(bounds(waitLabel("Crop")));
         tap(bounds(waitLabel("Adjust crop with buttons")));
@@ -487,7 +506,11 @@ public final class KeyboardTouchProbe extends Instrumentation {
         AccessibilityNodeInfo reset = waitLabel("Reset crop");
         while (reset != null && !reset.isClickable()) reset = reset.getParent();
         if (reset == null || !reset.isEnabled()) throw new AssertionError("Crop does not reflect button adjustment");
-        result.putString("stream", "probe=clipboard-actions PASS: tap-only preview, paste, choosing multiple clips, edit and adjust crop; accessibility preview; unsupported paste hidden\n");
+        setEditorText("Fixture caption");
+        clickLabel("Attach");
+        waitLabel("Image received: 23x24; permission requested");
+        waitEditorText("Fixture caption");
+        result.putString("stream", "probe=clipboard-actions PASS: one-time hint, direct paste and preview, accessibility preview, slide to edit, cropped image and caption received, no shared menu\n");
         finish(0, result);
     }
 
@@ -512,15 +535,14 @@ public final class KeyboardTouchProbe extends Instrumentation {
         waitEditorText("");
         clickLabel("Close text preview");
         clickLabel("Copy review text");
-        clickLabel("Clipboard actions");
-        clickLabel("Show clip preview");
+        if (!keyboardAction("Show clip preview")) throw new AssertionError("Missing clip preview accessibility action");
         AccessibilityNodeInfo full = waitLabel(ClipboardFixtureActivity.REVIEW_TEXT);
         while (full != null && !full.isScrollable()) full = full.getParent();
         if (full == null || !full.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
             throw new AssertionError("Full history preview must scroll");
         }
         waitEditorText("");
-        clickLabel("Close clipboard actions");
+        clickLabel("Close clip preview");
         clickLabel("Sensitive clip");
         waitLabel("Paste copied text");
         if (descriptionContains("secret fixture") || nodes().stream().anyMatch(n ->
@@ -582,11 +604,25 @@ public final class KeyboardTouchProbe extends Instrumentation {
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
         waitLabel("Switch to voice typing");
         tap(bounds(waitLabel("Copy image")));
-        tap(bounds(waitLabel("Clipboard actions")));
-        AccessibilityNodeInfo picker = matchingLabel("Actions for copied image");
-        if (picker != null) tap(bounds(picker));
-        tap(bounds(waitLabel("Edit clipboard image")));
+        tap(bounds(waitLabel("Copied image. This field doesn't accept images")));
+        tap(bounds(waitLabel("Edit")));
         waitLabel("Edit image");
+        Rect drawingArea = bounds(waitLabel("Image being edited"));
+        clickLabel("Frame");
+        waitLabel("Fill");
+        if (!keyboardAction("Thicker") || !keyboardAction("Thinner")) {
+            throw new AssertionError("Missing line width adjustments on the slider");
+        }
+        clickLabel("Blur");
+        if (!drawingArea.equals(bounds(waitLabel("Image being edited")))) {
+            throw new AssertionError("Switching drawing tools moved the image");
+        }
+        clickLabel("Blur");
+        clickLabel("Original");
+        if (matchingLabel("Image being edited") != null) throw new AssertionError("Original still offers drawing");
+        sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);
+        waitLabel("Image being edited");
+        clickLabel("Pen");
         tap(bounds(waitLabel("Zoom and pan")));
         waitLabel("Zoom: 100%");
         focusByTab(waitLabel("Zoom in"));
@@ -650,7 +686,7 @@ public final class KeyboardTouchProbe extends Instrumentation {
         waitLabel("Switch to voice typing");
         tap(bounds(waitLabel("Plain editor")));
         tap(bounds(waitLabel("Copy text")));
-        waitLabel("Clipboard actions");
+        waitLabel("Paste copied text: " + ClipboardFixtureActivity.SAMPLE);
         tap(bounds(waitLabel("Clear clipboard history")));
         waitLabel("Clipboard history cleared");
         tap(bounds(waitLabel("Restart same editor")));

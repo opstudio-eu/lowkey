@@ -55,6 +55,7 @@ fun RowScope.SuggestionStrip(
     session: Int,
     actions: KeyboardActions,
     undoClear: Boolean = false,
+    allowClipHint: Boolean = true,
     onReviewText: (() -> Unit)? = null,
 ) {
     val c = LocalKeyboardColors.current
@@ -69,7 +70,8 @@ fun RowScope.SuggestionStrip(
                     }
                 }
                 ClipHistoryRow(clips, session, actions, Modifier.weight(1f).fillMaxHeight(),
-                    chipHeight = (LocalKeyboardTextMetrics.current.stripControls - 10).dp)
+                    chipHeight = (LocalKeyboardTextMetrics.current.stripControls - 10).dp,
+                    allowHint = allowClipHint && sensitive == null)
                 StripIconButton(SlimIcons.Trash, stringResource(R.string.ime_clipboard_clear), onTap = actions::onClearClipHistory)
             }
             strip.note != null -> Text(

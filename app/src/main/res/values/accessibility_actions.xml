@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="clip_choose_item">Choose a clipboard item</string>
-    <string name="clip_choose_text">Actions for copied text: %1$s</string>
-    <string name="clip_choose_image">Actions for copied image</string>
-    <string name="clip_choose_screenshot">Actions for screenshot</string>
+    <string name="clip_copied_image">Copied image</string>
+    <string name="clip_screenshot">Screenshot</string>
     <string name="clip_keyboard_position">Clipboard %1$d of %2$d</string>
     <string name="clip_keyboard_controls">Arrows to choose, Enter to paste, Esc to close</string>
     <string name="clip_keyboard_empty">No clipboard items can be pasted here</string>

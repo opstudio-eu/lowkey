@@ -189,6 +189,11 @@ fun HomeScreen(
                             HomeShortcut(SlimIcons.Move, stringResource(R.string.home_tour), stringResource(R.string.home_tour_hint)) {
                                 navigate(Destination.TOUR)
                             }
+                            if (!settings.clipLessonDismissed) {
+                                ClipEditLesson(Modifier.padding(bottom = 16.dp), onDismiss = {
+                                    AppGraph.settings.update { it.copy(clipLessonDismissed = true) }
+                                })
+                            }
                         }
                         HorizontalDivider(color = colors.outlineVariant)
                         HomeShortcut(SlimIcons.Globe, stringResource(R.string.home_languages), AppGraph.currentKeyboard(settings).fullLabel) {

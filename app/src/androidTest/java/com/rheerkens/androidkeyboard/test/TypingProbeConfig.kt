@@ -33,6 +33,12 @@ object TypingProbeConfig {
 
     @JvmStatic fun restore(before: Settings) { AppGraph.settings.update { before } }
 
+    @JvmStatic fun resetClipEditHint(): Settings {
+        val before = AppGraph.settings.current
+        AppGraph.settings.update { it.copy(clipEditHintSeen = false) }
+        return before
+    }
+
     /** English (US) first and Dutch also on, for mixed-language typing. Dutch must be downloaded. */
     @JvmStatic fun configureEnglishAndDutch(): Settings {
         val before = AppGraph.settings.current

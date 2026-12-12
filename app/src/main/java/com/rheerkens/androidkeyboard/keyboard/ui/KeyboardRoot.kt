@@ -192,6 +192,7 @@ internal fun KeyboardContent(
                                 RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
                             } else SuggestionStrip(strip, state.clipHistory, state.inputSession, actions,
                                 undoClear = state.fan.undoClear,
+                                allowClipHint = !state.toolsOpen && !state.emojiOpen && state.ai.ready == null && state.ai.failure == null,
                                 onReviewText = if (reviewTexts.isEmpty()) null else ({
                                     languageMenu.close()
                                     reviewing = true
@@ -299,7 +300,8 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
                         })
             } else {
                 ClipHistoryRow(state.clipHistory, state.inputSession, actions,
-                    Modifier.weight(1f).height(barHeight.dp), chipHeight = (barHeight - 12).dp)
+                    Modifier.weight(1f).height(barHeight.dp), chipHeight = (barHeight - 12).dp,
+                    allowHint = !showHint)
             }
             BackspaceKey(actions, Modifier.padding(end = 6.dp).size(width = 56.dp, height = 48.dp),
                 sliderInPopup = true, fan = state.fan)

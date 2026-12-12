@@ -61,6 +61,8 @@
     <string name="home_test_field">Test field</string>
     <string name="home_finish_setup">Finish keyboard setup</string>
     <string name="home_tour">Learn the gestures</string>
+    <string name="tour_did_you_know">Did you know?</string>
+    <string name="tour_clip_edit">Hold an image in the clipboard, slide up and release. You can draw a box, add text or blur part of the image before pasting it.</string>
     <string name="home_tour_hint">A short tour: move the cursor, select, delete words, dictate</string>
     <string name="home_languages">Languages &amp; layouts</string>
     <string name="home_model_ready">Using %1$s. Dictation works offline on your phone.</string>

@@ -61,6 +61,8 @@
     <string name="home_test_field">Testveld</string>
     <string name="home_finish_setup">Toetsenbord instellen</string>
     <string name="home_tour">Leer de gebaren</string>
+    <string name="tour_did_you_know">Wist je dat?</string>
+    <string name="tour_clip_edit">Houd een afbeelding op het klembord ingedrukt, sleep omhoog en laat los. Zo kun je vóór het plakken een kader tekenen, tekst toevoegen of iets vervagen.</string>
     <string name="home_tour_hint">Een korte rondleiding: bewegen, selecteren, wissen en dicteren</string>
     <string name="home_languages">Talen en indelingen</string>
     <string name="home_model_ready">Met %1$s kun je offline dicteren op je toestel.</string>

@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="clip_copied_image">Gekopieerde afbeelding</string>
+    <string name="clip_screenshot">Schermafbeelding</string>
     <string name="clip_keyboard_position">Klembord %1$d van %2$d</string>
     <string name="clip_keyboard_controls">Pijlen om te kiezen, Enter om te plakken, Esc om te sluiten</string>
     <string name="clip_keyboard_empty">Hier kan niets uit het klembord worden geplakt</string>
-    <string name="clip_choose_item">Kies een klemborditem</string>
-    <string name="clip_choose_text">Acties voor gekopieerde tekst: %1$s</string>
-    <string name="clip_choose_image">Acties voor gekopieerde afbeelding</string>
-    <string name="clip_choose_screenshot">Acties voor schermafbeelding</string>
     <string name="tools_last_message">Laatste melding tonen</string>
     <string name="tools_hide_last_message">Laatste melding verbergen</string>
     <string name="voice_panel_listening">Aan het luisteren</string>

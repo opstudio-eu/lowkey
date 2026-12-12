@@ -11,13 +11,14 @@ import android.view.KeyEvent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.rheerkens.androidkeyboard.R
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,7 +35,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,17 +42,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -73,7 +77,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -81,10 +84,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -102,6 +104,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rheerkens.androidkeyboard.AppGraph
 import com.rheerkens.androidkeyboard.clipboard.ClipboardHistory
+import com.rheerkens.androidkeyboard.companion.theme.Brand
 import com.rheerkens.androidkeyboard.companion.theme.SlimTheme
 import com.rheerkens.androidkeyboard.companion.theme.applyThemeToWindow
 import com.rheerkens.androidkeyboard.companion.theme.isDarkTheme
@@ -139,7 +142,7 @@ class ImageEditorActivity : ComponentActivity() {
         setContent {
             val settings by AppGraph.settings.settings.collectAsStateWithLifecycle()
             val dark = isDarkTheme(settings.theme)
-            LaunchedEffect(dark) { applyThemeToWindow(dark) }
+            LaunchedEffect(dark) { applyThemeToWindow(dark, brandSurround = true, navigationOnSurface = true) }
             SlimTheme(settings.theme) {
                 ImageEditor(uri, keys, onCancel = ::finishAndRemoveTask, onAttach = ::onAttach)
             }
@@ -200,19 +203,6 @@ private class EditorKeys {
 
 /** Everything undo restores: the marks and the crop. */
 private data class EditState(val marks: List<Mark>, val crop: Rect)
-
-/** Editor tools; shapes show as icon chips. Rectangle sits next to Pen: it's the main way to mark a section. */
-private enum class Tool(@StringRes val label: Int, val shape: ShapeKind? = null, val icon: ImageVector? = null) {
-    CROP(R.string.image_crop),
-    PEN(R.string.image_pen, icon = SlimIcons.Pencil),
-    RECTANGLE(R.string.image_rectangle, ShapeKind.RECTANGLE, SlimIcons.Rectangle),
-    OVAL(R.string.image_circle, ShapeKind.OVAL, SlimIcons.Oval),
-    ARROW(R.string.image_arrow, ShapeKind.ARROW, SlimIcons.Arrow),
-    LINE(R.string.image_line, ShapeKind.LINE, SlimIcons.Line),
-    HIGHLIGHT(R.string.image_highlight),
-    ERASER(R.string.image_eraser, icon = SlimIcons.Eraser),
-    TEXT(R.string.image_text),
-}
 
 private val PALETTE = listOf(0xFFE53935, 0xFFFDD835, 0xFF1E88E5, 0xFF43A047, 0xFF000000, 0xFFFFFFFF).map { it.toInt() }
 private val PALETTE_LABELS = listOf(R.string.image_color_red, R.string.image_color_yellow, R.string.image_color_blue,
@@ -348,12 +338,12 @@ private class BlurPreview(private val source: Bitmap, private val scope: kotlinx
 }
 
 /** Image-to-view mapping: the shown part of the image, scaled to fit and centered. */
-private class Fit(val scale: Float, val dx: Float, val dy: Float) {
+internal class Fit(val scale: Float, val dx: Float, val dy: Float) {
     fun toImage(p: Offset) = Offset((p.x - dx) / scale, (p.y - dy) / scale)
     fun toView(x: Float, y: Float) = Offset(x * scale + dx, y * scale + dy)
 }
 
-private fun fitOf(view: Size, shown: Rect, inset: Float): Fit {
+internal fun fitOf(view: Size, shown: Rect, inset: Float): Fit {
     val w = (view.width - 2 * inset).coerceAtLeast(1f)
     val h = (view.height - 2 * inset).coerceAtLeast(1f)
     val s = min(w / shown.width, h / shown.height)
@@ -410,7 +400,9 @@ private fun ImageEditor(uri: Uri, keys: EditorKeys, onCancel: () -> Unit, onAtta
             ?.let { Result.success(it) } ?: Result.failure(IOException("unreadable"))
     }
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+            .navigationBarsPadding().imePadding()) {
+            Box(Modifier.fillMaxWidth().background(Brand.Deep).statusBarsPadding())
             val bitmap = image?.getOrNull()
             when {
                 image == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -469,7 +461,10 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     val editorSettings by AppGraph.settings.settings.collectAsStateWithLifecycle()
     val loupeCorners by rememberUpdatedState(editorSettings.loupeCorners.corners)
     val loupeTool by rememberUpdatedState(tool != Tool.TEXT)
-    val inset = with(density) { 16.dp.toPx() }
+    // Keep room for the 9 dp corner handles only when the crop tool is open.
+    val inset = with(density) { (if (tool == Tool.CROP) CropInset else ImageInset).toPx() }
+    var original by remember { mutableStateOf(false) }
+    BackHandler(enabled = original) { original = false }
     val shown = if (tool == Tool.CROP) full else crop
     /**
      * Two-finger zoom; back to the whole image whenever what is shown changes. One state for the
@@ -488,6 +483,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     val history = remember(bitmap) { EditHistory<EditState>() }
     fun snapshot() = EditState(marks.toList(), crop)
     fun restore(state: EditState) {
+        original = false
         selected = null
         shapeEdit = null
         marks.clear()
@@ -496,6 +492,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     }
     /** Every undoable change goes through here. */
     fun change(block: () -> Unit) {
+        original = false
         history.record(snapshot())
         block()
     }
@@ -510,10 +507,10 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
      * Line width for new marks. With the blur swatch, lines are drawn wide, so one drag covers a
      * line of text; a filled shape keeps its normal edge, so it covers just the dragged box.
      */
-    fun lineWidth(filledShape: Boolean = false) = when {
-        color == BLUR && !filledShape -> sizes.blurBrush(strokeLevel)
-        tool == Tool.HIGHLIGHT -> sizes.highlighter(strokeLevel)
-        else -> sizes.stroke(strokeLevel)
+    fun lineWidth(filledShape: Boolean = false, level: Int = strokeLevel) = when {
+        color == BLUR && !filledShape -> sizes.blurBrush(level)
+        tool == Tool.HIGHLIGHT -> sizes.highlighter(level)
+        else -> sizes.stroke(level)
     }
     val filledShape = fill && tool.shape?.fillable == true
 
@@ -550,29 +547,27 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         Mark.Stroke(points, color, lineWidth(), if (tool == Tool.HIGHLIGHT && color != BLUR) 110 else 255)
 
     val imageDescription = stringResource(R.string.image_canvas)
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = onCancel) { Icon(SlimIcons.Close, stringResource(R.string.ui_cancel)) }
-        Text(stringResource(R.string.image_edit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        IconButton(onClick = { adjustView = true }) { Icon(SlimIcons.Search, stringResource(R.string.image_view_adjust)) }
-        // Read the marks and crop so the buttons update with every change.
-        marks.size; crop
-        IconButton(enabled = history.canUndo, onClick = ::undo) { Icon(SlimIcons.Undo, stringResource(R.string.image_undo)) }
-        IconButton(enabled = history.canRedo, onClick = ::redo) { Icon(SlimIcons.Redo, stringResource(R.string.image_redo)) }
-    }
+    // Read the marks and crop so the buttons update with every change.
+    marks.size; crop
+    EditorHeader(
+        onCancel, history.canUndo, ::undo, history.canRedo, ::redo,
+        onZoom = { original = false; adjustView = true },
+        original = original, onCompare = { original = !original },
+    )
 
     Box(
         Modifier
             .weight(1f)
             .fillMaxWidth()
-            // A zoomed image must not paint over the top bar or the caption below.
-            .clipToBounds()
-            .background(Color(0xFF101418))
+            .background(Brand.Deep)
+            .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .background(editorSurface())
             .onSizeChanged { canvasSize = it },
     ) {
         Canvas(
             Modifier
                 .fillMaxSize()
-                .semantics { contentDescription = imageDescription }
+                .semantics { if (!original) contentDescription = imageDescription }
                 // Watch the finger without consuming anything, so the loupe follows every tool's gesture.
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
@@ -869,9 +864,20 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                 )
             }
         }
+        if (original) {
+            // Cover the drawing surface, including its touch handlers, without changing the zoom or crop.
+            Box(Modifier.fillMaxSize().background(editorSurface())
+                .clickable(onClickLabel = stringResource(R.string.ui_edit)) { original = false }) {
+                Image(remember(bitmap) { bitmap.asImageBitmap() }, null, Modifier.fillMaxSize().padding(ImageInset))
+                Text(stringResource(R.string.image_original),
+                    Modifier.align(Alignment.TopEnd).padding(12.dp).background(Brand.Dark.copy(alpha = .92f), CircleShape)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    color = Brand.Paper, style = MaterialTheme.typography.labelMedium)
+            }
+        }
         // Until the first move or resize, a selected shape says how; on the canvas, so it's never
         // scrolled away with the tools. It takes no touches.
-        val chosen = selected?.takeIf { tool.shape != null }?.let { marks.getOrNull(it) as? Mark.Shape }
+        val chosen = selected?.takeIf { !original && tool.shape != null }?.let { marks.getOrNull(it) as? Mark.Shape }
         if (!shapeHintSeen && chosen != null && shapeEdit == null && shapeDraft == null && touch == null) {
             Text(
                 if (chosen.kind.fillable) stringResource(R.string.image_shape_closed_hint)
@@ -938,110 +944,80 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         }
     }
 
-    Row(
-        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TextButton(onClick = { adjustAnnotations = true }) { Text(stringResource(R.string.image_annotations)) }
-        Tool.entries.forEach { t ->
-            FilterChip(
-                selected = tool == t,
-                onClick = {
-                    tool = t
-                    selected = null
-                },
-                label = {
-                    val label = stringResource(t.label)
-                    if (t.icon != null) Icon(t.icon, label, Modifier.size(20.dp)) else Text(label)
-                },
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        if (tool == Tool.TEXT) {
-            Text(
-                stringResource(R.string.image_note_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val styled = selected?.takeIf { tool.shape != null }?.let { marks.getOrNull(it) as? Mark.Shape }
+    fun restyle(update: (Mark.Shape) -> Mark.Shape) {
+        val i = selected ?: return
+        val s = marks.getOrNull(i) as? Mark.Shape ?: return
+        val next = update(s)
+        if (next != s) change { marks[i] = next }
+    }
+    fun pickColor(c: Int) {
+        original = false
+        color = c
+        if (c != BLUR) solidColor = c
+        if (styled != null) restyle {
+            it.copy(color = c, width = shapeWidth(levelOf(it), c, it.filled && it.kind.fillable))
         }
     }
-    // One row of options under the tools, always [OPTION_ROW] tall so the image never jumps.
     val isText = tool == Tool.TEXT
-    val level = if (isText) textLevel else strokeLevel
-    fun setLevel(v: Int) {
-        val clamped = v.coerceIn(1, MarkScale.MAX_LEVEL)
-        if (isText) textLevel = clamped else strokeLevel = clamped
-    }
-    val optionRow = Modifier.fillMaxWidth().height(OPTION_ROW).padding(start = 16.dp, end = 12.dp)
+    val canBlur = !isText && tool != Tool.CROP && tool != Tool.ERASER
+    val picked = if (isText) solidColor else styled?.color ?: color
+    val blur = canBlur && picked == BLUR
+    EditorTools(tool,
+        select = {
+            original = false
+            tool = it
+            selected = null
+        },
+        blur = blur,
+        toggleBlur = {
+            if (!canBlur) tool = Tool.PEN
+            pickColor(if (blur) solidColor else BLUR)
+        },
+    )
+    val options = Modifier.fillMaxWidth().heightIn(min = 48.dp)
     when (tool) {
-        // Reset belongs to the crop tool, within reach without scrolling past unrelated tools.
-        Tool.CROP -> androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            TextButton(onClick = { adjustCrop = true }) { Text(stringResource(R.string.crop_adjust_buttons)) }
+        Tool.CROP -> Row(options.horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = { original = false; adjustCrop = true }) { Text(stringResource(R.string.crop_adjust_buttons)) }
             TextButton(enabled = crop != full, onClick = { change { crop = full } }) {
                 Text(stringResource(R.string.image_crop_reset))
             }
         }
-        // The eraser has no colour or thickness; its hint takes the same space.
-        Tool.ERASER -> Row(optionRow, verticalAlignment = Alignment.CenterVertically) {
-            Hint(stringResource(R.string.image_eraser_hint))
+        Tool.ERASER -> Row(options.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.image_eraser_hint), style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // Colors and blur, the fill switch for rectangles and circles, then one compact size
-        // stepper: line thickness (wider with blur), or note size in Text mode, in pixels on the
-        // image. All apply to new marks.
-        // With a shape selected, they show and change that shape (undoably), and new shapes follow.
-        else -> Row(optionRow, verticalAlignment = Alignment.CenterVertically) {
-            val styled = selected?.takeIf { tool.shape != null }?.let { marks.getOrNull(it) as? Mark.Shape }
-            fun restyle(update: (Mark.Shape) -> Mark.Shape) {
-                val i = selected ?: return
-                val s = marks.getOrNull(i) as? Mark.Shape ?: return
-                val next = update(s)
-                if (next != s) change { marks[i] = next }
-            }
-            fun Mark.Shape.inColor(c: Int) = copy(color = c, width = shapeWidth(levelOf(this), c, filled && kind.fillable))
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                val picked = if (isText) solidColor else styled?.color ?: color
+        else -> Row(options.padding(start = 8.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1.7f), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceEvenly) {
                 PALETTE.forEachIndexed { index, c ->
-                    Swatch(c, c == picked, stringResource(PALETTE_LABELS[index])) {
-                        color = c
-                        solidColor = c
-                        if (styled != null) restyle { it.inColor(c) }
-                    }
-                }
-                // Notes can't blur.
-                if (!isText) Swatch(BLUR, picked == BLUR, stringResource(R.string.image_blur)) {
-                    color = BLUR
-                    if (styled != null) restyle { it.inColor(BLUR) }
+                    Swatch(c, c == picked, stringResource(PALETTE_LABELS[index]), Modifier.weight(1f)) { pickColor(c) }
                 }
             }
-            Spacer(Modifier.weight(1f))
             if ((styled?.kind ?: tool.shape)?.fillable == true) {
                 FillSwitch(styled?.filled ?: fill) { on ->
+                    original = false
                     fill = on
                     if (styled != null) restyle { it.copy(filled = on, width = shapeWidth(levelOf(it), it.color, on)) }
                 }
-                Spacer(Modifier.width(8.dp))
             }
             if (styled != null) {
-                // Steps to the next width that differs: on a small image, low levels share a width.
-                val shownLevel = levelOf(styled)
-                SizeStepper(shownLevel, styled.width.roundToInt(), isText = false) { v ->
-                    val filled = styled.filled && styled.kind.fillable
-                    fun at(l: Int) = shapeWidth(l, styled.color, filled)
-                    val next = if (v > shownLevel) (1..MarkScale.MAX_LEVEL).firstOrNull { at(it) > styled.width + 0.01f }
-                        else (MarkScale.MAX_LEVEL downTo 1).firstOrNull { at(it) < styled.width - 0.01f }
-                    if (next != null) {
-                        setLevel(next)
-                        restyle { it.copy(width = at(next)) }
-                    }
+                fun widthAt(level: Int) = shapeWidth(level, styled.color, styled.filled && styled.kind.fillable)
+                MarkSize(levelOf(styled), false, ::widthAt) { next ->
+                    strokeLevel = next
+                    restyle { it.copy(width = widthAt(next)) }
                 }
             } else {
-                val px = (if (isText) sizes.text(level) else lineWidth(filledShape)).roundToInt()
-                SizeStepper(level, px, isText, ::setLevel)
+                MarkSize(if (isText) textLevel else strokeLevel, isText,
+                    pixels = { if (isText) sizes.text(it) else lineWidth(filledShape, it) },
+                ) {
+                    original = false
+                    if (isText) textLevel = it else strokeLevel = it
+                }
             }
         }
     }
-    if (tool != Tool.CROP) Spacer(Modifier.height(10.dp))
     if (adjustCrop) CropAdjustmentDialog(crop, full, onClose = { adjustCrop = false }) { next ->
         if (next != crop) change { crop = next }
         adjustCrop = false
@@ -1081,34 +1057,22 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         )
     }
 
-    // Caption: sent as text with the image, like a chat app's image send screen.
-    Row(
-        Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    EditorCaption(
+        caption, { caption = it },
+        onAnnotations = { original = false; adjustAnnotations = true },
+        saving = saving,
     ) {
-        OutlinedTextField(
-            caption, { caption = it }, Modifier.weight(1f),
-            label = { Text(stringResource(R.string.image_caption)) },
-            maxLines = 4,
-        )
-        Spacer(Modifier.width(10.dp))
-        Button(
-            enabled = !saving,
-            onClick = {
-                saving = true
-                scope.launch {
-                    val saved = withContext(Dispatchers.Default) {
-                        val edited = renderEdit(bitmap, marks.toList(), RectF(crop.left, crop.top, crop.right, crop.bottom))
-                        ImageEditorActivity.save(context, edited)
-                    }
-                    saving = false
-                    onAttach(saved, caption.trim())
-                }
-            },
-        ) {
-            Icon(SlimIcons.Send, null, Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.image_attach))
+        saving = true
+        val state = snapshot()
+        val message = caption.trim()
+        scope.launch {
+            val saved = withContext(Dispatchers.Default) {
+                val area = state.crop
+                val edited = renderEdit(bitmap, state.marks, RectF(area.left, area.top, area.right, area.bottom))
+                ImageEditorActivity.save(context, edited)
+            }
+            saving = false
+            onAttach(saved, message)
         }
     }
 
@@ -1131,7 +1095,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                 TextButton(enabled = text.isNotBlank(), onClick = {
                     val index = draft.index
                     change {
-                        if (existing != null && index != null) {
+                        if (existing != null) {
                             marks[index] = existing.copy(text = text.trim())
                         } else {
                             marks += Mark.Label(draft.at.x, draft.at.y, text.trim(), solidColor, sizes.text(textLevel), sizes.labelWidth)
@@ -1144,7 +1108,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                 Row {
                     if (existing != null) {
                         TextButton(onClick = {
-                            draft.index?.let { i -> change { marks.removeAt(i) } }
+                            change { marks.removeAt(draft.index) }
                             close()
                         }) { Text(stringResource(R.string.ui_delete)) }
                     }
@@ -1302,31 +1266,23 @@ private fun drawLoupe(
     }
 }
 
-private val OPTION_ROW = 32.dp
-
 @Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-}
-
-/** A round swatch of [color], or the frosted blur swatch for [BLUR]. */
-@Composable
-private fun Swatch(color: Int, selected: Boolean, name: String, onClick: () -> Unit) {
+private fun Swatch(color: Int, selected: Boolean, name: String, modifier: Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
     Box(
-        Modifier
-            .size(28.dp)
-            .border(if (selected) 3.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Gray, CircleShape)
-            .padding(4.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
+        modifier.height(44.dp).clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = name; this.selected = selected },
+        contentAlignment = Alignment.Center,
     ) {
-        Canvas(Modifier.fillMaxSize()) { if (color == BLUR) drawBlurSwatch() else drawRect(Color(color)) }
+        Box(Modifier.size(26.dp)
+            .then(if (selected) Modifier.border(2.dp, colors.primary, CircleShape) else Modifier)
+            .padding(4.dp).background(Color(color), CircleShape)
+            .border(1.dp, colors.outline.copy(alpha = .4f), CircleShape))
     }
 }
 
 /** Soft overlapping blobs on grey, like a frosted pane: reads as "blurred" at swatch size. */
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBlurSwatch() {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawBlurSwatch() {
     drawRect(Color(0xFFB8C2CC))
     val r = size.minDimension
     for ((at, tint) in listOf(
@@ -1356,39 +1312,5 @@ private fun FillSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
         val r = size.minDimension / 2
         drawCircle(tint, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
         if (dot > 0f) drawCircle(tint, (r - 3.5.dp.toPx()) * dot)
-    }
-}
-
-@Composable
-private fun SizeStepper(level: Int, px: Int, isText: Boolean, setLevel: (Int) -> Unit) {
-    val sizeDescription = stringResource(if (isText) R.string.image_text_size else R.string.image_thickness, px)
-    SizeStep(SlimIcons.Minus, if (isText) stringResource(R.string.image_text_smaller) else stringResource(R.string.image_thinner), enabled = level > 1) { setLevel(level - 1) }
-    Text(
-        "$px px",
-        style = MaterialTheme.typography.labelMedium,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-        modifier = Modifier.width(44.dp).semantics {
-            contentDescription = sizeDescription
-        },
-    )
-    SizeStep(SlimIcons.Plus, if (isText) stringResource(R.string.image_text_larger) else stringResource(R.string.image_thicker), enabled = level < MarkScale.MAX_LEVEL) { setLevel(level + 1) }
-}
-
-/** A small round − or + button for the size stepper. */
-@Composable
-private fun SizeStep(icon: ImageVector, description: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .size(28.dp)
-            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 1f else 0.3f), CircleShape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            icon, null, Modifier.size(14.dp),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else 0.3f),
-        )
     }
 }

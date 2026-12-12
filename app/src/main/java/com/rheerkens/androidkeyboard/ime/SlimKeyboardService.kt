@@ -1595,6 +1595,13 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         is ClipEntry.Screenshot -> loadThumbnail(contentResolver, entry.mediaUri, PREVIEW_PX)
     }
 
+    override fun takeClipEditHint(): Long? {
+        if (settings.current.clipEditHintSeen || !inputViewActive || !isInputViewShown ||
+            bridge.isSensitiveField || inAiPrompt.value) return null
+        settings.update { it.copy(clipEditHintSeen = true) }
+        return keyboardTimeout(7_000)
+    }
+
     override fun onEditClip(entry: ClipEntry) {
         if (!inputViewActive || bridge.isSensitiveField || clipChips.value.none { it.entry == entry }) return
         val uri = when (entry) {

@@ -1,5 +1,7 @@
 <resources>
     <string name="image_edit_title">Afbeelding bewerken</string>
+    <string name="image_original">Origineel</string>
+    <string name="image_frame">Kader</string>
     <string name="image_save_failed">Kan de bewerkte afbeelding niet opslaan</string>
     <string name="image_edited_clip">Bewerkte afbeelding</string>
     <string name="image_copied">Gekopieerd. Tik erop in het toetsenbord om te plakken.</string>

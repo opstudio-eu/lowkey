@@ -117,6 +117,8 @@ class SettingsStore(context: Context) {
             minimizedWithoutPhysicalKeyboard = prefs.getBoolean(K_MINIMIZED_TOUCH, d.minimizedWithoutPhysicalKeyboard),
             compactExpandHintSeen = prefs.getBoolean("compact_expand_hint_seen", d.compactExpandHintSeen),
             setupSkipped = prefs.getBoolean("setup_skipped", d.setupSkipped),
+            clipEditHintSeen = prefs.getBoolean("clip_edit_hint_seen", d.clipEditHintSeen),
+            clipLessonDismissed = prefs.getBoolean("clip_lesson_dismissed", d.clipLessonDismissed),
             tourSeen = prefs.getBoolean("gesture_tour_seen", d.tourSeen),
         )
     }
@@ -172,6 +174,8 @@ class SettingsStore(context: Context) {
         putBoolean(K_MINIMIZED_TOUCH, s.minimizedWithoutPhysicalKeyboard)
         putBoolean("compact_expand_hint_seen", s.compactExpandHintSeen)
         putBoolean("setup_skipped", s.setupSkipped)
+        putBoolean("clip_edit_hint_seen", s.clipEditHintSeen)
+        putBoolean("clip_lesson_dismissed", s.clipLessonDismissed)
         putBoolean("gesture_tour_seen", s.tourSeen)
     }
 

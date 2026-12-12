@@ -2,24 +2,15 @@ package com.rheerkens.androidkeyboard.keyboard.ui
 
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
-import android.content.res.ColorStateList
 import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.RippleDrawable
-import android.view.View
-import android.view.accessibility.AccessibilityManager
-import android.view.accessibility.AccessibilityNodeInfo
-import android.widget.ImageButton
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
@@ -35,30 +26,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -70,95 +62,82 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /**
  * Recent clips and screenshots, newest first, scrolling sideways. Used by the minimized bar and by
- * the full keyboard's strip while no word is being typed. Tap to paste, hold to preview, or use
- * the shared actions button, then choose a clip, to avoid holding or sliding.
+ * the full keyboard's strip while no word is being typed. Tap a clip to paste or hold to preview it.
  */
 @Composable
-fun ClipHistoryRow(clips: List<ClipChip>, session: Int, actions: KeyboardActions, modifier: Modifier, chipHeight: Dp) {
+fun ClipHistoryRow(
+    clips: List<ClipChip>, session: Int, actions: KeyboardActions, modifier: Modifier, chipHeight: Dp,
+    allowHint: Boolean,
+) {
     val listState = rememberLazyListState()
     // A lazy list keeps its first visible item in place when items are inserted before it, which
     // would push a new clip off-screen to the left. Show the newest item whenever one arrives and
     // each time the keyboard opens.
     val newest = clips.firstOrNull()?.entry?.key
-    var panel by remember(session) { mutableStateOf<ClipPanel?>(null) }
-    var choosing by remember(session) { mutableStateOf(false) }
-    var chooseFocusKey by remember(session) { mutableStateOf<String?>(null) }
-    val opener = remember { ClipButtonFocus() }
-    val first = remember { FocusRequester() }
-    var restoreFocus by remember(session) { mutableStateOf(false) }
-    fun close() { choosing = false; panel = null; restoreFocus = true }
-    fun select(entry: ClipEntry, preview: Boolean = false) {
-        choosing = false
-        panel = ClipPanel(entry.key, preview)
-    }
-    val selected = panel?.let { current -> clips.firstOrNull { it.entry.key == current.key } }
-    val active = choosing || selected != null
-    val chooserTitle = stringResource(R.string.clip_choose_item)
+    var previewKey by remember(session) { mutableStateOf<String?>(null) }
+    val preview = clips.firstOrNull { it.entry.key == previewKey }?.entry
     LaunchedEffect(newest, session) {
-        if (clips.isNotEmpty() && !active) listState.scrollToItem(0)
+        if (clips.isNotEmpty() && preview == null) listState.scrollToItem(0)
     }
-    LaunchedEffect(panel, selected?.entry?.key, restoreFocus) {
-        if (panel != null && selected == null) close()
-        else if (restoreFocus && !active && clips.isNotEmpty()) {
-            opener.request()
-            restoreFocus = false
-        } else if (restoreFocus && clips.isEmpty()) restoreFocus = false
+    LaunchedEffect(previewKey, preview) {
+        if (preview == null) previewKey = null
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        if (clips.isNotEmpty()) ClipActionButton(
-            if (active) SlimIcons.Close else SlimIcons.More,
-            stringResource(if (active) R.string.clip_close_actions else R.string.clip_actions),
-            focus = opener,
-            onFeedback = actions::onKeyDown,
-        ) {
-            if (active) close()
-            else if (clips.size == 1) select(clips.first().entry)
-            else {
-                chooseFocusKey = clips.getOrNull(listState.firstVisibleItemIndex)?.entry?.key
-                choosing = true
+    // LazyRow can precompose off-screen items. Only teach the gesture over a visible thumbnail.
+    val visibleImage by remember(clips, listState) {
+        derivedStateOf {
+            val layout = listState.layoutInfo
+            layout.visibleItemsInfo.firstNotNullOfOrNull { item ->
+                val entry = clips.getOrNull(item.index)?.entry
+                if (entry != null && entry.key == item.key && entry !is ClipEntry.Text &&
+                    item.offset >= layout.viewportStartOffset && item.offset + item.size <= layout.viewportEndOffset
+                ) entry.key else null
             }
         }
-        if (selected != null) {
-            val showingPreview = panel?.preview == true
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                ClipActionRow(selected, actions, showingPreview,
-                    onPreview = { select(selected.entry, !showingPreview) },
-                    onClose = ::close)
-                if (showingPreview) AbovePopup { ClipPreview(selected.entry, editArmed = null, actions) }
+    }
+    val hintTarget = if (allowHint && preview == null && !listState.isScrollInProgress) visibleImage else null
+    var showingHint by remember(session, hintTarget) { mutableStateOf(false) }
+    LaunchedEffect(session, hintTarget) {
+        if (hintTarget == null) return@LaunchedEffect
+        val duration = actions.takeClipEditHint() ?: return@LaunchedEffect
+        showingHint = true
+        delay(duration)
+        showingHint = false
+    }
+    Box(modifier) {
+        LazyRow(
+            Modifier.fillMaxWidth().fillMaxHeight(),
+            state = listState,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            contentPadding = PaddingValues(horizontal = 4.dp),
+        ) {
+            items(clips, key = { it.entry.key }) { chip ->
+                HistoryChip(
+                    chip, chipHeight, actions,
+                    showEditHint = showingHint && hintTarget == chip.entry.key,
+                    onDismissHint = { showingHint = false },
+                    onDismissPreview = { previewKey = null; showingHint = false },
+                    onPreview = { previewKey = chip.entry.key },
+                )
             }
-        } else {
-            Column(Modifier.weight(1f).fillMaxHeight().then(
-                if (choosing) Modifier.semantics { paneTitle = chooserTitle } else Modifier)) {
-                if (choosing) Text(chooserTitle, color = LocalKeyboardColors.current.keyText,
-                    fontSize = 10.sp, lineHeight = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 4.dp))
-                LazyRow(
-                Modifier.weight(1f).fillMaxWidth(),
-                state = listState,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                contentPadding = PaddingValues(horizontal = 4.dp),
-            ) {
-                items(clips, key = { it.entry.key }) { chip ->
-                    val firstChoice = choosing && chip.entry.key == chooseFocusKey
-                    HistoryChip(chip, if (choosing) (chipHeight - 8.dp).coerceAtLeast(26.dp) else chipHeight, actions, choosing,
-                        modifier = if (firstChoice) Modifier.focusRequester(first) else Modifier,
-                        onActions = { select(chip.entry) },
-                        onPreview = { select(chip.entry, preview = true) })
-                    if (firstChoice) LaunchedEffect(Unit) { first.requestFocus() }
-                }
+        }
+        if (preview != null) {
+            key(preview.key) {
+                AbovePopup {
+                    ClipPreview(preview, editArmed = null, actions, onClose = { previewKey = null })
                 }
             }
         }
@@ -174,11 +153,11 @@ internal fun ShortcutClipBar(choice: ShortcutClipChoice, actions: KeyboardAction
     val instructions = stringResource(R.string.clip_keyboard_controls)
     val (label, thumbnail) = when (entry) {
         is ClipEntry.Text -> entry.text.trim().replace(Regex("\\s+"), " ").take(120) to null
-        is ClipEntry.Image -> stringResource(R.string.clip_choose_image) to entry.thumbnail
-        is ClipEntry.Screenshot -> stringResource(R.string.clip_choose_screenshot) to entry.thumbnail
+        is ClipEntry.Image -> stringResource(R.string.clip_copied_image) to entry.thumbnail
+        is ClipEntry.Screenshot -> stringResource(R.string.clip_screenshot) to entry.thumbnail
     }
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        ClipActionButton(SlimIcons.Close, stringResource(R.string.clip_close_actions),
+        ClipActionButton(SlimIcons.Close, stringResource(R.string.clip_close_picker),
             onFeedback = actions::onKeyDown, onTap = actions::closeShortcutClipboard)
         val shape = RoundedCornerShape(8.dp)
         Row(Modifier.weight(1f).fillMaxHeight().padding(end = 4.dp, top = 2.dp, bottom = 2.dp)
@@ -198,91 +177,66 @@ internal fun ShortcutClipBar(choice: ShortcutClipChoice, actions: KeyboardAction
     }
 }
 
-private data class ClipPanel(val key: String, val preview: Boolean = false)
-
 @Composable
-private fun ClipActionRow(
-    chip: ClipChip, actions: KeyboardActions, showingPreview: Boolean,
-    onPreview: () -> Unit, onClose: () -> Unit,
-) {
-    val title = stringResource(R.string.clip_actions)
-    val firstAction = remember(chip.entry.key) { ClipButtonFocus() }
-    Row(Modifier.fillMaxWidth().semantics { paneTitle = title }, verticalAlignment = Alignment.CenterVertically) {
-        Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            ClipActionButton(SlimIcons.Search, stringResource(
-                if (showingPreview) R.string.clip_hide_preview else R.string.clip_show_preview),
-                focus = firstAction, onFeedback = actions::onKeyDown, onTap = onPreview)
-            if (chip.entry !is ClipEntry.Text) {
-                ClipActionButton(SlimIcons.Edit, stringResource(R.string.clip_edit_image), onFeedback = actions::onKeyDown) {
-                    onClose()
-                    actions.onEditClip(chip.entry)
-                }
-            }
-            if (chip.pasteable) {
-                ClipActionButton(SlimIcons.Clipboard, stringResource(R.string.clip_paste_action), onFeedback = actions::onKeyDown) {
-                    onClose()
-                    actions.onPasteHistory(chip.entry)
-                }
-            }
-        }
-    }
-    LaunchedEffect(firstAction) { withFrameNanos { }; firstAction.request() }
-}
-
-@Composable
-private fun ClipActionButton(icon: ImageVector, label: String, focus: ClipButtonFocus? = null,
+private fun ClipActionButton(icon: ImageVector, label: String,
     onFeedback: () -> Unit, onTap: () -> Unit) {
     val c = LocalKeyboardColors.current
-    var focused by remember { mutableStateOf(false) }
-    val activate = { onFeedback(); onTap() }
-    val interaction = if (focus != null) Modifier else Modifier
-        .clickable(role = Role.Button, onClick = activate)
-        .semantics { contentDescription = label }
-    Box(Modifier.size(width = 48.dp, height = 44.dp).then(interaction),
+    Box(Modifier.size(width = 48.dp, height = 44.dp)
+        .clickable(role = Role.Button) { onFeedback(); onTap() }
+        .semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
-        val shape = RoundedCornerShape(8.dp)
-        Box(Modifier.size(36.dp).background(c.key, shape).then(
-            if (focused) Modifier.border(2.dp, c.enter, shape) else Modifier),
+        Box(Modifier.size(36.dp).background(c.key, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = c.keyText, modifier = Modifier.size(20.dp))
         }
-        if (focus != null) {
-            // These two anchors need a real View so TalkBack can focus their native node. A
-            // Compose FocusRequester only moves input focus, not the screen reader's focus.
-            AndroidView(
-                factory = { context ->
-                    ImageButton(context).apply {
-                        val radius = 8 * resources.displayMetrics.density
-                        foreground = RippleDrawable(ColorStateList.valueOf(c.keyText.copy(alpha = .24f).toArgb()),
-                            null, GradientDrawable().apply { setColor(Color.WHITE); cornerRadius = radius })
-                        background = null
-                        isFocusable = true
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-                        setOnFocusChangeListener { _, hasFocus -> focused = hasFocus }
-                    }
-                },
-                update = { button ->
-                    focus.view = button
-                    button.contentDescription = label
-                    button.setOnClickListener { activate() }
-                },
-                onRelease = { if (focus.view === it) focus.view = null },
-                modifier = Modifier.matchParentSize(),
-            )
-        }
     }
 }
 
-private class ClipButtonFocus {
-    var view: ImageButton? = null
-    fun request() {
-        val button = view ?: return
-        if (!button.isAttachedToWindow) return
-        val accessibility = button.context.getSystemService(AccessibilityManager::class.java)
-        if (accessibility?.isTouchExplorationEnabled == true) {
-            button.performAccessibilityAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null)
-        } else {
-            button.requestFocus()
+@Composable
+private fun ClipEditHint(onDismiss: () -> Unit) {
+    val colors = LocalKeyboardColors.current
+    val windowWidth = LocalWindowInfo.current.containerSize.width
+    val width = with(LocalDensity.current) { (windowWidth.toDp() - 24.dp).coerceIn(100.dp, 292.dp) }
+    var anchorX by remember { mutableStateOf<Int?>(null) }
+    val tail = 11.dp
+    AbovePopup(gap = 2.dp, onAnchorX = { anchorX = it }) {
+        val radius = with(LocalDensity.current) { 12.dp.toPx() }
+        val depth = with(LocalDensity.current) { tail.toPx() }
+        val shape = remember(anchorX, radius, depth) {
+            GenericShape { size, _ ->
+                val right = size.width
+                val bottom = size.height - depth
+                val r = minOf(radius, right / 4f, bottom / 2f)
+                val tip = (anchorX?.toFloat() ?: right / 2f).coerceIn(r, right - r)
+                moveTo(r, 0f)
+                lineTo(right - r, 0f)
+                quadraticTo(right, 0f, right, r)
+                lineTo(right, bottom - r)
+                quadraticTo(right, bottom, right - r, bottom)
+                // Curve the bottom edge down towards the thumbnail, even at either screen edge.
+                lineTo(minOf(right - r, tip + r), bottom)
+                cubicTo(tip + r * .45f, bottom, tip + r * .35f, size.height, tip, size.height)
+                cubicTo(tip - r * .35f, size.height, tip - r * .45f, bottom, maxOf(r, tip - r), bottom)
+                lineTo(r, bottom)
+                quadraticTo(0f, bottom, 0f, bottom - r)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+                close()
+            }
+        }
+        Row(
+            Modifier.widthIn(max = width).shadow(6.dp, shape)
+                .background(colors.popup, shape).border(1.dp, colors.enter, shape)
+                .padding(start = 12.dp, bottom = tail),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(R.string.clip_edit_hint), color = colors.keyText,
+                fontSize = 13.sp, lineHeight = 18.sp,
+                modifier = Modifier.weight(1f, fill = false).padding(vertical = 10.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+            StripIconButton(SlimIcons.Close, stringResource(R.string.clip_dismiss_hint), onTap = onDismiss)
         }
     }
 }
@@ -290,13 +244,14 @@ private class ClipButtonFocus {
 /** One line of text, or an image thumbnail. */
 @Composable
 private fun HistoryChip(
-    chip: ClipChip, height: Dp, actions: KeyboardActions, choosing: Boolean,
-    modifier: Modifier = Modifier,
-    onActions: () -> Unit, onPreview: () -> Unit,
+    chip: ClipChip, height: Dp, actions: KeyboardActions,
+    showEditHint: Boolean, onDismissHint: () -> Unit,
+    onDismissPreview: () -> Unit, onPreview: () -> Unit,
 ) {
     val c = LocalKeyboardColors.current
     val latest by rememberUpdatedState(actions)
-    val openActions by rememberUpdatedState(onActions)
+    val dismissPreview by rememberUpdatedState(onDismissPreview)
+    val openPreview by rememberUpdatedState(onPreview)
     var pressed by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
     /** While previewing an image, the finger has slid up onto the preview: release opens the editor. */
@@ -304,28 +259,31 @@ private fun HistoryChip(
     val editable = chip.entry !is ClipEntry.Text
     val shape = RoundedCornerShape(8.dp)
     val entry = chip.entry
-    val actionsLabel = stringResource(R.string.clip_actions)
     val previewLabel = stringResource(R.string.clip_show_preview)
     val editLabel = stringResource(R.string.clip_edit_image)
-    val description = if (choosing) when (entry) {
-        is ClipEntry.Text -> stringResource(R.string.clip_choose_text, entry.text.take(120))
-        is ClipEntry.Image -> stringResource(R.string.clip_choose_image)
-        is ClipEntry.Screenshot -> stringResource(R.string.clip_choose_screenshot)
-    } else when (entry) {
+    val description = when (entry) {
         is ClipEntry.Text -> stringResource(R.string.clip_paste_text, entry.text.take(120))
         is ClipEntry.Image -> if (chip.pasteable) stringResource(R.string.clip_paste_image) else stringResource(R.string.clip_image_unsupported)
         is ClipEntry.Screenshot -> if (chip.pasteable) stringResource(R.string.clip_paste_screenshot) else stringResource(R.string.clip_screenshot_unsupported)
     }
+    fun activate() {
+        latest.onKeyDown()
+        if (chip.pasteable) {
+            dismissPreview()
+            latest.onPasteHistory(entry)
+        } else {
+            openPreview()
+        }
+    }
     Box(
-        modifier
+        Modifier
             .height(height)
             .clip(shape)
             .background(if (pressed) c.keyMod else c.key)
-            .then(if (choosing) Modifier.border(1.dp, c.enter, shape) else Modifier)
+            .then(if (showEditHint && !pressed) Modifier.border(2.dp, c.enter, shape) else Modifier)
             // Tap pastes; a sideways drag before the long-press timeout is left to the row's
             // scrolling; a hold previews; sliding up onto an image preview and releasing edits it.
-            .then(if (choosing) Modifier.clickable(role = Role.Button) { actions.onKeyDown(); onActions() }
-            else Modifier.pointerInput(entry.key, chip.pasteable) {
+            .pointerInput(entry.key, chip.pasteable) {
                 val editLift = 36.dp.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -350,18 +308,17 @@ private fun HistoryChip(
                         }
                         when (gesture) {
                             ChipGesture.CANCEL -> Unit
-                            ChipGesture.TAP -> {
-                                latest.onKeyDown()
-                                if (chip.pasteable) latest.onPasteHistory(entry) else openActions()
-                            }
+                            ChipGesture.TAP -> activate()
                             ChipGesture.HOLD -> {
                                 latest.onKeyDown()
+                                dismissPreview()
                                 previewing = true
                                 while (true) {
                                     val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
                                     change.consume()
                                     if (!change.pressed) {
                                         if (editArmed) latest.onEditClip(entry)
+                                        else openPreview()
                                         break
                                     }
                                     val armed = editable && change.position.y < -editLift
@@ -378,35 +335,37 @@ private fun HistoryChip(
                         editArmed = false
                     }
                 }
-            })
+            }
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
-                if (chip.pasteable && !choosing) onClick { actions.onKeyDown(); actions.onPasteHistory(entry); true }
-                else onClick(actionsLabel) { actions.onKeyDown(); onActions(); true }
+                onClick(if (chip.pasteable) null else previewLabel) {
+                    activate()
+                    true
+                }
                 customActions = buildList {
                     add(CustomAccessibilityAction(previewLabel) { actions.onKeyDown(); onPreview(); true })
-                    if (editable) add(CustomAccessibilityAction(editLabel) { actions.onKeyDown(); actions.onEditClip(entry); true })
+                    if (editable) add(CustomAccessibilityAction(editLabel) {
+                        actions.onKeyDown()
+                        onDismissPreview()
+                        actions.onEditClip(entry)
+                        true
+                    })
                 }
             },
         contentAlignment = Alignment.Center,
     ) {
         if (previewing) AbovePopup { ClipPreview(entry, editArmed, actions) }
+        else if (showEditHint && !pressed) ClipEditHint(onDismissHint)
         when (entry) {
             is ClipEntry.Text -> Text(
-                remember(entry.text) { clipChipLabel(entry.text) },
+                entry.text.trim().replace(Regex("\\s+"), " "),
                 color = c.chipText, fontSize = if (height > 30.dp) 13.sp else 12.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 160.dp).padding(horizontal = 10.dp),
             )
             is ClipEntry.Image -> Thumbnail(entry.thumbnail, height)
             is ClipEntry.Screenshot -> Thumbnail(entry.thumbnail, height)
-        }
-        // A non-pasteable image still opens preview and edit. Keep the action legible
-        // independently of the colours of the underlying thumbnail.
-        if (editable && !chip.pasteable) {
-            Icon(SlimIcons.Edit, null, tint = c.keyText, modifier = Modifier.align(Alignment.BottomEnd)
-                .background(c.key, RoundedCornerShape(4.dp)).padding(2.dp).size(16.dp))
         }
     }
 }
@@ -420,9 +379,11 @@ private fun Thumbnail(bitmap: Bitmap?, height: Dp) {
     }
 }
 
-/** The full text or image; null [editArmed] means the preview was opened with the action button. */
+/** The full text or image; null [editArmed] means the preview stays open after the gesture. */
 @Composable
-private fun ClipPreview(entry: ClipEntry, editArmed: Boolean?, actions: KeyboardActions) {
+private fun ClipPreview(
+    entry: ClipEntry, editArmed: Boolean?, actions: KeyboardActions, onClose: (() -> Unit)? = null,
+) {
     val c = LocalKeyboardColors.current
     val shape = RoundedCornerShape(12.dp)
     val small = when (entry) {
@@ -436,45 +397,72 @@ private fun ClipPreview(entry: ClipEntry, editArmed: Boolean?, actions: Keyboard
     val configuration = LocalConfiguration.current
     val maxWidth = (configuration.screenWidthDp - 32).coerceIn(80, 320).dp
     val maxPreviewHeight = (configuration.screenHeightDp / 4).coerceIn(64, 250).dp
-    Box(
+    val title = stringResource(R.string.clip_preview)
+    Column(
         Modifier
             .shadow(8.dp, shape)
             .background(c.popup, shape)
-            .border(if (editArmed == true) 3.dp else 1.dp, if (editArmed == true) c.enter else c.popupBorder, shape)
-            .padding(6.dp),
+            .border(1.dp, if (editArmed == true) c.enter else c.popupBorder, shape)
+            .padding(6.dp)
+            .semantics { paneTitle = title },
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         val bitmap = loaded?.bitmap ?: small
         if (entry is ClipEntry.Text) {
-            val title = stringResource(R.string.clip_preview)
-            val pages = remember(entry.text) { previewTextPages(entry.text) }
-            LazyColumn(
-                Modifier.widthIn(max = maxWidth).heightIn(max = maxPreviewHeight).semantics { paneTitle = title },
-                contentPadding = PaddingValues(6.dp),
-            ) {
-                items(pages.size) { i -> Text(pages[i], color = c.keyText, fontSize = 14.sp) }
-            }
+            Text(
+                entry.text, color = c.keyText, fontSize = 14.sp,
+                modifier = Modifier.widthIn(max = maxWidth).heightIn(max = maxPreviewHeight)
+                    .verticalScroll(rememberScrollState()).padding(6.dp),
+            )
         } else if (bitmap != null) {
-            // Leave room for the action row on short screens and for adjacent app content.
+            // Leave room for the preview controls and adjacent app content on short screens.
             val widthLimit = minOf(300.dp, maxWidth)
             val heightLimit = if (editArmed == null) (configuration.screenHeightDp / 3).coerceIn(80, 300).dp else 380.dp
             val ratio = bitmap.width.toFloat() / bitmap.height.coerceAtLeast(1)
             val w = minOf(widthLimit, heightLimit * ratio)
             val h = w / ratio
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Image(
-                    bitmap.asImageBitmap(), stringResource(R.string.clip_preview), Modifier.size(w, h).clip(RoundedCornerShape(8.dp)),
-                    contentScale = ContentScale.Fit,
-                )
-                if (editArmed != null) Text(
-                    if (editArmed) stringResource(R.string.clip_release_edit) else stringResource(R.string.clip_slide_edit),
-                    color = if (editArmed) c.enter else c.muted, fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 6.dp, bottom = 2.dp),
-                )
-            }
+            Image(
+                bitmap.asImageBitmap(), title, Modifier.size(w, h).clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Fit,
+            )
         } else if (editArmed == null) {
             val message = if (loaded == null) R.string.clip_preview_loading else R.string.clip_preview_unavailable
             Text(stringResource(message), color = c.keyText, fontSize = 14.sp,
                 modifier = Modifier.padding(8.dp))
+        }
+        if (entry !is ClipEntry.Text && editArmed != null) {
+            val cue = if (editArmed) R.string.clip_release_edit else R.string.clip_slide_edit
+            val ink = if (editArmed) c.enterInk else c.keyText
+            Row(
+                Modifier.padding(top = if (bitmap == null) 0.dp else 6.dp)
+                    .widthIn(max = maxWidth).heightIn(min = 34.dp)
+                    .background(if (editArmed) c.enter else c.keyMod, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(if (editArmed) SlimIcons.Check else SlimIcons.ChevronUp, null, tint = ink, modifier = Modifier.size(16.dp))
+                Text(stringResource(cue), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(start = 6.dp))
+            }
+        }
+        if (onClose != null) {
+            Row(Modifier.align(Alignment.End)) {
+                if (entry !is ClipEntry.Text) {
+                    Text(
+                        stringResource(R.string.clip_edit),
+                        color = c.enterInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(vertical = 4.dp)
+                            .clip(RoundedCornerShape(8.dp)).background(c.enter)
+                            .clickable(role = Role.Button) {
+                                actions.onKeyDown()
+                                onClose()
+                                actions.onEditClip(entry)
+                            }.padding(horizontal = 14.dp, vertical = 10.dp),
+                    )
+                }
+                ClipActionButton(SlimIcons.Close, stringResource(R.string.clip_close_preview), actions::onKeyDown, onClose)
+            }
         }
     }
 }

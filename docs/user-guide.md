@@ -141,7 +141,7 @@ Release near Backspace to cancel. On the full keyboard, slide down from Backspac
 
 ## Paste from clipboard history
 
-The minimized bar shows up to ten recent clips. The full keyboard shows them when you are not typing a word. Swipe sideways to find older clips, tap to paste, or hold to preview. To preview, edit an image, or paste without holding or sliding, tap the shared three-dot button and choose a clip if there is more than one. Screen readers also offer Preview and, for images, Edit as actions on the clip. Images can be pasted only into fields that accept them.
+The minimized bar shows up to ten recent clips. The full keyboard shows them when you are not typing a word. Swipe sideways to find older clips, tap to paste, or hold to preview. The preview stays open when you lift your finger. Use its close button to dismiss it. Screen readers offer Preview and, for images, Edit on the clip itself. In fields that cannot accept images, tapping an image opens its preview.
 
 Text previews in clipboard history scroll. If the current clip is shown on its own and its text is cut off, use the magnifying glass (**View full text**) to read it without pasting. Sensitive clips do not have a preview.
 
@@ -158,13 +158,17 @@ Recent screenshots are on by default. They appear once Lowkey may read all your 
 
 ## Edit an image before pasting
 
-Use **Clipboard actions**, choose an image if needed, then tap **Edit** (the pencil). You can also hold the clip, slide up onto its preview, and release. For cropping without dragging, select **Crop → Adjust crop with buttons**, set the four edges, and confirm. Pinch to zoom and pan, or open **Zoom and pan** and use its buttons. **Fit** shows the whole image again.
+Hold an image in the clipboard strip, slide up until **Release to edit** lights up, then lift your finger. You can also lift your finger first and tap **Edit** in the preview. A short tip appears above the first image. You can revisit **Did you know?** at the end of **Home → Learn the gestures**.
+
+For cropping without dragging, select **Crop → Adjust crop with buttons**, set the four edges, and confirm. Pinch to zoom and pan, or open **Zoom and pan** and use its buttons. **Fit** shows the whole image again.
 
 Open **Annotations** to select and edit marks without touching the canvas. Choose a rectangle, circle, arrow or line from the list, or add a note directly. Edit position, size, angle or endpoints with buttons as applicable. Turn on **Fine steps** for single-pixel or single-degree adjustments. **Undo** also works for button changes and removed annotations.
 
 Tap a shape with its drawing tool selected to move, resize, delete, or restyle it. Rectangles and circles can also rotate. Use Undo and Redo to revise edits.
 
-The frosted color swatch makes tools blur. Blur does not guarantee that information is unreadable. For redaction, cover it with a filled solid rectangle.
+Swipe the tool row sideways for more tools. **Blur** applies to the selected shape or brush. Pick a color to draw with solid ink again. Blur does not guarantee that information is unreadable. For redaction, cover it with a filled solid rectangle.
+
+Tap **Original** to compare the unedited image with your work. Tap it again or tap the image to return to the same zoom and crop.
 
 Add an optional caption and tap **Attach** to return the edited image to the original field. The image is also copied to the clipboard if the field cannot accept it. Android's Back closes the editor without attaching.
 

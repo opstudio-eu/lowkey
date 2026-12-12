@@ -179,6 +179,9 @@ data class Settings(
     val minimizedWithPhysicalKeyboard: Boolean = true,
     val minimizedWithoutPhysicalKeyboard: Boolean = false,
     val compactExpandHintSeen: Boolean = false,
+    /** The editing gesture has been explained above a visible image in the clipboard strip. */
+    val clipEditHintSeen: Boolean = false,
+    val clipLessonDismissed: Boolean = false,
     /** The gesture tour has been opened: it opens by itself only once, after the first setup. */
     val tourSeen: Boolean = false,
 ) {

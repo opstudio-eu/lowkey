@@ -1,5 +1,7 @@
 <resources>
     <string name="image_edit_title">Modifier l’image</string>
+    <string name="image_original">Original</string>
+    <string name="image_frame">Cadre</string>
     <string name="image_save_failed">Impossible d’enregistrer l’image modifiée</string>
     <string name="image_edited_clip">Image modifiée</string>
     <string name="image_copied">Image copiée. Touchez-la sur le clavier pour la coller.</string>
