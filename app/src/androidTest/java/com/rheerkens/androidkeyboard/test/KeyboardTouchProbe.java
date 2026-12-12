@@ -645,11 +645,13 @@ public final class KeyboardTouchProbe extends Instrumentation {
         clickLabel("All annotations");
         clickLabel("Add shape: Rectangle");
         waitLabel("Horizontal position: 12 px");
-        tap(bounds(waitLabel("Increase: Horizontal position")));
+        // Adding a shape resizes the dialog. Activate the named control directly, as for the note
+        // above, so a change in window bounds cannot send a tap to another row.
+        clickLabel("Increase: Horizontal position");
         waitLabel("Horizontal position: 13 px");
-        tap(bounds(waitLabel("Increase: Width")));
+        clickLabel("Increase: Width");
         waitLabel("Width: 13 px");
-        tap(bounds(waitLabel("Increase: Angle")));
+        clickLabel("Increase: Angle");
         waitLabel("Angle: 15°");
         tap(bounds(waitLabel("All annotations")));
         waitLabel("2 · Rectangle");
