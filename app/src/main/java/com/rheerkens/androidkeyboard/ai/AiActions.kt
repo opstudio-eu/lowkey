@@ -1,10 +1,10 @@
 package com.rheerkens.androidkeyboard.ai
 
 /**
- * What the keyboard's ✨ AI can do. Each action uses the composer above the strip (which gets an
- * action chip once there is more than one) and its own API path under the shared connection
- * ([AiConnection]); the service runs it as an [AiTask] and delivers its result. Planned next: cleaning up the text in the field, and commands on it ("make it
- * friendlier"); those will add a text result, delivered into the field.
+ * What the keyboard's ✨ AI can do. Each action uses the prompt window above the keyboard, whose action
+ * chip picks one ([CHOICES]), and its own API path under the shared connection ([AiConnection]). An
+ * image runs in the background as an [AiTask]; Read text and Rewrite answer in the window, which puts
+ * their text into the field it was opened from.
  */
 enum class AiAction(
     val label: String,
@@ -20,7 +20,66 @@ enum class AiAction(
     CREATE_IMAGE("Create image", "Describe it; it lands in your clipboard", "Describe an image…", "Create", "images/generations"),
     /** Create image with pictures added to the prompt: the service changes or combines them. */
     EDIT_IMAGE("Change image", "Add pictures and say what to change", "Describe the change…", "Create", "images/edits"),
+    /** Text in pictures (a code, a number, an address), with an optional instruction, for the field. */
+    READ_TEXT("Read text", "Get a code, number or text from a picture", "What to get from it? (optional)", "Read", CHAT_PATH),
+    /** The field's text, or its selection, changed as the user says ("more formal"), proposed before it replaces it. */
+    REWRITE("Rewrite", "Polish or change the text you wrote", "How to change it? (optional)", "Rewrite", CHAT_PATH);
+
+    /** Reads or rewrites text with the text model, in the window, instead of making an image. */
+    val text: Boolean get() = this == READ_TEXT || this == REWRITE
+
+    companion object {
+        /** The action chip's choices; [EDIT_IMAGE] is Create image with pictures added. */
+        val CHOICES = listOf(CREATE_IMAGE, READ_TEXT, REWRITE)
+    }
 }
+
+/**
+ * What Rewrite works on, read from the app's field when ✨ opened: the selection if there is one
+ * ([hasSelection]), otherwise all of the field's text. [start] is its position in the editor; Replace
+ * selects [start] to [end] and writes only if the editor still has [source] there.
+ */
+data class FieldText(val source: String, val start: Int, val hasSelection: Boolean) {
+    val end: Int get() = start + source.length
+
+    companion object {
+        /** Read around the cursor; more than this either side, and the field isn't read whole. */
+        const val READ_LIMIT = 10_000
+
+        /**
+         * From what the editor gave around its cursor, which sits at [cursor] (the selection's start, or -1
+         * when the keyboard doesn't know). Null when a selection's position is unknown, or when the field
+         * can't be read whole and nothing is selected: either side may have been cut at [READ_LIMIT], or the
+         * editor gave less than there is before the cursor. Replace checks the whole field again.
+         */
+        fun of(before: CharSequence?, selected: CharSequence?, after: CharSequence?, cursor: Int): FieldText? {
+            val b = before?.toString().orEmpty()
+            val a = after?.toString().orEmpty()
+            val s = selected?.toString().orEmpty()
+            // A selection needs the editor's own position: text before it may be cut, or repeat what is selected.
+            if (s.isNotEmpty()) return if (cursor >= 0) FieldText(s, cursor, hasSelection = true) else null
+            val at = if (cursor >= 0) cursor else if (b.length < READ_LIMIT) b.length else return null
+            if (b.length != at || b.length >= READ_LIMIT || a.length >= READ_LIMIT) return null
+            return FieldText(b + a, 0, hasSelection = false)
+        }
+    }
+}
+
+/**
+ * Rewrite's answer as it replaces [source]: the space or line breaks around [source] (Lowkey's own
+ * space after a word, say) stay, as the model's answer comes without them.
+ */
+fun replacementText(rewrite: String, source: String): String {
+    if (source.isBlank()) return rewrite
+    return source.takeWhile { it.isWhitespace() } + rewrite.trim() + source.takeLastWhile { it.isWhitespace() }
+}
+
+/**
+ * Where Read text's answer goes in the field: at the cursor, after a space when it would otherwise
+ * run into the word before it.
+ */
+fun insertionText(text: String, before: String): String =
+    if (before.isNotEmpty() && !before.last().isWhitespace() && text.isNotEmpty() && !text.first().isWhitespace()) " $text" else text
 
 /** Under the API base: Improve in the prompt window rewrites the prompt with a text model ([PromptApi]). */
 const val CHAT_PATH = "chat/completions"

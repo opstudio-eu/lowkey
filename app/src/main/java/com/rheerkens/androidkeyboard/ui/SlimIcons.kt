@@ -43,6 +43,15 @@ object SlimIcons {
         stroke("imageAdd", "M13 4.5H6.5a2 2 0 0 0 -2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2 -2V11",
             "M4.5 16l4 -4 3.5 3.5 2 -2 5.5 5.5", "M18.5 2.5v6M15.5 5.5h6")
     }
+    /** Scan corners around lines of text: Read text, which gets the text from a picture. */
+    val TextScan by lazy {
+        stroke("textScan",
+            "M4 8.5V5.5a1.5 1.5 0 0 1 1.5 -1.5h3M15.5 4h3a1.5 1.5 0 0 1 1.5 1.5v3" +
+                "M20 15.5v3a1.5 1.5 0 0 1 -1.5 1.5h-3M8.5 20h-3a1.5 1.5 0 0 1 -1.5 -1.5v-3",
+            "M8 9.5h8M8 12h8M8 14.5h5")
+    }
+    /** Lines of text with a pen: Rewrite, which changes the text in the field. */
+    val Rewrite by lazy { stroke("rewrite", "M4 6h13M4 10.5h10M4 15h5", "M12 20.5l.8 -3.3 6.2 -6.2 2.5 2.5 -6.2 6.2z") }
     /** A stack of photos: the system's photo picker. */
     val Photos by lazy {
         stroke("photos", "M7 7.5h12.5v12H7z", "M4.5 16.5V4.5h12", "M7 17l3.5 -3.5 3 3 2 -2 4 4")

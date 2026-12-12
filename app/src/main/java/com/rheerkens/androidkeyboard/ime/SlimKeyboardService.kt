@@ -4,6 +4,7 @@ import com.rheerkens.androidkeyboard.R
 
 import android.app.LocaleManager
 import android.content.ClipData
+import android.text.InputType
 import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -144,6 +145,8 @@ import com.rheerkens.androidkeyboard.ai.AiComposerHost
 import com.rheerkens.androidkeyboard.ai.AiComposerLink
 import com.rheerkens.androidkeyboard.ai.AiPromptActivity
 import com.rheerkens.androidkeyboard.ai.aiSetupOf
+import com.rheerkens.androidkeyboard.ai.FieldText
+import com.rheerkens.androidkeyboard.ai.replacementText
 
 /**
  * Slim Keyboard input method: keys mode with suggestions, and a one-row voice mode with an
@@ -292,6 +295,19 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     private val aiPromptEmpty = MutableStateFlow(true)
     /** Improve is rewriting the prompt window's words: Create (Enter) dims, as for an empty prompt. */
     private val aiPromptImproving = MutableStateFlow(false)
+    /** The prompt window's action ([AiAction.CHOICES]): Enter says Create, Read or Rewrite. */
+    private val aiPromptAction = MutableStateFlow(AiAction.CREATE_IMAGE)
+    /** The action the prompt window had last; the next ✨ opens with it. */
+    private var composerAction = AiAction.CREATE_IMAGE
+    /** The app field's text when ✨ opened ([composerEditor]), for Rewrite; null when it couldn't be read whole. */
+    private var composerField: FieldText? = null
+    /** Read text's or Rewrite's answer, waiting for its field to have the keyboard back ([onStartInput]). */
+    private var pendingTextEdit: PendingTextEdit? = null
+
+    /** [field]: what Rewrite rewrote, to replace if the field still holds it; null for Read text, which inserts. */
+    private class PendingTextEdit(val editor: String, val text: String, val field: FieldText?) {
+        val expiresAt = SystemClock.elapsedRealtime() + TEXT_EDIT_TTL_MS
+    }
     /** The open prompt window reports whether its words are blank ([promptState]); until it does, the keyboard looks. */
     private var promptStateFromWindow = false
     /** The app's field the prompt window was opened from, where its image goes. */
@@ -306,7 +322,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         val note: String? = null)
 
     /** Words (and pictures) to offer again, only in the field ([editor], `EditorBridge.editorKey`) they were typed for. */
-    private data class RetryPrompt(val editor: String?, val text: String, val images: List<PromptImage> = emptyList())
+    private data class RetryPrompt(val editor: String?, val text: String, val images: List<PromptImage> = emptyList(),
+        val action: AiAction = AiAction.CREATE_IMAGE)
 
     /** Pictures added to the prompt in the window ([AiComposerHost.promptImages]). */
     private val promptImagesFlow = MutableStateFlow<List<PromptImage>>(emptyList())
@@ -517,6 +534,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                 val inPrompt by inAiPrompt.collectAsState()
                 val promptEmpty by aiPromptEmpty.collectAsState()
                 val promptImproving by aiPromptImproving.collectAsState()
+                val promptAction by aiPromptAction.collectAsState()
                 val ready by aiReady.collectAsState()
                 val failure by aiFailure.collectAsState()
                 val savedSecrets by AppGraph.secrets.saved.collectAsState()
@@ -565,7 +583,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
                     models = models,
                     pickerOpen = picker && m == InputMode.VOICE,
                     // In the image prompt window, Enter is its Create button.
-                    enterKind = if (inPrompt) promptEnterKind(aiSetup(s, savedSecrets, refused), promptEmpty, promptImproving) else ek,
+                    enterKind = if (inPrompt) promptEnterKind(aiSetup(s, savedSecrets, refused), promptEmpty, promptImproving, promptAction) else ek,
                     rowHeightDp = s.keyboardHeight.rowHeightDp,
                     colors = colors,
                     background = background,
@@ -809,10 +827,67 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         lastCorrection = null
         restoredWord = null
         super.onStartInput(attribute, restarting)
+        takeTextEdit(attribute)?.let { edit ->
+            bridge.editorInfo = attribute
+            // Bind before posting. Focus may move to another connection before the next main-thread turn.
+            val target = bridge.captureTarget()
+            scope.launch { applyTextEdit(edit, target) }
+            return
+        }
         val attachment = PendingAttachment.take(EditorBridge.keyOf(attribute), System.currentTimeMillis()) ?: return
         bridge.editorInfo = attribute
         // After this callback returns, so the editor's connection is fully set up.
         scope.launch { insertAttachment(attachment) }
+    }
+
+    /**
+     * Read text's or Rewrite's answer, once, when [info] is the field it is for. Another app field gets
+     * nothing: the answer goes onto the clipboard instead, so it isn't lost (or written in later, unseen).
+     */
+    private fun takeTextEdit(info: EditorInfo): PendingTextEdit? {
+        val edit = pendingTextEdit ?: return null
+        // The prompt window's box, or no text box at all (a window getting the focus back before its field does).
+        if (AiComposerLink.isPromptField(info, packageName)) return null
+        val same = EditorBridge.keyOf(info) == edit.editor
+        if (!same && (info.inputType and InputType.TYPE_MASK_CLASS) == 0) return null
+        pendingTextEdit = null
+        if (same && SystemClock.elapsedRealtime() < edit.expiresAt) return edit
+        copyText(edit.text, "The text box changed")
+        return null
+    }
+
+    /** Puts [edit] into the field: inserted at the cursor, or replacing the rewritten text if it is unchanged. */
+    private fun applyTextEdit(edit: PendingTextEdit, target: EditorBridge.Target?) {
+        if (target == null || !bridge.isCurrent(target) || bridge.isSensitiveField ||
+            currentInputEditorInfo?.let(EditorBridge::keyOf) != edit.editor) {
+            copyText(edit.text, "Couldn't put the text in")
+            return
+        }
+        lastCorrection = null
+        autoSpaced = false
+        markOwnEdit()
+        val field = edit.field
+        val done = if (field == null) {
+            bridge.insertAtCursor(target, edit.text)
+        } else {
+            // Only over the very text that was rewritten: the bridge checks it is still there.
+            bridge.replaceRange(target, field.start, field.end, field.source, replacementText(edit.text, field.source),
+                whole = !field.hasSelection)
+        }
+        if (!done) copyText(edit.text, if (field == null) "Couldn't put the text in" else "Couldn't replace the original text")
+        updateShift()
+        refreshStrip()
+    }
+
+    /** [text] onto the system clipboard (and so into Lowkey's clipboard row). */
+    private fun copyText(text: String, reason: String) {
+        try {
+            clipboardManager.setPrimaryClip(ClipData.newPlainText("Lowkey AI", text))
+        } catch (_: RuntimeException) {
+            announce("$reason · couldn't copy the text", warn = true)
+            return
+        }
+        announce("$reason · the text is on the clipboard", warn = true)
     }
 
     private fun insertAttachment(attachment: Attachment) {
@@ -849,6 +924,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         sensitiveField.value = bridge.isSensitiveField
         // Before the clip chips: in the prompt window, image chips add the image to the prompt.
         inAiPrompt.value = AiComposerLink.isPromptField(info, packageName)
+        updatePromptBack(inAiPrompt.value)
         if (inAiPrompt.value && !promptStateFromWindow) aiPromptEmpty.value = editorEmpty()
         // Also applies a changed Keep copied clips setting.
         scheduleClipPrune()
@@ -926,6 +1002,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         emojiOpen.value = false
         clearPrompt()
         clearAiCards()
+        updatePromptBack(false)
         owner.onHide()
         super.onFinishInputView(finishingInput)
     }
@@ -1752,6 +1829,37 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
     }
 
+    /** The prompt window's Back callback while it is registered, and the one waiting to be. */
+    private var promptBackCallback: Any? = null
+    private var promptBackPending: Any? = null
+
+    /**
+     * Back in the prompt window is noted ([AiComposerLink.backAt]) before the keyboard hides, so the
+     * window closes with it even in its first second (Android 13+, where gesture Back skips onKeyDown).
+     * Registered on the next turn: the framework registers its own keyboard Back callback once
+     * onStartInputView returns, and the latest one registered takes Back. Panels opened later (emoji,
+     * the picker) register after it and take Back first.
+     */
+    private fun updatePromptBack(inPrompt: Boolean) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val dispatcher = window.onBackInvokedDispatcher
+        (promptBackCallback as OnBackInvokedCallback?)?.let(dispatcher::unregisterOnBackInvokedCallback)
+        promptBackCallback = null
+        promptBackPending = null
+        if (!inPrompt) return
+        val cb = OnBackInvokedCallback {
+            AiComposerLink.backAt = SystemClock.uptimeMillis()
+            requestHideSelf(0)
+        }
+        promptBackPending = cb
+        Handler(Looper.getMainLooper()).post {
+            if (promptBackPending !== cb || !inAiPrompt.value || !inputViewActive) return@post
+            promptBackPending = null
+            window.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb)
+            promptBackCallback = cb
+        }
+    }
+
     private fun updatePickerBack(open: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         val dispatcher = window.onBackInvokedDispatcher
@@ -1777,6 +1885,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             event.startTracking()
             return true
         }
+        // Back in the prompt window hides the keyboard: the window closes with it, even just after it opened.
+        if (keyCode == KeyEvent.KEYCODE_BACK && inAiPrompt.value) AiComposerLink.backAt = SystemClock.uptimeMillis()
         return super.onKeyDown(keyCode, event)
     }
 
@@ -2152,8 +2262,11 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      * so the keys (and other voice tools) type into it like into any app, and the app below stays where
      * it is. Its image is for the field it was opened from.
      */
-    /** [fresh]: an empty prompt, leaving this field's saved draft for the next ✨. */
-    private fun openAiComposer(fresh: Boolean = false): Boolean {
+    /**
+     * [fresh]: an empty prompt, leaving this field's saved draft for the next ✨. [action]: the chip's
+     * action to open with; otherwise the one used last.
+     */
+    private fun openAiComposer(fresh: Boolean = false, action: AiAction? = null): Boolean {
         if (!settings.current.aiKeyboard || bridge.isSensitiveField || inAiPrompt.value) return false
         emojiOpen.value = false
         pickerOpen.value = false
@@ -2162,9 +2275,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         lastCorrection = null
         clearAiCards()
         // A prompt that failed, was stopped or was closed unsent comes back, in its own field only.
-        // Text selected in the chat is not taken: the prompt is the user's own, typed there.
-        // Another field's words stay saved for that field.
         val editor = bridge.editorKey()
+        // Read now, while the app's field has the keyboard: Rewrite works on it, Replace checks it is unchanged.
+        bridge.finishComposingText()
+        composerField = bridge.fieldText(selStart, selEnd)
         val retry = if (fresh) null else retryPrompt?.takeIf { it.editor == editor }
         if (retry != null) retryPrompt = null
         composerEditor = editor
@@ -2174,20 +2288,22 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         promptImagesFlow.value = retry?.images.orEmpty()
         val session = ++composerSession
         aiPromptImproving.value = false
+        val opening = action ?: retry?.action ?: composerAction
+        aiPromptAction.value = opening
         promptStateFromWindow = false
         return try {
-            startActivity(AiPromptActivity.intent(this, retry?.text.orEmpty().take(ImageApi.MAX_PROMPT_CHARS), session))
+            startActivity(AiPromptActivity.intent(this, retry?.text.orEmpty().take(ImageApi.MAX_PROMPT_CHARS), session, opening))
             true
         } catch (_: RuntimeException) {
             if (retry != null) retryPrompt = retry
-            promptImagesFlow.value = emptyList()
+            clearComposerInput()
             showNote("Couldn't open the prompt", warn = true)
             false
         }
     }
 
-    /** In the prompt window every image chip can be added to the prompt; elsewhere the app must take images. */
-    private fun takesImage(mimeType: String): Boolean = inAiPrompt.value || bridge.acceptsImage(mimeType)
+    private fun takesImage(mimeType: String): Boolean =
+        if (inAiPrompt.value) aiPromptAction.value != AiAction.REWRITE else bridge.acceptsImage(mimeType)
 
     /** Room left for pictures in the prompt, counting those still being read. */
     override fun promptImageRoom(): Int = ImageApi.MAX_INPUT_IMAGES - promptImagesFlow.value.size - promptImagesLoading
@@ -2197,6 +2313,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
      * False when there was no room for it.
      */
     private fun attachPromptImage(uri: Uri): Boolean {
+        if (aiPromptAction.value == AiAction.REWRITE) {
+            showNote("Choose Read text or Create image to add pictures")
+            return false
+        }
         if (promptImageRoom() <= 0) {
             showNote("Up to ${ImageApi.MAX_INPUT_IMAGES} pictures per prompt", warn = true)
             return false
@@ -2245,13 +2365,43 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         promptImagesFlow.value = promptImagesFlow.value.filterNot { it.id == id }
     }
 
-    override fun promptState(empty: Boolean, improving: Boolean, session: Int) {
+    override fun promptState(empty: Boolean, improving: Boolean, action: AiAction, session: Int) {
         // A window the keyboard has since replaced changes nothing.
         if (session != composerSession) return
         // The window sees all its words; the keyboard sees only a few around the cursor.
         promptStateFromWindow = true
         aiPromptEmpty.value = empty
         aiPromptImproving.value = improving
+        if (aiPromptAction.value != action) {
+            aiPromptAction.value = action
+            refreshClipChips()
+            refreshClipboard()
+        }
+        composerAction = action
+    }
+
+    override fun fieldText(session: Int): FieldText? = if (session == composerSession) composerField else null
+
+    override fun deliverText(text: String, action: AiAction, session: Int): String? {
+        if (session != composerSession) return "Open the prompt again with ✨"
+        if (text.isEmpty()) return "There is no text to put in"
+        val editor = composerEditor ?: return "Copy it instead: the text box can't be found again"
+        val field = when (action) {
+            AiAction.READ_TEXT -> null
+            AiAction.REWRITE -> composerField ?: return "Copy it instead: the text box couldn't be read whole"
+            else -> return "Only text goes into the text box"
+        }
+        val edit = PendingTextEdit(editor, text, field)
+        pendingTextEdit = edit
+        clearComposerInput()
+        scope.launch {
+            delay(TEXT_EDIT_TTL_MS)
+            if (pendingTextEdit === edit) {
+                pendingTextEdit = null
+                copyText(edit.text, "The text box didn't reopen")
+            }
+        }
+        return null
     }
 
     /** Create in the prompt window: starts the image for the field the window was opened from. */
@@ -2268,8 +2418,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         // The wand's window didn't take the field's saved draft, so that stays.
         if (session != wandSession) retryPrompt = null
         val editor = composerEditor
-        promptImagesEpoch++
-        promptImagesFlow.value = emptyList()
+        clearComposerInput()
         startImageTask(text, job, editor, images)
         // Back in the app's field, the strip says where the image is being made.
         pendingAiCard = PendingAiCard(editor, note = "Creating your image · tap the ring for progress")
@@ -2280,16 +2429,21 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         stopAiTask(id)
     }
 
-    /** The window closed without Create: its words come back with the next prompt for the same field. */
-    override fun composerClosed(draft: String, session: Int) {
-        if (session != composerSession) return
-        val images = promptImagesFlow.value
+    private fun clearComposerInput() {
+        composerField = null
         promptImagesEpoch++
         promptImagesLoading = 0
         promptImagesFlow.value = emptyList()
+    }
+
+    /** A dismissed draft belongs to this action, even if a different field uses another action next. */
+    override fun composerClosed(draft: String, session: Int) {
+        if (session != composerSession) return
+        val images = if (composerAction == AiAction.REWRITE) emptyList() else promptImagesFlow.value
+        clearComposerInput()
         // The wand's image alone isn't a draft: it is still in the clipboard row, and the saved one stays.
         if (session == wandSession && draft.isBlank() && images.all { it.id == wandImage }) return
-        if (draft.isNotBlank() || images.isNotEmpty()) retryPrompt = RetryPrompt(composerEditor, draft.trim(), images)
+        if (draft.isNotBlank() || images.isNotEmpty()) retryPrompt = RetryPrompt(composerEditor, draft.trim(), images, composerAction)
     }
 
     /** A card or note that waited for the prompt window to close, in the field it is about only. */
@@ -2336,7 +2490,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         }
         clearAiCards()
         // Just this image: a saved draft for this field (words, other pictures) stays for the next ✨.
-        if (openAiComposer(fresh = true)) {
+        if (openAiComposer(fresh = true, action = AiAction.CREATE_IMAGE)) {
             wandSession = composerSession
             if (attachPromptImage(entry.uri)) wandImage = nextPromptImage
         }
@@ -2356,7 +2510,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             openAiSettings(failure.fixSetting)
             return
         }
-        openAiComposer()
+        openAiComposer(action = AiAction.CREATE_IMAGE)
     }
 
     private fun editorEmpty(): Boolean {
@@ -2421,16 +2575,25 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         aiSetupOf(s, saved) { AppGraph.secrets.isRefused(it, saved, refused) }
 
     /** Enter in the prompt window: what its button says, dimmed while there is nothing to send. */
-    private fun promptEnterKind(setup: AiSetup?, empty: Boolean, improving: Boolean): EnterKind = if (improving) {
-        // As the window's Create: dimmed until Improve ends, even if the service was switched meanwhile.
-        EnterKind.CREATE_EMPTY
+    private fun promptEnterKind(setup: AiSetup?, empty: Boolean, improving: Boolean, action: AiAction): EnterKind {
+        val (ready, dimmed) = when (action) {
+            AiAction.READ_TEXT -> EnterKind.READ to EnterKind.READ_EMPTY
+            AiAction.REWRITE -> EnterKind.REWRITE to EnterKind.REWRITE_EMPTY
+            else -> EnterKind.CREATE to EnterKind.CREATE_EMPTY
+        }
+        return promptEnterKind(setup, empty, improving, ready, dimmed)
+    }
+
+    private fun promptEnterKind(setup: AiSetup?, empty: Boolean, improving: Boolean, ready: EnterKind, dimmed: EnterKind): EnterKind = if (improving) {
+        // As the window's button: dimmed until Improve (or Read, Rewrite) ends, even if the service was switched meanwhile.
+        dimmed
     } else when (setup) {
         AiSetup.NO_KEY -> EnterKind.ADD_KEY
         AiSetup.NO_SERVER -> EnterKind.ADD_SERVER
         AiSetup.BAD_SERVER -> EnterKind.FIX_SERVER
         AiSetup.BAD_KEY -> EnterKind.FIX_KEY
         AiSetup.BAD_TOKEN -> EnterKind.FIX_TOKEN
-        null -> if (empty) EnterKind.CREATE_EMPTY else EnterKind.CREATE
+        null -> if (empty) dimmed else ready
     }
 
     override fun onAiOverlayHeight(px: Int) {
@@ -2788,6 +2951,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         const val NOTE_MS = 3_500L
         /** How long a ready image's (or a failure's) card stays above the strip untouched. */
         const val AI_CARD_MS = 30_000L
+        /** Read text's or Rewrite's answer waits this long for its field to come back; later, it isn't written in unseen. */
+        const val TEXT_EDIT_TTL_MS = 5_000L
         /** [scrubLevel] once a slide into the editor set the text instead of the slider. */
         const val AIMED = -2
         const val WIDE_PX = 100_000f

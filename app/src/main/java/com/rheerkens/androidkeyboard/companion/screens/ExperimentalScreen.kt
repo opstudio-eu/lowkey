@@ -45,8 +45,8 @@ import com.rheerkens.androidkeyboard.settings.Settings
 
 /**
  * Settings › Experimental: features still being tried out. For now, AI on the keyboard (✨),
- * with OpenAI or the user's own OpenAI-compatible server, which creates images; later actions (such
- * as cleaning up text) share the same connection.
+ * with OpenAI or the user's own OpenAI-compatible server: it creates images, reads text from
+ * pictures and rewrites the field's text, all over the same connection.
  */
 @Composable
 fun ExperimentalScreen(modifier: Modifier) {
@@ -63,8 +63,8 @@ fun ExperimentalScreen(modifier: Modifier) {
             SettingsGroup("AI on the keyboard") {
                 SwitchRow(
                     "AI on the keyboard", s.aiKeyboard, { v -> update { it.copy(aiKeyboard = v) } },
-                    subtitle = "Adds ✨ at the right of the keyboard's top strip: a menu of AI actions. For now it " +
-                        "creates images, which land in your clipboard.",
+                    subtitle = "Adds ✨ at the right of the keyboard's top strip: it creates images, which land in " +
+                        "your clipboard, reads text from pictures, and rewrites the text you typed.",
                 )
                 if (s.aiKeyboard) {
                     ChoiceDialogRow(
@@ -115,7 +115,7 @@ fun ExperimentalScreen(modifier: Modifier) {
                         TextSettingRow(
                             "Text model", s.promptServerModel.ifBlank { "Server default" }, initial = s.promptServerModel,
                             placeholder = "Leave empty for the server's default",
-                            help = "Rewrites your prompt when you tap Improve in the prompt box. Sent as model, if your server needs one.",
+                            help = "Used by Improve, Read text and Rewrite; Read text needs a model that takes pictures. Sent as model, if your server needs one.",
                         ) { v -> update { it.copy(promptServerModel = v) } }
                     }
                 }

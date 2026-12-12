@@ -19,6 +19,8 @@ sealed interface PromptReply {
 object PromptApi {
     /** Text model for Improve on OpenAI. An own server uses [com.rheerkens.androidkeyboard.settings.Settings.promptServerModel]. */
     const val OPENAI_MODEL = "gpt-6-luna"
+    /** [OPENAI_MODEL] as the prompt window's chip names it. */
+    const val OPENAI_MODEL_LABEL = "GPT-6 Luna"
 
     /** Enough for the rewritten prompt, which [INSTRUCTIONS] keeps short. */
     private const val MAX_TOKENS = 400

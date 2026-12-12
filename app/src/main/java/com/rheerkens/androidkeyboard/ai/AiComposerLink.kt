@@ -6,9 +6,10 @@ import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The keyboard's side of the image prompt window ([AiPromptActivity]). Both run in this process: the
+ * The keyboard's side of the AI prompt window ([AiPromptActivity]). Both run in this process: the
  * window is a real, focused text box, so the keys, the mic and other voice tools type into it like
- * into any app, while the images are made, kept and inserted by the keyboard.
+ * into any app, while the images are made, kept and inserted, and text is put into the app's field, by
+ * the keyboard.
  */
 interface AiComposerHost {
     /** Images being made, oldest first; the window lists them with Stop. */
@@ -44,16 +45,35 @@ interface AiComposerHost {
     fun removePromptImage(id: Long)
 
     /**
-     * The prompt in the window of [session]: whether its words are all blank ([empty]) and whether Improve
-     * is rewriting them ([improving]). The keyboard's Create (Enter) follows the window's Create from it.
+     * The prompt in the window of [session]: which [action] its chip has picked, whether there is nothing
+     * to send yet ([empty]: no words to create from, no picture to read, no text to rewrite) and whether
+     * it is busy ([improving]: Improve, Read text or Rewrite is working). The keyboard's Enter follows the
+     * window's button from it.
      */
-    fun promptState(empty: Boolean, improving: Boolean, session: Int)
+    fun promptState(empty: Boolean, improving: Boolean, action: AiAction, session: Int)
+
+    /**
+     * The app field's text when ✨ opened, for Rewrite; null when the field couldn't be read whole (too long
+     * around the cursor). Empty when the field is.
+     */
+    fun fieldText(session: Int): FieldText?
+
+    /**
+     * Read text's answer (inserted at the cursor) or Rewrite's (replacing what it rewrote), for the field the
+     * window of [session] was opened from: it goes in once that field has the keyboard back. Null once
+     * queued, otherwise why it can't be.
+     */
+    fun deliverText(text: String, action: AiAction, session: Int): String?
 }
 
 object AiComposerLink {
     /** The keyboard service while it runs; the window closes without one. */
     @Volatile
     var host: AiComposerHost? = null
+
+    /** When Back last reached the keyboard in the prompt window ([android.os.SystemClock.uptimeMillis]). */
+    @Volatile
+    var backAt = 0L
 
     /** In the prompt box's `privateImeOptions`, so the keyboard knows it isn't an app's field. */
     const val PROMPT_FIELD = "lowkey.aiPrompt"
