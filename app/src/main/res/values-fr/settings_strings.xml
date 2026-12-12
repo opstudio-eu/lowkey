@@ -5,6 +5,7 @@
     <string name="settings_search_no_match">Aucun résultat pour « %1$s ». Essayez un autre mot.</string>
     <plurals name="settings_result_count">
         <item quantity="one">%1$d résultat</item>
+        <item quantity="many">%1$d résultats</item>
         <item quantity="other">%1$d résultats</item>
     </plurals>
     <string name="settings_typing">Saisie</string>
@@ -47,6 +48,7 @@
     <string name="settings_physical">Clavier physique</string>
     <string name="settings_show_physical">Afficher avec un clavier physique</string>
     <string name="settings_show_physical_hint">Le clavier reste réduit à l’écran pour garder la dictée à portée de main. Touchez le bouton du clavier pour l’agrandir.</string>
+    <string name="settings_physical_shortcuts">Lorsque Lowkey est visible, utilisez Ctrl + Alt gauche : D pour démarrer ou arrêter la dictée, Maj + D pour annuler, R pour insérer une dictée récupérée et V pour ouvrir l’historique du presse-papiers. Dans l’historique, utilisez les flèches pour choisir, Entrée pour coller ou Échap pour fermer.</string>
     <string name="settings_theme_system">Système</string>
     <string name="settings_theme_light">Clair</string>
     <string name="settings_theme_dark">Sombre</string>
@@ -69,4 +71,8 @@
     <string name="settings_space_language">Changement de langue</string>
     <string name="settings_space_emoji_hint">Touchez pour les émojis ; appuyez longuement pour changer de langue</string>
     <string name="settings_space_language_hint">Touchez la touche globe pour changer de langue</string>
+    <string name="settings_app_language">Langue de l’application</string>
+    <string name="settings_shortcuts">Raccourcis clavier</string>
+    <string name="settings_clips_off">Ne pas garder de copies</string>
+    <string name="settings_clips_off_hint">Lowkey efface son historique et ne garde plus de copies. Vous pouvez toujours coller depuis Android. Les captures récentes ont leur propre réglage.</string>
 </resources>

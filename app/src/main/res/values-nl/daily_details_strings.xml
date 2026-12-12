@@ -4,7 +4,7 @@
     <string name="backup_added">%1$s en %2$s toegevoegd.</string>
     <string name="backup_restored">%1$s en %2$s toegevoegd; instellingen hersteld.</string>
     <string name="backup_redownload">Download %1$s opnieuw bij Talen en indelingen.</string>
-    <string name="backup_read_failed">Dit bestand kon niet worden gelezen.</string>
+    <string name="backup_read_failed">Kan de back-up niet lezen. Kies het bestand opnieuw en controleer of het op dit toestel beschikbaar is.</string>
     <string name="models_english_detail">Tekst bij elke pauze. Alleen Engels.</string>
     <string name="models_multilingual_detail">Tekst bij elke pauze. Herkent de taal of gebruikt de taal die je kiest.</string>
     <string name="models_distil_detail">Nauwkeurig als een groot model, sneller dan Turbo.</string>
@@ -17,4 +17,13 @@
         <item quantity="one">%1$d dicteerregel</item>
         <item quantity="other">%1$d dicteerregels</item>
     </plurals>
+    <string name="backup_apply_failed">Deze back-up kon niet volledig worden geïmporteerd.</string>
+    <string name="backup_review_title">Back-up controleren</string>
+    <string name="backup_review_counts">Dit bestand bevat %1$s en %2$s. Bestaande items blijven behouden.</string>
+    <string name="backup_review_replace">Je toetsenbordinstellingen worden vervangen. Je keuzes voor AI, leren van je typgedrag, opnemen, het klembord, schermafbeeldingen en updates blijven op dit toestel behouden.</string>
+    <string name="backup_review_confirm">Back-up importeren</string>
+    <string name="backup_not_format">Dit is geen Lowkey-back-up. Kies een bestand dat met Lowkey is geëxporteerd.</string>
+    <string name="backup_too_large">Dit bestand is te groot voor een Lowkey-back-up. Kies een ander back-upbestand.</string>
+    <string name="backup_newer_version">Deze back-up komt uit een nieuwere versie van Lowkey. Werk Lowkey bij voordat je die importeert.</string>
+    <string name="backup_invalid_settings">De back-up bevat ongeldige instellingen. Er is niets gewijzigd. Kies een andere back-up of maak een nieuwe.</string>
 </resources>

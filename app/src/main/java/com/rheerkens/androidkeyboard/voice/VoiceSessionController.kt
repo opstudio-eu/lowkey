@@ -3,6 +3,8 @@ package com.rheerkens.androidkeyboard.voice
 import com.rheerkens.androidkeyboard.dictionary.PhraseRule
 import com.rheerkens.androidkeyboard.speech.SpeechEngine
 import com.rheerkens.androidkeyboard.speech.SpeechEvent
+import com.rheerkens.androidkeyboard.speech.SpeechException
+import com.rheerkens.androidkeyboard.speech.SpeechFailure
 import com.rheerkens.androidkeyboard.speech.AudioChunker
 import com.rheerkens.androidkeyboard.speech.LEVEL_PER_RMS
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +29,7 @@ enum class CancelReason(val label: String) {
 
 enum class VoicePhase(val label: String) { LISTENING("Listening"), FINALIZING("Finalizing") }
 
-/** Result of the most recent capture, shown briefly in the voice row (see [VoiceNotes]). */
+/** Result of the most recent capture, shown in the voice row (see [VoiceNotes]). */
 sealed interface VoiceOutcome {
     data class Inserted(val words: Int, val rulesApplied: Int) : VoiceOutcome
     data class Recoverable(val words: Int) : VoiceOutcome
@@ -38,8 +40,8 @@ sealed interface VoiceOutcome {
         val reason: CancelReason,
         val phase: VoicePhase,
         val wordsDiscarded: Int,
-        /** Engine error message when [reason] is [CancelReason.ENGINE_ERROR]. */
-        val error: String? = null,
+        /** Safe failure category when [reason] is [CancelReason.ENGINE_ERROR]. */
+        val error: SpeechFailure? = null,
         /**
          * The editor kept the provisional words: Android commits composing text when a field
          * loses focus, so they couldn't be removed (switching fields, Home, rotation).
@@ -66,6 +68,7 @@ sealed interface VoiceState {
         val text: String,
         val stoppedAtMs: Long,
         val backlogSeconds: Float = 0f,
+        val allowContinuousRestart: Boolean = true,
     ) : VoiceState
     data object NoModel : VoiceState
     data object NoPermission : VoiceState
@@ -140,6 +143,8 @@ class VoiceSessionController(
     private val onSessionFinished: (VoiceSessionRecord) -> Unit = {},
     /** After a final result, with the session already idle. Never called on explicit cancel. */
     private val onDictationCompleted: (VoiceOutcome) -> Unit = {},
+    /** Null disables expiry; recovery still ends at insertion, discard or the next dictation. */
+    private val recoveryTimeoutMs: () -> Long? = { 60_000L },
 ) {
     private val _state = MutableStateFlow<VoiceState>(VoiceState.Idle())
     val state: StateFlow<VoiceState> = _state.asStateFlow()
@@ -197,7 +202,7 @@ class VoiceSessionController(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                deliver(SpeechEvent.Error(id, e.message ?: e.javaClass.simpleName))
+                deliver(SpeechEvent.Error(id, (e as? SpeechException)?.failure ?: SpeechFailure.RECOGNITION))
             }
         }
         armSilenceTimer(id)
@@ -205,11 +210,17 @@ class VoiceSessionController(
     }
 
     /** Moves Listening → Finalizing once. Returns false (no-op) in any other state. */
-    fun stop(): Boolean {
-        val s = _state.value as? VoiceState.Listening ?: return false
+    fun stop(allowContinuousRestart: Boolean = true): Boolean {
+        val s = _state.value
+        if (s !is VoiceState.Listening) {
+            if (s is VoiceState.Finalizing && !allowContinuousRestart) {
+                _state.value = s.copy(allowContinuousRestart = false)
+            }
+            return false
+        }
         silenceJob?.cancel()
         transitions += "finalizing"
-        _state.value = VoiceState.Finalizing(s.sessionId, s.text, clock(), s.backlogSeconds)
+        _state.value = VoiceState.Finalizing(s.sessionId, s.text, clock(), s.backlogSeconds, allowContinuousRestart)
         engine.stop(s.sessionId)
         return true
     }
@@ -236,8 +247,9 @@ class VoiceSessionController(
         dismissRecovery()
         recoveryText = text
         _canRecover.value = true
+        val timeout = recoveryTimeoutMs()?.coerceIn(60_000L, 600_000L) ?: return
         recoveryExpiry = scope.launch {
-            delay(60_000)
+            delay(timeout)
             recoveryText = null
             _canRecover.value = false
             recoveryExpiry = null
@@ -255,7 +267,7 @@ class VoiceSessionController(
      * Cancels Listening or Finalizing, discarding provisional text.
      * Returns the outcome (with discarded word count), or null if nothing was running.
      */
-    fun cancel(reason: CancelReason, error: String? = null): VoiceOutcome.Cancelled? {
+    fun cancel(reason: CancelReason, error: SpeechFailure? = null): VoiceOutcome.Cancelled? {
         val s = _state.value
         val (id, phase, text) = when (s) {
             is VoiceState.Listening -> Triple(s.sessionId, VoicePhase.LISTENING, s.text)
@@ -326,7 +338,7 @@ class VoiceSessionController(
                 if (config().liveText) sink.showProvisional(event.text)
             }
             is SpeechEvent.Final -> commit(event, s)
-            is SpeechEvent.Error -> cancel(CancelReason.ENGINE_ERROR, event.message)
+            is SpeechEvent.Error -> cancel(CancelReason.ENGINE_ERROR, event.failure)
         }
     }
 
@@ -374,7 +386,8 @@ class VoiceSessionController(
         }
         _state.value = VoiceState.Idle(outcome)
         onDictationCompleted(outcome)
-        if (cfg.continuous && outcome !is VoiceOutcome.Recoverable && !detached) start()
+        if (cfg.continuous && (s as? VoiceState.Finalizing)?.allowContinuousRestart != false &&
+            outcome !is VoiceOutcome.Recoverable && !detached) start()
     }
 
     /**

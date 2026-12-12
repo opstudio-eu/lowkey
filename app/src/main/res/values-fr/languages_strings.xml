@@ -27,4 +27,6 @@
     <string name="languages_size">%1$.1f Mo à télécharger</string>
     <string name="languages_switch_emoji">Maintenez la touche émoji pour changer de clavier.</string>
     <string name="languages_switch_globe">Touchez la touche globe pour changer de clavier.</string>
+    <string name="languages_started">Téléchargement de %1$s…</string>
+    <string name="languages_ready">%1$s est disponible.</string>
 </resources>

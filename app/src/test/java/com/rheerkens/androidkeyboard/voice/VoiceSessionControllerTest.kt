@@ -3,6 +3,7 @@ package com.rheerkens.androidkeyboard.voice
 import com.rheerkens.androidkeyboard.dictionary.PhraseRule
 import com.rheerkens.androidkeyboard.speech.SpeechEngine
 import com.rheerkens.androidkeyboard.speech.SpeechEvent
+import com.rheerkens.androidkeyboard.speech.SpeechFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -66,6 +67,7 @@ class VoiceSessionControllerTest {
         val engine: SpeechEngine,
         var config: VoiceConfig = VoiceConfig(autoCapitalize = false),
         var readiness: VoiceReadiness = VoiceReadiness.READY,
+        recoveryTimeoutMs: () -> Long? = { 60_000L },
     ) {
         val sink = RecordingSink()
         val records = mutableListOf<VoiceSessionRecord>()
@@ -84,12 +86,32 @@ class VoiceSessionControllerTest {
                 completions += it
                 commitsAtCompletion += sink.commits.toList()
             },
+            recoveryTimeoutMs = recoveryTimeoutMs,
         )
     }
 
     private fun TestScope.manual(config: VoiceConfig = VoiceConfig(autoCapitalize = false)): Pair<Harness, ManualEngine> {
         val engine = ManualEngine()
         return Harness(backgroundScope, this, engine, config) to engine
+    }
+
+    @Test
+    fun failuresHaveDistinctLocalizedMessagesAndNeverCommitOrLogDetails() = runTest {
+        val labels = SpeechFailure.entries.map(VoiceNotes::failureLabel)
+        assertEquals(labels.size, labels.distinct().size)
+        val (h, engine) = manual()
+        for (failure in SpeechFailure.entries) {
+            h.controller.start(); runCurrent()
+            val id = h.controller.currentSessionId!!
+            engine.emit(SpeechEvent.Partial(id, "private fixture"))
+            engine.emit(SpeechEvent.Error(id, failure))
+            runCurrent()
+            val result = (h.controller.state.value as VoiceState.Idle).last as VoiceOutcome.Cancelled
+            assertEquals(CancelReason.ENGINE_ERROR, result.reason)
+            assertEquals(failure, result.error)
+            assertTrue(h.sink.commits.isEmpty())
+            assertFalse(h.records.last().toString().contains("private fixture"))
+        }
     }
 
     @Test
@@ -139,6 +161,34 @@ class VoiceSessionControllerTest {
         h.controller.editorInterrupted(CancelReason.EDITOR_CHANGED)
         h.controller.cancel(CancelReason.SWITCHED_TO_KEYS)
         engine.emit(SpeechEvent.Final(id, "cancelled")); runCurrent()
+        assertFalse(h.controller.canRecover.value)
+    }
+
+    @Test
+    fun recoveryCanHonorALongerAccessibilityTimeout() = runTest {
+        val engine = ManualEngine()
+        val h = Harness(backgroundScope, this, engine, recoveryTimeoutMs = { 120_000L })
+        h.sink.accept = false
+        h.controller.start(); runCurrent()
+        h.controller.stop()
+        engine.emit(SpeechEvent.Final(h.controller.currentSessionId!!, "refused")); runCurrent()
+        advanceTimeBy(60_001); runCurrent()
+        assertTrue(h.controller.canRecover.value)
+        advanceTimeBy(60_000); runCurrent()
+        assertFalse(h.controller.canRecover.value)
+    }
+
+    @Test
+    fun recoveryWithNoTimeLimitRemainsAvailableAndStillClearsAtNextDictation() = runTest {
+        val engine = ManualEngine()
+        val h = Harness(backgroundScope, this, engine, recoveryTimeoutMs = { null })
+        h.sink.accept = false
+        h.controller.start(); runCurrent()
+        h.controller.stop()
+        engine.emit(SpeechEvent.Final(h.controller.currentSessionId!!, "refused")); runCurrent()
+        advanceTimeBy(600_001); runCurrent()
+        assertTrue(h.controller.canRecover.value)
+        h.controller.start(); runCurrent()
         assertFalse(h.controller.canRecover.value)
     }
 
@@ -372,6 +422,22 @@ class VoiceSessionControllerTest {
         assertEquals(1, h.sink.commits.size)
         val s = h.controller.state.value
         assertTrue(s is VoiceState.Listening && s.sessionId == 2L)
+    }
+
+    @Test
+    fun explicitStopCanFinishWithoutRestartingContinuousMode() = runTest {
+        for (alreadyFinalizing in listOf(false, true)) {
+            val engine = ScriptedSpeechEngine()
+            val h = Harness(backgroundScope, this, engine, VoiceConfig(continuous = true, autoCapitalize = false))
+            h.controller.start()
+            advanceTimeBy(500)
+            if (alreadyFinalizing) h.controller.stop()
+            h.controller.stop(allowContinuousRestart = false)
+            advanceTimeBy(engine.finalizeDelayMs + 50)
+            runCurrent()
+            assertEquals(1, h.sink.commits.size)
+            assertTrue(h.controller.state.value is VoiceState.Idle)
+        }
     }
 
     @Test

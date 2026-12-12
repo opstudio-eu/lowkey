@@ -11,6 +11,16 @@ import kotlinx.coroutines.launch
 
 /** Make performance comparisons independent of the preview's saved preferences. */
 object TypingProbeConfig {
+    @JvmStatic fun addPreviewTerms(first: String, second: String) {
+        AppGraph.dictionary.addTerm(first)
+        AppGraph.dictionary.addTerm(second)
+    }
+
+    @JvmStatic fun removePreviewTerms(first: String, second: String) {
+        AppGraph.dictionary.state.value.terms.filter { it.text == first || it.text == second }
+            .forEach { AppGraph.dictionary.deleteTerm(it.id) }
+    }
+
     @JvmStatic fun configure(): Settings {
         val before = AppGraph.settings.current
         val defaults = Settings()
@@ -80,16 +90,51 @@ object TypingProbeConfig {
         val word = "Zorblax"
         AppGraph.dictionary.addTerm(word)
         val numberRow = AppGraph.settings.current.numberRow
-        val saved = kotlinx.coroutines.runBlocking { AppGraph.exportBackup(context, uri) }
+        AppGraph.settings.update { it } // Persist defaults even on a fresh install.
+        val saved = kotlinx.coroutines.runBlocking { AppGraph.exportBackup(context, uri) }.getOrThrow()
+        // Simulate an older export. Reject any leak before injecting fixture values and verify
+        // they are excluded from the reviewed snapshot before giving it to the real importer.
+        val local = AppGraph.settings.current
+        val document = org.json.JSONObject(file.readText())
+        val groups = document.getJSONObject("settings")
+        val booleans = groups.getJSONObject("boolean")
+        val strings = groups.getJSONObject("string")
+        check(!booleans.has("learn_from_typing") && !booleans.has("ai_keyboard") && !strings.has("ai_server_url"))
+        check(booleans.getBoolean("number_row") == numberRow)
+        booleans.put("learn_from_typing", !local.learnFromTyping).put("ai_keyboard", !local.aiKeyboard)
+        strings.put("ai_server_url", "https://backup.example")
+        file.writeText(document.toString())
         AppGraph.dictionary.state.value.terms.first { it.text == word }.let { AppGraph.dictionary.deleteTerm(it.id) }
         AppGraph.settings.update { it.copy(numberRow = !numberRow) }
-        val imported = kotlinx.coroutines.runBlocking { AppGraph.importBackup(context, uri) }
+        val pending = kotlinx.coroutines.runBlocking { AppGraph.readBackup(context, uri) }.getOrThrow()
+        check(pending.settings.keys.none { it in setOf("learn_from_typing", "ai_keyboard", "ai_server_url") })
+        check(!AppGraph.dictionary.contains(word) && AppGraph.settings.current.numberRow != numberRow) {
+            "Previewing the backup changed live data before confirmation"
+        }
+        val imported = kotlinx.coroutines.runBlocking { AppGraph.applyBackup(context, pending) }.getOrThrow()
         val wordBack = AppGraph.dictionary.contains(word)
         val settingBack = AppGraph.settings.current.numberRow == numberRow
-        val again = kotlinx.coroutines.runBlocking { AppGraph.importBackup(context, uri) }
+        val again = kotlinx.coroutines.runBlocking { AppGraph.applyBackup(context, pending) }.getOrThrow()
+        val restored = AppGraph.settings.current
+        check(restored.learnFromTyping == local.learnFromTyping && restored.aiKeyboard == local.aiKeyboard &&
+            restored.aiService == local.aiService && restored.aiServerUrl == local.aiServerUrl)
+        val reasonTests = listOf(
+            """{"format":"not a backup"}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NOT_BACKUP,
+            """{"format":"lowkey-backup","version":1,"settings":{"string":{"number_row":"yes"}}}""" to
+                com.rheerkens.androidkeyboard.backup.BackupReadFailure.INVALID_SETTINGS,
+            """{"format":"lowkey-backup","version":2}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NEWER_VERSION,
+            " ".repeat((4 shl 20) + 1) to com.rheerkens.androidkeyboard.backup.BackupReadFailure.TOO_LARGE,
+        )
+        for ((contents, reason) in reasonTests) {
+            file.writeText(contents)
+            val failure = kotlinx.coroutines.runBlocking { AppGraph.readBackup(context, uri) }.exceptionOrNull()
+            check(failure is com.rheerkens.androidkeyboard.backup.BackupReadException && failure.reason == reason) {
+                "Unexpected backup error for $reason: $failure"
+            }
+        }
         AppGraph.dictionary.state.value.terms.firstOrNull { it.text == word }?.let { AppGraph.dictionary.deleteTerm(it.id) }
         file.delete()
-        val report = "export: $saved | import: $imported | word back: $wordBack, setting back: $settingBack | again: $again"
+        val report = "PASS: preview changes nothing; privacy choices kept; invalid, newer and oversized files distinguished; export: $saved | import: $imported | word back: $wordBack, setting back: $settingBack | again: $again"
         check(wordBack && settingBack && again.startsWith("Added 0 words and 0 speech rules")) { report }
         return report
     }

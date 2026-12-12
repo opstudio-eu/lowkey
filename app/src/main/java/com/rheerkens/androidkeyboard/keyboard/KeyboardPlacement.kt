@@ -1,9 +1,25 @@
 package com.rheerkens.androidkeyboard.keyboard
 
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /** Space above the keyboard bar controls for grabbing the expand/minimize grip. */
 const val KEYBOARD_GRIP_SPACE_DP = 8
+
+/** Additional layout room, in dp, without changing Android's actual font scaling or saved geometry. */
+data class KeyboardTextMetrics(
+    val stripControls: Int = 44,
+    val minimizedControls: Int = 48,
+    val voiceControls: Int = 48,
+    val minimumRow: Float = 32f,
+)
+
+fun keyboardTextMetrics(fontScale: Float): KeyboardTextMetrics {
+    val growth = (fontScale.takeIf { it.isFinite() } ?: 1f).minus(1f).coerceIn(0f, 2f)
+    if (growth <= .15f) return KeyboardTextMetrics()
+    val extra = (18f * growth).roundToInt()
+    return KeyboardTextMetrics(44 + extra, 48 + extra, 48 + extra, 48f + 16f * growth)
+}
 
 enum class PlacementMode { NORMAL, ONE_HANDED, FLOATING, SPLIT }
 
@@ -34,23 +50,26 @@ data class KeyboardPlacement(
     val dockedX: Float = .5f,
 ) {
     /** Resize one edge while keeping the opposite edge fixed, including at the limits. */
-    fun resizeVertical(width: Float, height: Float, delta: Float, bottom: Boolean, rows: Int = 4): KeyboardPlacement {
+    fun resizeVertical(width: Float, height: Float, delta: Float, bottom: Boolean, rows: Int = 4,
+        text: KeyboardTextMetrics = KeyboardTextMetrics()): KeyboardPlacement {
         val rowCount = rows.coerceIn(4, 5)
-        val before = frame(width, height, rows = rowCount)
+        val before = frame(width, height, rows = rowCount, text = text)
         val floating = before.mode == PlacementMode.FLOATING
         val room = if (bottom) height - before.top - before.height else before.top
         val requestedRow = (before.rowHeight + (if (bottom) delta else -delta) / rowCount)
             .coerceAtMost(before.rowHeight + room.coerceAtLeast(0f) / rowCount)
         val resized = if (floating) copy(floatingRowHeight = requestedRow) else copy(rowHeight = requestedRow)
-        val after = resized.frame(width, height, rows = rowCount)
+        val after = resized.frame(width, height, rows = rowCount, text = text)
+        if (after.rowHeight == before.rowHeight) return this
         val top = if (bottom) before.top else before.top + before.height - after.height
         return if (floating) resized.copy(floatingRowHeight = after.rowHeight,
             floatingY = (top / (height - after.height).coerceAtLeast(1f)).coerceIn(0f, 1f))
         else resized.copy(rowHeight = after.rowHeight, bottomSpace = (height - top - after.height).coerceAtLeast(0f))
     }
 
-    fun move(width: Float, height: Float, dx: Float, dy: Float, rows: Int = 4): KeyboardPlacement {
-        val before = frame(width, height, rows = rows)
+    fun move(width: Float, height: Float, dx: Float, dy: Float, rows: Int = 4,
+        text: KeyboardTextMetrics = KeyboardTextMetrics()): KeyboardPlacement {
+        val before = frame(width, height, rows = rows, text = text)
         fun horizontal() = relativePosition(before.left + dx, width - before.width)
         return if (before.mode == PlacementMode.FLOATING) copy(
             floatingX = horizontal(),
@@ -80,18 +99,22 @@ data class KeyboardPlacement(
     }
 
     /** Minimized bars use the viewport bottom without changing the saved expanded placement. */
-    fun frame(width: Float, height: Float, compactHeight: Float? = null, rows: Int = 4, minimized: Boolean = false): PlacementFrame {
+    fun frame(width: Float, height: Float, compactHeight: Float? = null, rows: Int = 4, minimized: Boolean = false,
+        text: KeyboardTextMetrics = KeyboardTextMetrics()): PlacementFrame {
         val w = width.safe(360f).coerceAtLeast(1f)
         val h = height.safe(600f).coerceAtLeast(1f)
         val actualMode = if (mode == PlacementMode.SPLIT && w < 480f) PlacementMode.NORMAL else mode
         val floating = actualMode == PlacementMode.FLOATING
         val extra = if (floating && !minimized) 24f else 0f
         val rowCount = rows.coerceIn(4, 5)
-        val barHeight = 49f + KEYBOARD_GRIP_SPACE_DP
-        val maxRow = ((h * .7f - barHeight - extra) / rowCount).coerceIn(1f, 88f)
-        val row = (if (floating) floatingRowHeight else rowHeight).safe(48f).coerceIn(min(32f, maxRow), maxRow)
+        val barHeight = text.stripControls + KEYBOARD_GRIP_SPACE_DP + 5f
+        // Leave the host editor usable in landscape and short split-screen windows.
+        val fraction = if (text.minimumRow > 32f && h >= w && h >= 480f) .80f else .70f
+        val maxRow = ((h * fraction - barHeight - extra) / rowCount).coerceIn(1f, 88f)
+        val row = (if (floating) floatingRowHeight else rowHeight).safe(48f).coerceIn(min(text.minimumRow, maxRow), maxRow)
         val expandedHeight = (barHeight + row * rowCount + extra).coerceAtMost(h)
-        val panelHeight = (if (minimized) barHeight else compactHeight?.plus(extra) ?: expandedHeight).coerceIn(1f, h)
+        val panelHeight = (if (minimized) text.minimizedControls + KEYBOARD_GRIP_SPACE_DP + 1f
+            else compactHeight?.plus(extra) ?: expandedHeight).coerceIn(1f, h)
         val panelWidth = when (actualMode) {
             PlacementMode.NORMAL -> (w * dockedWidth.safe(1f)).coerceIn(min(260f, w), w)
             PlacementMode.ONE_HANDED -> (w * oneHandWidth.safe(.8f)).coerceIn(min(260f, w), (w - 44f).coerceAtLeast(min(260f, w)))

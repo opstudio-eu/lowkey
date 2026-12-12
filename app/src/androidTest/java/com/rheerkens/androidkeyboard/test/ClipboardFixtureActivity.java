@@ -26,6 +26,7 @@ import java.io.InputStream;
 /** A real editor/copy source in another UID. Its image callback reads the delivered URI. */
 public final class ClipboardFixtureActivity extends Activity {
     public static final String SAMPLE = "MiXeD 😀\nsecond line ";
+    public static final String REVIEW_TEXT = "Same visible prefix\n" + "An ordinary line for the preview.\n".repeat(16) + "Distinct final sentence.";
     private EditText editor;
     private TextView status;
     private ImageView preview;
@@ -79,6 +80,9 @@ public final class ClipboardFixtureActivity extends Activity {
         String run = getIntent().getStringExtra("run") == null ? "" : " " + getIntent().getStringExtra("run");
         button(hygiene, "Copy marker", () -> clipboard().setPrimaryClip(ClipData.newPlainText("Fixture", "marker from " + field + " field" + run)));
         button(hygiene, "Copy long text", () -> clipboard().setPrimaryClip(ClipData.newPlainText("Fixture", "long fixture" + run + " " + new String(new char[30_000]).replace((char) 0, (char) 120))));
+        if (getIntent().getBooleanExtra("reviewText", false)) {
+            button(hygiene, "Copy review text", () -> clipboard().setPrimaryClip(ClipData.newPlainText("Fixture", REVIEW_TEXT)));
+        }
         LinearLayout fields = row(root);
         button(fields, "Plain editor", () -> configure(false, false, false));
         button(fields, "Image editor", () -> configure(true, false, false));
@@ -91,6 +95,7 @@ public final class ClipboardFixtureActivity extends Activity {
         });
         button(extra, "Private editor", () -> configure(false, false, true));
         button(extra, "Reject image", () -> { configure(true, false, false); rejectImages = true; });
+        button(extra, "Restart same editor", () -> getSystemService(InputMethodManager.class).restartInput(editor));
         setContentView(root);
         try {
             Bitmap bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888); bitmap.eraseColor(Color.rgb(45,130,220));

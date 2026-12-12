@@ -1,0 +1,57 @@
+<resources>
+    <string name="diagnostics_title">Diagnostic</string>
+    <string name="diagnostics_none">Aucun plantage enregistré. Les détails restent sur ce téléphone jusqu’à ce que vous les copiiez.</string>
+    <string name="diagnostics_crashes">Rapports de plantage</string>
+    <string name="diagnostics_no_reports">Aucun rapport enregistré.</string>
+    <string name="diagnostics_copied">Rapport copié</string>
+    <string name="diagnostics_copy">Copier le rapport de plantage</string>
+    <string name="diagnostics_latest">Dernier rapport : %1$s</string>
+    <string name="diagnostics_engine">Moteur de reconnaissance vocale : %1$s</string>
+    <string name="diagnostics_clear_crashes">Effacer les rapports de plantage</string>
+    <string name="diagnostics_voice_sessions">Sessions de dictée</string>
+    <string name="diagnostics_no_sessions">Aucune session. Dictez depuis le clavier pour les voir ici.</string>
+    <string name="diagnostics_session_summary">Étapes, nombre de mots et durée</string>
+    <string name="diagnostics_session_id">Session nº %1$d</string>
+    <string name="diagnostics_latency">Finalisation : %1$s s</string>
+    <string name="diagnostics_clear_sessions">Effacer le journal des sessions</string>
+    <string name="diagnostics_developer">Développement</string>
+    <string name="diagnostics_audio_input">Source audio de la dictée</string>
+    <string name="diagnostics_test_audio">Extraits de test (débogage)</string>
+    <string name="diagnostics_debug_subtitle">Les versions de débogage peuvent lire les extraits de test fournis à la place du microphone.</string>
+    <string name="diagnostics_technical_log">Journal technique (en anglais)</string>
+    <plurals name="diagnostics_crash_count">
+        <item quantity="one">Lowkey a enregistré %1$d plantage. Copiez le rapport pour le joindre à un signalement.</item>
+        <item quantity="many">Lowkey a enregistré %1$d plantages. Copiez le rapport pour le joindre à un signalement.</item>
+        <item quantity="other">Lowkey a enregistré %1$d plantages. Copiez le rapport pour le joindre à un signalement.</item>
+    </plurals>
+    <plurals name="diagnostics_show_reports">
+        <item quantity="one">Afficher %1$d rapport</item>
+        <item quantity="many">Afficher %1$d rapports</item>
+        <item quantity="other">Afficher %1$d rapports</item>
+    </plurals>
+    <plurals name="diagnostics_show_sessions">
+        <item quantity="one">Afficher %1$d session</item>
+        <item quantity="many">Afficher %1$d sessions</item>
+        <item quantity="other">Afficher %1$d sessions</item>
+    </plurals>
+    <plurals name="diagnostics_words_left">
+        <item quantity="one">%1$d mot laissé dans le champ</item>
+        <item quantity="many">%1$d mots laissés dans le champ</item>
+        <item quantity="other">%1$d mots laissés dans le champ</item>
+    </plurals>
+    <plurals name="diagnostics_words_discarded">
+        <item quantity="one">%1$d mot ignoré</item>
+        <item quantity="many">%1$d mots ignorés</item>
+        <item quantity="other">%1$d mots ignorés</item>
+    </plurals>
+    <plurals name="diagnostics_words_inserted">
+        <item quantity="one">%1$d mot inséré</item>
+        <item quantity="many">%1$d mots insérés</item>
+        <item quantity="other">%1$d mots insérés</item>
+    </plurals>
+    <plurals name="diagnostics_test_audio_count">
+        <item quantity="one">Lit %1$d extrait fourni à la place du microphone, pour les émulateurs et les démonstrations.</item>
+        <item quantity="many">Lit %1$d extraits fournis à tour de rôle à la place du microphone, pour les émulateurs et les démonstrations.</item>
+        <item quantity="other">Lit %1$d extraits fournis à tour de rôle à la place du microphone, pour les émulateurs et les démonstrations.</item>
+    </plurals>
+</resources>

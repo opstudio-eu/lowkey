@@ -1,6 +1,11 @@
 <resources>
     <string name="voice_note_cancelled">Annulé</string>
-    <string name="voice_note_failed">Échec de la dictée · %1$s</string>
+    <string name="voice_note_failed">Échec. Réessayez.</string>
+    <string name="voice_note_allow_mic">Autorisez le micro</string>
+    <string name="voice_note_mic_unavailable">Micro indisponible</string>
+    <string name="voice_note_check_model">Vérifiez le modèle</string>
+    <string name="voice_note_interrupted">Dictée interrompue</string>
+    <string name="voice_setup_step_title">Étape %1$d. %2$s</string>
     <string name="voice_note_ready_to_type">Prêt à saisir</string>
     <string name="voice_note_crash_named">%1$s s’est arrêté de façon inattendue. Utilisez le micro pour réessayer.</string>
     <string name="voice_note_crash">Le modèle s’est arrêté de façon inattendue. Utilisez le micro pour réessayer.</string>
@@ -19,29 +24,37 @@
     <string name="voice_memory_ready">Prêt pour votre prochaine dictée.</string>
     <plurals name="voice_note_cancelled_words">
         <item quantity="one">Annulé · %1$d mot écarté</item>
+        <item quantity="many">Annulé · %1$d mots écartés</item>
         <item quantity="other">Annulé · %1$d mots écartés</item>
     </plurals>
     <plurals name="voice_note_left_in_field">
         <item quantity="one">Arrêté · %1$d mot conservé dans le champ</item>
+        <item quantity="many">Arrêté · %1$d mots conservés dans le champ</item>
         <item quantity="other">Arrêté · %1$d mots conservés dans le champ</item>
     </plurals>
     <plurals name="voice_note_word_count">
         <item quantity="one">%1$d mot</item>
+        <item quantity="many">%1$d mots</item>
         <item quantity="other">%1$d mots</item>
     </plurals>
     <plurals name="voice_note_rules">
         <item quantity="one">%1$d règle</item>
+        <item quantity="many">%1$d règles</item>
         <item quantity="other">%1$d règles</item>
     </plurals>
     <plurals name="voice_memory_seconds">
         <item quantity="one">%1$d seconde</item>
+        <item quantity="many">%1$d secondes</item>
         <item quantity="other">%1$d secondes</item>
     </plurals>
     <plurals name="voice_memory_minutes">
         <item quantity="one">%1$d minute</item>
+        <item quantity="many">%1$d minutes</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
     <string name="voice_entry">Passer à la dictée</string>
     <string name="voice_entry_no_model">Aucun modèle sélectionné</string>
     <string name="voice_entry_ready">Prêt</string>
+    <string name="voice_recovery_no_limit">Conserver la dictée récupérable sans limite de temps</string>
+    <string name="voice_recovery_no_limit_hint">S’applique aux nouvelles dictées à récupérer. Le texte reste en mémoire jusqu’à ce que vous l’insériez, le supprimiez, lanciez une autre dictée ou qu’Android ferme Lowkey. Il n’est ni enregistré ni copié.</string>
 </resources>

@@ -1,6 +1,10 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
 import android.Manifest
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.core.app.ActivityCompat
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -92,14 +94,15 @@ fun UpdatesSection() {
         canNotify = Updates.canNotify(context)
         onPauseOrDispose { }
     }
+    val activity = LocalActivity.current
+    var denied by rememberSaveable { mutableStateOf(false) }
+    var needsSettings by rememberSaveable { mutableStateOf(false) }
     val notificationLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         canNotify = granted && Updates.canNotify(context)
-        if (!canNotify) {
-            // Denied before: only the system settings can allow it now.
-            context.startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-            )
-        }
+        denied = !canNotify
+        // The permission result must never take the user out of Lowkey.
+        needsSettings = !canNotify && activity != null && Build.VERSION.SDK_INT >= 33 &&
+            !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
     }
     val checking = state.status is UpdateStatus.Checking
     val canCheck = !state.busy && state.status !is UpdateStatus.Installing &&
@@ -122,7 +125,8 @@ fun UpdatesSection() {
         } else {
             MainAction(if (checking) stringResource(R.string.updates_checking) else stringResource(R.string.updates_check), ::check, enabled = canCheck && !checking)
             if (state.status is UpdateStatus.Failed) {
-                Note(updateFailureMessage((state.status as UpdateStatus.Failed).reason), Modifier.padding(horizontal = 4.dp))
+                ErrorNotice(updateFailureMessage((state.status as UpdateStatus.Failed).reason),
+                    Modifier.padding(horizontal = 20.dp, vertical = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
             }
         }
         SettingsGroup(stringResource(R.string.updates_title)) {
@@ -133,12 +137,22 @@ fun UpdatesSection() {
                 highlightTitle = "Check for updates automatically",
             )
             if (settings.checkForUpdates && !canNotify && Build.VERSION.SDK_INT >= 33) {
-                Row(Modifier.fillMaxWidth().padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Note(stringResource(R.string.updates_notifications_off), Modifier.weight(1f))
+                Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    val explanation = when {
+                        needsSettings -> R.string.updates_notifications_settings
+                        denied -> R.string.updates_notifications_retry
+                        else -> R.string.updates_notifications_off
+                    }
+                    Note(stringResource(explanation), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     TextButton(
-                        onClick = { notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                        onClick = {
+                            if (needsSettings) {
+                                context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                            } else notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
                         modifier = Modifier.heightIn(min = 48.dp),
-                    ) { Text(stringResource(R.string.updates_allow)) }
+                    ) { Text(stringResource(if (needsSettings) R.string.voice_open_settings else R.string.updates_allow)) }
                 }
             }
         }
@@ -238,7 +252,8 @@ private fun UpdateActions(state: UpdateState) {
             stringResource(R.string.updates_ready_note),
             style = MaterialTheme.typography.bodySmall,
         )
-        is UpdateStatus.Failed -> Text(updateFailureMessage(status.reason), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        is UpdateStatus.Failed -> ErrorNotice(updateFailureMessage(status.reason),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         else -> Text(
             stringResource(R.string.updates_download_note, update.sizeBytes / MB) +
                 if (canInstall) "" else " " + stringResource(R.string.updates_install_access_note),
@@ -246,7 +261,7 @@ private fun UpdateActions(state: UpdateState) {
         )
     }
     Spacer(Modifier.height(8.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         when (status) {
             is UpdateStatus.Downloading -> OutlinedButton(onClick = { AppGraph.updates.cancelDownload() }) { Text(stringResource(R.string.ui_cancel)) }
             // Disabled while the APK is still being handed to the installer, when a retry is ignored.

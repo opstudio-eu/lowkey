@@ -24,11 +24,20 @@ class OnboardingTranslationsTest {
             "language_menu_switch", "picker_retry", "updates_tap_install",
             "resize_top", "about_privacy_body", "photos_allow_all", "search_layouts_label", "search_caps_keywords",
             "image_caption", "image_shape_delete", "theme_advanced", "theme_contrast_low:other", "theme_role_stop",
+            "diagnostics_title", "diagnostics_show_sessions:other", "diagnostics_technical_log",
+            "experimental_keyboard_detail", "experimental_sent_detail", "experimental_credential_refused",
+            "ai_ui_prompt", "ai_ui_request_limit", "ai_ui_attached:other", "ai_ui_running:one",
+            "transfer_connection", "transfer_file", "transfer_storage", "transfer_remote", "brand_visit",
         ).all { it in english })
         for (locale in listOf("-nl", "-fr")) {
             val localized = strings(locale)
-            assertEquals(locale, english.keys, localized.keys)
-            for ((key, source) in english) {
+            // French has a separate category for multiples of a million.
+            val expected = if (locale == "-fr") {
+                english + english.filterKeys { it.endsWith(":other") }
+                    .mapKeys { it.key.removeSuffix(":other") + ":many" }
+            } else english
+            assertEquals(locale, expected.keys, localized.keys)
+            for ((key, source) in expected) {
                 val target = localized.getValue(key)
                 assertTrue("$locale $key must not be blank", target.isNotBlank())
                 assertEquals("$locale $key placeholders",
@@ -45,16 +54,15 @@ class OnboardingTranslationsTest {
         val root = File("src/main/java/com/rheerkens/androidkeyboard")
         val sources = listOf("keyboard/ui", "voice/ui", "editor").flatMap { dir ->
             File(root, dir).walkTopDown().filter { it.extension == "kt" }.toList()
-        } + listOf("UpdateCard.kt", "PhotoAccessCard.kt", "KeyboardThemeScreen.kt").map { File(root, "companion/screens/$it") }
-        // The AI composer is experimental and opted out of this check.
-        val deferred = setOf("AiComposer.kt")
+        } + listOf("UpdateCard.kt", "PhotoAccessCard.kt", "KeyboardThemeScreen.kt", "DiagnosticsScreen.kt", "ExperimentalScreen.kt")
+            .map { File(root, "companion/screens/$it") }
         val exceptions = setOf("ABC")
         val literal = Regex(
             """(?<![\w.])(?:Text|PressTarget|PlacementDragTarget)\(\s*"([\p{Lu}][^"\n]*)"|""" +
                 """StripIconButton\(\s*[^,\n]+,\s*"([\p{Lu}][^"\n]*)"|""" +
                 """(?:contentDescription|stateDescription|onClickLabel)\s*=\s*"([\p{Lu}][^"\n]*)""""
         )
-        val violations = sources.filterNot { it.name in deferred }.flatMap { file ->
+        val violations = sources.flatMap { file ->
             literal.findAll(file.readText()).mapNotNull { match ->
                 val label = match.groupValues.drop(1).firstOrNull { it.isNotEmpty() }
                 if (label == null || label in exceptions) null else "${file.name}: $label"

@@ -35,4 +35,6 @@
     <string name="resize_move_down">Move down</string>
     <string name="resize_move_left">Move left</string>
     <string name="resize_move_right">Move right</string>
+    <string name="tools_cursor">Cursor and selection</string>
+    <string name="tools_cursor_extend">Extend selection</string>
 </resources>

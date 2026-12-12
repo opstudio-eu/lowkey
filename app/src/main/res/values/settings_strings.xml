@@ -47,6 +47,7 @@
     <string name="settings_physical">Physical keyboard</string>
     <string name="settings_show_physical">Show with a physical keyboard</string>
     <string name="settings_show_physical_hint">Stays on screen, minimized, so voice input remains at hand. Tap the keyboard button to expand it.</string>
+    <string name="settings_physical_shortcuts">While Lowkey is visible, use Ctrl + left Alt: D to start or stop dictation, Shift + D to cancel, R to insert a recovered dictation, V for clipboard history. In history, use the arrows to choose, Enter to paste, or Esc to close.</string>
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
@@ -69,4 +70,8 @@
     <string name="settings_space_language">Language switch</string>
     <string name="settings_space_emoji_hint">Tap for emoji; hold to switch language</string>
     <string name="settings_space_language_hint">A globe key; tap to switch language</string>
+    <string name="settings_app_language">App language</string>
+    <string name="settings_shortcuts">Keyboard shortcuts</string>
+    <string name="settings_clips_off">Do not keep copies</string>
+    <string name="settings_clips_off_hint">Lowkey clears its history and stops keeping copies. You can still paste from Android. Recent screenshots have their own switch.</string>
 </resources>

@@ -5,6 +5,14 @@
     <string name="clip_image_unsupported">Copied image. This field doesn\'t accept images</string>
     <string name="clip_screenshot_unsupported">Screenshot. This field doesn\'t accept images</string>
     <string name="clip_preview">Preview</string>
+    <string name="clip_actions">Clipboard actions</string>
+    <string name="clip_show_preview">Show clip preview</string>
+    <string name="clip_hide_preview">Hide clip preview</string>
+    <string name="clip_edit_image">Edit clipboard image</string>
+    <string name="clip_paste_action">Paste this clip</string>
+    <string name="clip_close_actions">Close clipboard actions</string>
+    <string name="clip_preview_loading">Loading preview…</string>
+    <string name="clip_preview_unavailable">Preview unavailable</string>
     <string name="clip_release_edit">Release to edit</string>
     <string name="clip_slide_edit">↑ Slide up to edit</string>
 </resources>

@@ -215,6 +215,8 @@ private enum class Tool(@StringRes val label: Int, val shape: ShapeKind? = null,
 }
 
 private val PALETTE = listOf(0xFFE53935, 0xFFFDD835, 0xFF1E88E5, 0xFF43A047, 0xFF000000, 0xFFFFFFFF).map { it.toInt() }
+private val PALETTE_LABELS = listOf(R.string.image_color_red, R.string.image_color_yellow, R.string.image_color_blue,
+    R.string.image_color_green, R.string.image_color_black, R.string.image_color_white)
 
 /**
  * What the canvas shows under the marks still being drawn: the image with every committed mark up
@@ -452,6 +454,9 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     /** Whether a shape has been moved or resized yet; until then a selected shape shows how. */
     var shapeHintSeen by remember { mutableStateOf(false) }
     var crop by remember(bitmap) { mutableStateOf(full) }
+    var adjustCrop by remember(bitmap) { mutableStateOf(false) }
+    var adjustView by remember(bitmap) { mutableStateOf(false) }
+    var adjustAnnotations by remember(bitmap) { mutableStateOf(false) }
     /** The note being added (index null, at a tapped spot) or edited (index of an existing one). */
     var labelDraft by remember { mutableStateOf<LabelDraft?>(null) }
     var caption by remember { mutableStateOf("") }
@@ -548,7 +553,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onCancel) { Icon(SlimIcons.Close, stringResource(R.string.ui_cancel)) }
         Text(stringResource(R.string.image_edit_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        if (viewZoom.zoom > 1f) TextButton(onClick = { viewZoom = ViewZoom() }) { Text(stringResource(R.string.image_fit)) }
+        IconButton(onClick = { adjustView = true }) { Icon(SlimIcons.Search, stringResource(R.string.image_view_adjust)) }
         // Read the marks and crop so the buttons update with every change.
         marks.size; crop
         IconButton(enabled = history.canUndo, onClick = ::undo) { Icon(SlimIcons.Undo, stringResource(R.string.image_undo)) }
@@ -763,7 +768,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
                         Tool.CROP -> awaitEachGesture {
                             val down = awaitFirstDown()
                             val handle = cropHandleAt(down.position, crop, fit, 40.dp.toPx()) ?: return@awaitEachGesture
-                            val minSide = min(full.width, full.height) * 0.08f
+                            val minSide = cropMinimumSide(full)
                             var last = down.position
                             var recorded = false
                             drag(down.id) { change ->
@@ -938,6 +943,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        TextButton(onClick = { adjustAnnotations = true }) { Text(stringResource(R.string.image_annotations)) }
         Tool.entries.forEach { t ->
             FilterChip(
                 selected = tool == t,
@@ -970,7 +976,8 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     val optionRow = Modifier.fillMaxWidth().height(OPTION_ROW).padding(start = 16.dp, end = 12.dp)
     when (tool) {
         // Reset belongs to the crop tool, within reach without scrolling past unrelated tools.
-        Tool.CROP -> Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+        Tool.CROP -> androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            TextButton(onClick = { adjustCrop = true }) { Text(stringResource(R.string.crop_adjust_buttons)) }
             TextButton(enabled = crop != full, onClick = { change { crop = full } }) {
                 Text(stringResource(R.string.image_crop_reset))
             }
@@ -994,8 +1001,8 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
             fun Mark.Shape.inColor(c: Int) = copy(color = c, width = shapeWidth(levelOf(this), c, filled && kind.fillable))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 val picked = if (isText) solidColor else styled?.color ?: color
-                PALETTE.forEach { c ->
-                    Swatch(c, c == picked, stringResource(R.string.image_color)) {
+                PALETTE.forEachIndexed { index, c ->
+                    Swatch(c, c == picked, stringResource(PALETTE_LABELS[index])) {
                         color = c
                         solidColor = c
                         if (styled != null) restyle { it.inColor(c) }
@@ -1035,6 +1042,44 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
         }
     }
     if (tool != Tool.CROP) Spacer(Modifier.height(10.dp))
+    if (adjustCrop) CropAdjustmentDialog(crop, full, onClose = { adjustCrop = false }) { next ->
+        if (next != crop) change { crop = next }
+        adjustCrop = false
+    }
+    if (adjustView) ViewAdjustmentDialog(viewZoom,
+        adjust = { command -> viewZoom.adjustView(command, canvasSize.width.toFloat(), canvasSize.height.toFloat()) },
+        onChange = { viewZoom = it }, onClose = { adjustView = false },
+    )
+    if (adjustAnnotations) {
+        val area = Area(crop.left, crop.top, crop.right, crop.bottom)
+        AnnotationAdjustmentDialog(
+            marks, selected, area,
+            addShape = { shape ->
+                val filled = fill && shape.fillable
+                val mark = defaultAnnotation(shape, area, color, shapeWidth(strokeLevel, color, filled), filled)
+                change { marks.add(mark) }
+                tool = Tool.entries.first { it.shape == shape }
+                marks.lastIndex.also { selected = it }
+            },
+            addNote = {
+                adjustAnnotations = false
+                labelDraft = LabelDraft(null, Offset(crop.left + crop.width / 4f, crop.top + crop.height / 4f))
+            },
+            editNote = { i ->
+                (marks.getOrNull(i) as? Mark.Label)?.let {
+                    adjustAnnotations = false
+                    labelDraft = LabelDraft(i, Offset(it.x, it.y))
+                }
+            },
+            selectShape = { i, shape ->
+                tool = Tool.entries.first { it.shape == shape }
+                selected = i
+            },
+            change = { i, mark -> if (i in marks.indices && marks[i] != mark) change { marks[i] = mark } },
+            remove = { i -> if (i in marks.indices) { selected = null; change { marks.removeAt(i) } } },
+            onClose = { adjustAnnotations = false },
+        )
+    }
 
     // Caption: sent as text with the image, like a chat app's image send screen.
     Row(
@@ -1043,7 +1088,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
     ) {
         OutlinedTextField(
             caption, { caption = it }, Modifier.weight(1f),
-            placeholder = { Text(stringResource(R.string.image_caption)) },
+            label = { Text(stringResource(R.string.image_caption)) },
             maxLines = 4,
         )
         Spacer(Modifier.width(10.dp))
@@ -1078,7 +1123,7 @@ private fun ColumnScope.EditorBody(bitmap: Bitmap, keys: EditorKeys, onCancel: (
             text = {
                 OutlinedTextField(
                     text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus),
-                    placeholder = { Text(stringResource(R.string.image_note)) }, maxLines = 5,
+                    label = { Text(stringResource(R.string.image_note)) }, maxLines = 5,
                 )
                 LaunchedEffect(Unit) { focus.requestFocus() }
             },

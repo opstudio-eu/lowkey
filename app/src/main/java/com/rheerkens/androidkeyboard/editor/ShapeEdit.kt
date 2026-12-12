@@ -76,8 +76,8 @@ fun Mark.Shape.rotatedTo(degrees: Float, snapDegrees: Float = 4f): Mark.Shape {
  * [rotatedTo] [degrees], kept where it can be found in [area]: if that would leave nothing of a
  * shape that was in the area inside it, it turns only as far as it can on the way.
  */
-fun Mark.Shape.rotatedWithin(degrees: Float, area: Area): Mark.Shape {
-    val target = rotatedTo(degrees)
+fun Mark.Shape.rotatedWithin(degrees: Float, area: Area, snapDegrees: Float = 4f): Mark.Shape {
+    val target = rotatedTo(degrees, snapDegrees)
     if (target.rotation == rotation || !reachableIn(this, area) || reachableIn(target, area)) return target
     val from = rotation
     return furthest({ t -> rotatedTo(from + (degrees - from) * t, snapDegrees = 0f) }) { reachableIn(it, area) }

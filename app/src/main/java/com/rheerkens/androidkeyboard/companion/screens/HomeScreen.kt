@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.models.label
+
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
@@ -30,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,7 +85,7 @@ private fun LanguageHintRow(settings: com.rheerkens.androidkeyboard.settings.Set
         if (installed) stringResource(R.string.language_hint_enable, language) else stringResource(R.string.language_hint_add, language),
         when {
             progress != null -> stringResource(R.string.language_hint_progress, language, (progress * 100).toInt())
-            error != null -> stringResource(R.string.language_hint_failure, error)
+            error != null -> stringResource(R.string.language_hint_failure, error.label())
             else -> stringResource(R.string.language_hint_body, language) +
                 if (installed) "" else " · ${downloadSize(hint)}"
         },
@@ -108,6 +111,7 @@ fun HomeScreen(
     navigate: (Destination) -> Unit,
     openTest: () -> Unit,
     ime: SystemImeStatus.Status,
+    testAnchor: FocusReturnAnchor? = null,
 ) {
     val context = LocalContext.current
     val models by AppGraph.models.state.collectAsStateWithLifecycle()
@@ -171,6 +175,7 @@ fun HomeScreen(
                                 KeyboardSetupState.NOT_SELECTED -> stringResource(R.string.home_choose)
                             },
                             if (setup == KeyboardSetupState.READY) stringResource(R.string.home_test_field) else stringResource(R.string.home_finish_setup),
+                            focusAnchor = testAnchor.takeIf { setup == KeyboardSetupState.READY },
                         ) {
                             when (setup) {
                                 KeyboardSetupState.READY -> openTest()
@@ -194,7 +199,7 @@ fun HomeScreen(
                 }
             }
         }
-        if (scroll.value > 0) {
+        if (remember(scroll) { derivedStateOf { scroll.value > 0 } }.value) {
             Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars)
                 .background(Brand.Deep))
         }

@@ -2,13 +2,15 @@
 
 For installation, see the [README](../README.md#install).
 
+On Android 13 or later, **Settings → App language** opens Android’s language picker for Lowkey. This changes the interface independently of your typing languages.
+
 ## Learn the gestures
 
 Much of what Lowkey does is not written on its keys. Once you have chosen Lowkey as your keyboard in the app, a short tour opens by itself, one time. Each of its four steps asks you to do one thing in a practice field and ticks it off when you have done it: move the cursor by sliding from the red dot on G's corner (on most layouts), select text with Shift and a slide, delete whole words from Backspace, and dictate a sentence. The dictation step offers to set up voice typing if you haven't yet. You can skip a step or the whole tour, and it ends with a list of other things worth trying. It stays on **Home** under **Learn the gestures**. The tour only follows what you do on the keyboard, not what you type.
 
 ## Dictate text
 
-1. Open **Voice** and follow the checklist: allow microphone access, then download a speech model. A completed download becomes active. Open **Voice → Speech models** to see which models are on your phone, switch with **Use**, download others, or delete ones you no longer need. The active model can't be deleted until you choose another.
+1. Open **Voice** and follow the checklist: allow microphone access, then download a speech model. A completed download becomes active. Open **Voice → Speech models** to see which models are on your phone, switch with **Use**, download others, or delete ones you no longer need. Finish dictating before deleting the active model. Review the name and size, then confirm. Choose or download a model to dictate again.
 2. Open a text field and tap the keyboard's microphone button.
 3. Speak, then tap the **checkmark**. Lowkey transcribes on your phone and inserts the finished text.
 
@@ -16,7 +18,7 @@ Lowkey transcribes while you speak. With **Show words as you speak** on, provisi
 
 With **Voice → Dictation settings → Dictate from the keys** enabled, keys return after transcription so you can make corrections. This is the default. Turn it off to use a separate voice mode; its settings for mode recall, auto-start and continuous dictation then appear on that page.
 
-Switching to keys or opening the model picker cancels the capture. Hiding the keyboard, changing fields or moving the cursor also stops a live capture. If you already tapped **Stop** and Lowkey can no longer insert the finished text safely, use **Insert recovered dictation** in a normal text field, or tap **×** to discard it. The finished text stays in memory for up to a minute or until your next dictation. It never goes to the clipboard, and deliberately cancelling does not keep it.
+Switching to keys or opening the model picker cancels the capture. Hiding the keyboard, changing fields or moving the cursor also stops a live capture. If you already tapped **Stop** and Lowkey can no longer insert the finished text safely, use **Insert recovered dictation** in a normal text field, or tap **×** to discard it. By default Lowkey keeps it for a minute, or longer if Android recommends more time for accessibility. To turn the timer off in advance, enable **Keep dictation recovery without a time limit** under **Dictation settings**. Recovery stays in memory only, and still ends when you insert or discard it, start another dictation, or Android closes Lowkey. It never goes to the clipboard, and deliberately cancelling does not keep it.
 
 Under **Voice → Dictation settings → Keep model loaded**, choose how long to keep an idle model in memory. The default is two minutes. Releasing it does not delete the downloaded files. Recording and transcription do not expire, but changing the model or language can release it, as can Android memory pressure.
 
@@ -50,6 +52,8 @@ When typing with two thumbs, touching the next key accepts an earlier pending ta
 
 Space and punctuation apply ready autocorrections in ordinary text fields. URL, email and no-suggestions fields do not show suggestions or apply autocorrection, and selecting text pauses both. If you type faster than the correction is calculated, the word stays as typed so the next key does not have to wait. Press Backspace immediately after a correction to restore what you typed. Tapping a suggestion with the caret inside a word replaces the whole word and keeps any surrounding spaces and punctuation. Add terms to the personal dictionary to use them in suggestions and preserve their casing in dictated text. Spoken-phrase replacement rules are opt-in.
 
+If a suggestion is cut off, tap the magnifying glass (**View full text**) beside the suggestions. The text wraps and scrolls without changing what you typed. Close the preview before choosing a suggestion.
+
 Press Space twice quickly after a word to insert a period and a space. Backspace immediately afterwards undoes the period. This shortcut does not run in password, address, numeric or private fields.
 
 After a space, Lowkey can suggest the next word from repeated wording in the current field and from saved multiword dictionary terms. It looks at up to 2,048 characters before the cursor, without storing that text. These are local phrase matches, not general language-model predictions.
@@ -62,6 +66,8 @@ Common complete English and Dutch words can also suggest an emoji in the right-h
 
 The top row of **Keyboard tools** (tap the three dots beside the microphone, or hold the microphone) has the field's own editing commands: **Select all**, **Cut**, **Copy**, **Paste** and **Undo**. The tools stay open, so you can select all and then cut or copy. Undo works where the app offers it: in ordinary Android text fields, not in every app.
 
+Open **Cursor and selection** in Keyboard tools to move the cursor with four arrow buttons instead of sliding. Turn on **Extend selection** before pressing an arrow to select text, then use **Cut** or **Copy** in the top row. Vertical movement depends on the text field.
+
 Tap **Keyboard tools → Number row** to toggle a dedicated 1–0 row above the letters. The tile shows **On** or **Off**, and the menu closes so you can continue typing. This is the same setting as **Settings → Keyboard → Number row**. It is off by default and works with every language and keyboard mode. In Split mode the digits divide between the two halves. Symbol layouts keep their existing characters and fill the same panel height, so switching layers does not move the keyboard. The number row has the function-key colour, so it stands apart from the letters; turn off **Settings → Appearance → Shaded number row** to give it the letter-key colour instead.
 
 ## Manage your words
@@ -70,7 +76,11 @@ Open **Dictionary → My words** to add, search, edit or delete saved terms. **M
 
 ## Back up your words and settings
 
-Android doesn't back up Lowkey, so a new phone or a reinstall starts empty. Under **Settings → Backup**, **Export words and settings** saves your saved words, speech rules and all settings in one file, `lowkey-backup.json`, wherever you choose with Android's file picker. **Import words and settings** reads it back: words and rules you don't have yet are added, and the settings are replaced. Word lists, speech models and the keyboard theme's photo are not in the file; Lowkey says which languages to download again. The file is readable text, so keep it somewhere private.
+Under **Settings → Backup**, choose **Export words and settings** and pick a private location for `lowkey-backup.json`. This readable file contains your saved words, speech rules and transferable keyboard preferences, including layouts, key shortcuts and appearance. Android does not back up Lowkey automatically.
+
+Choose **Import words and settings** to review the file. Once you confirm, Lowkey adds missing words and rules and replaces the transferable settings if the file contains any. It tells you which word lists to download again. Download speech models and select a keyboard background photo separately.
+
+Privacy choices stay on this device, even when importing an older backup. These include AI and its server address, learning from typing, recording and dictation recovery, clipboard history, screenshots and automatic updates. Recent emoji and credentials also stay local. On a new phone, review those choices separately.
 
 ## Resize, move and split the keyboard
 
@@ -81,6 +91,8 @@ Tap the three dots beside the microphone, or hold the microphone, to open quick 
 The same menu offers **One-handed**, **Floating** and **Split**, with an On/Off label and a checkmark for the active mode. Tap an active mode again to return to the normal keyboard. One-handed has side buttons to move it left/right or restore full width. Floating has a drag bar beneath it and leaves the surrounding app usable. Split is available in wide windows (at least 480 dp); narrower windows show it as unavailable. It shares the middle keys between both thumbs (G and V on QWERTY), and keeps one broad spacebar across the bottom. **Settings** opens the app's **Settings** tab; dictionary management stays in the companion app's **Dictionary** tab.
 
 Lowkey remembers size, position and mode separately for small/large screens and portrait/landscape. **Settings → Keyboard → Split on large screens** chooses Split as the large-screen default; your manual choices are remembered. Turning it off does not cancel a manually chosen Split mode. **Resize and move** opens the controls in a test field. **Reset size and position** resets all saved dimensions without changing the selected modes.
+
+Choose **Adjust with buttons** to change size or position without dragging. Tap the adjustment name to switch between dimensions, then use the two step buttons. The keyboard follows Android's text size and gives larger text more space without changing the saved placement.
 
 When floating, the Backspace gesture can aim at text above the panel; it does not aim through or below it.
 
@@ -103,6 +115,13 @@ The minimized bar sits at the bottom, above Android's navigation area, even if y
 
 With a physical keyboard connected, Lowkey opens minimized by default. **Settings → Keyboard → Show with a physical keyboard** controls whether it stays visible. Lowkey remembers your expanded or minimized choice separately for use with and without a physical keyboard.
 
+While Lowkey is visible, including in the minimized bar, these shortcuts work in non-private fields. Use **left Alt**, not AltGr:
+
+- **Ctrl + Alt + D**: start dictation, or stop and insert it. **Ctrl + Alt + Shift + D** cancels a recording. **Ctrl + Alt + R** inserts a recovered dictation when it is offered.
+- **Ctrl + Alt + V**: open clipboard history. Use **Right/Down** for older items or **Left/Up** for newer items. **Enter** pastes the highlighted item. **Esc** closes without pasting. Only items the current field can accept are shown.
+
+Ordinary typing and **Ctrl + V** still go to the app you are typing in. To leave all combinations to that app, turn off **Settings → Keyboard → Keyboard shortcuts**.
+
 ## Delete words with gestures
 
 Tap Backspace to delete one character. Hold it and slide up to delete words before the cursor. Slide back down to restore words before releasing. The top of the slider deletes everything before the cursor; text after the cursor stays.
@@ -122,18 +141,26 @@ Release near Backspace to cancel. On the full keyboard, slide down from Backspac
 
 ## Paste from clipboard history
 
-The minimized bar shows up to ten recent clips. The full keyboard shows them when you are not typing a word. Swipe sideways to find older clips, tap to paste, or hold to preview. Images can be pasted only into fields that accept them.
+The minimized bar shows up to ten recent clips. The full keyboard shows them when you are not typing a word. Swipe sideways to find older clips, tap to paste, or hold to preview. To preview, edit an image, or paste without holding or sliding, tap the shared three-dot button and choose a clip if there is more than one. Screen readers also offer Preview and, for images, Edit as actions on the clip. Images can be pasted only into fields that accept them.
+
+Text previews in clipboard history scroll. If the current clip is shown on its own and its text is cut off, use the magnifying glass (**View full text**) to read it without pasting. Sensitive clips do not have a preview.
+
+To reread the most recent keyboard message after it leaves the strip, open **Keyboard tools → Show last message**. Lowkey forgets it when you leave the field or close the keyboard. In the voice panel, the last result stays visible until you dictate again or switch modes.
 
 To clear the history and the current clip, tap the bin at the end of the full keyboard's clip row, or use the minimized bar's Backspace fan. Screenshots disappear from the row too. Until something new is copied, the full keyboard shows an undo arrow in its place and the fan offers **Undo clear**; both bring everything back.
 
-Clips are captured while Lowkey is the selected keyboard, even when hidden. A clip stays in history for an hour after you copied or last pasted it; choose 10 minutes, 1 day or until the keyboard restarts under **Settings → Clipboard & images → Keep copied clips**. History never outlasts the app process. Copied images are cached privately and removed when they leave history or the app restarts. Text longer than 20,000 characters is not kept, though you can still paste it while it is the current clip. Clips marked sensitive are not saved in history, and history is hidden in password fields. Nothing you copy while a password or private (incognito) field has focus is saved either, and the clip row shows it as **Copied text**, without a preview.
+Select **Do not keep copies** under **Settings → Clipboard & images → Keep copied clips** to clear copied items from Lowkey and stop saving new ones. Android Paste still works. Recent screenshots have their own switch, and images you create remain available for sharing.
+
+With history on, clips are captured while Lowkey is the selected keyboard, even when hidden. A clip stays in history for an hour after you copied or last pasted it; choose 10 minutes, 1 day or until the keyboard restarts under **Settings → Clipboard & images → Keep copied clips**. History never outlasts the app process. Copied images are cached privately and removed when they leave history or the app restarts. Text longer than 20,000 characters is not kept, though you can still paste it while it is the current clip. Clips marked sensitive are not saved in history, and history is hidden in password fields. Nothing you copy while a password or private (incognito) field has focus is saved either, and the clip row shows it as **Copied text**, without a preview.
 
 Recent screenshots are on by default. They appear once Lowkey may read all your photos: open **Settings → Clipboard & images → Recent screenshots** and choose **Allow all**. Use that switch to turn them off. Up to five screenshots from the last day appear beside your clips. With limited photo access, new screenshots stay hidden; Settings explains how to allow all photos. Choosing **Not now** turns this optional feature off.
 
 
 ## Edit an image before pasting
 
-Hold an image clip, slide up onto its preview, and release to open the image editor. Crop or annotate with drawing tools, shapes, highlights, and text. Pinch to zoom and pan; tap **Fit** to see the whole image.
+Use **Clipboard actions**, choose an image if needed, then tap **Edit** (the pencil). You can also hold the clip, slide up onto its preview, and release. For cropping without dragging, select **Crop → Adjust crop with buttons**, set the four edges, and confirm. Pinch to zoom and pan, or open **Zoom and pan** and use its buttons. **Fit** shows the whole image again.
+
+Open **Annotations** to select and edit marks without touching the canvas. Choose a rectangle, circle, arrow or line from the list, or add a note directly. Edit position, size, angle or endpoints with buttons as applicable. Turn on **Fine steps** for single-pixel or single-degree adjustments. **Undo** also works for button changes and removed annotations.
 
 Tap a shape with its drawing tool selected to move, resize, delete, or restyle it. Rectangles and circles can also rotate. Use Undo and Redo to revise edits.
 
@@ -148,7 +175,7 @@ Turn on **Settings → Experimental → AI on the keyboard** to get ✨ at the r
 Choose the **AI service** once; every action uses it:
 
 - **OpenAI**: paste your API key from platform.openai.com. OpenAI charges that account for what you create.
-- **Your own server**: an HTTPS address (without a password or `?` options) of a server that speaks OpenAI's API, such as one on your private network published with `tailscale serve`, plus an optional bearer **Access token**. The address may be the server or its `/v1` API address.
+- **Your own server**: an HTTPS address (without a password or `?` options) of a server that speaks OpenAI's API, such as one on your private network published with `tailscale serve`, plus an optional bearer **Access token**. The address may be the server or its `/v1` API address. Tokens are tied to the server address. If you change servers or have a token saved before this protection was added, enter the token again or remove it.
 
 ### Create an image
 

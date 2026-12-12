@@ -99,6 +99,8 @@ class ThemeTest {
         // Switch tracks, text field borders and other non-text indicators.
         check("outline", s.outline, "surface", s.surface, AA_NON_TEXT)
         check("outline", s.outline, "surfaceContainer", s.surfaceContainer, AA_NON_TEXT)
+        check("test field edge", s.outline, "surfaceContainerLow", s.surfaceContainerLow, AA_NON_TEXT)
+        check("focused test field", s.primary, "surfaceContainerLow", s.surfaceContainerLow, AA_NON_TEXT)
         assertTrue("$name scheme:\n" + failures.joinToString("\n"), failures.isEmpty())
     }
 }

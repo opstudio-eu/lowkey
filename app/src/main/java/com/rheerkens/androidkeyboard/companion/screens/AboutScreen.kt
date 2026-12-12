@@ -1,5 +1,9 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.intl.LocaleList
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -92,7 +96,7 @@ fun AboutScreen(modifier: Modifier) {
     LazyColumn(modifier.fillMaxWidth(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
         item(key = "version") {
             Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 2.dp)) {
-                Text("Lowkey Keyboard", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.brand_about_name), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.about_version, version), style = MaterialTheme.typography.bodyMedium, color = muted)
             }
         }
@@ -205,12 +209,13 @@ private fun LicenseDialog(title: String, file: String, onDismiss: () -> Unit) {
     // Paragraphs, so long notices are laid out lazily.
     val loading = stringResource(R.string.about_license_loading)
     val missingLicense = stringResource(R.string.about_missing_license)
-    val paragraphs by produceState<List<String>?>(null, file, missingLicense) {
+    val paragraphs by produceState<List<AnnotatedString>?>(null, file, missingLicense) {
         value = withContext(Dispatchers.IO) {
             runCatching {
                 context.assets.open(file).bufferedReader().use { it.readText() }
                     .split(Regex("\\n\\s*\\n")).map { it.trimEnd() }.filter { it.isNotBlank() }
-            }.getOrElse { listOf(missingLicense) }
+                    .map { AnnotatedString(it, SpanStyle(localeList = LocaleList("en"))) }
+            }.getOrElse { listOf(AnnotatedString(missingLicense)) }
         }
     }
     AlertDialog(
@@ -219,7 +224,7 @@ private fun LicenseDialog(title: String, file: String, onDismiss: () -> Unit) {
         title = { Text(title) },
         text = {
             LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(paragraphs ?: listOf(loading)) { Text(it, style = MaterialTheme.typography.bodySmall) }
+                items(paragraphs ?: listOf(AnnotatedString(loading))) { Text(it, style = MaterialTheme.typography.bodySmall) }
             }
         },
     )

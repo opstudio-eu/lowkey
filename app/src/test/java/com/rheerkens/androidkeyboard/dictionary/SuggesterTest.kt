@@ -60,6 +60,35 @@ class SuggesterTest {
         assertEquals("Gradle wrapper", Suggester.arrangeForStrip("", ranked)[1]?.text)
     }
 
+    @Test fun fullPersonalStripSkipsAllDictionaryLookupsAndKeepsPriority() {
+        val saved = listOf("Wordbook", "New World", "Wo", "Word").mapIndexed { i, text ->
+            PersonalTerm(i.toLong(), text, i.toLong())
+        }
+        val s = Suggester({ error("No room for dictionary suggestions") },
+            secondaryLexicons = { error("Secondary languages should not be queried") })
+        assertEquals(listOf("Word", "Wordbook", "Wo", "New World"),
+            s.suggest("wo", saved, limit = 4).map { it.text })
+        assertEquals(listOf("Word", "Wordbook"), s.suggest("wo", saved, limit = 2).map { it.text })
+    }
+
+    @Test fun lastFreeSlotGoesToCompletionWithoutRunningSpellingSearch() {
+        val s = Suggester(listOf("the", "tehran", "tehri"))
+        var checkpoints = 0
+        val result = s.suggest("teh", emptyList(), limit = 1) { checkpoints++ }
+        assertEquals(listOf("tehran"), result.map { it.text })
+        assertEquals(1, checkpoints) // Entry only, no spelling scan.
+    }
+
+    @Test fun equallyCloseSavedTermsStillPreferTheFirstAndExcludePhrases() {
+        val s = Suggester(emptyList())
+        val saved = listOf("abc j", "abcl", "abcj").mapIndexed { i, text ->
+            PersonalTerm(i.toLong(), text, i.toLong())
+        }
+        assertEquals("abcl", s.autocorrection("abck", saved))
+        assertEquals("abcj", s.autocorrection("abck", saved.reversed()))
+        assertNull(s.quickAutocorrection("abck", saved))
+    }
+
     @Test
     fun personalTermsKeepCaseAndBuiltInsFollowTypedCase() {
         assertEquals("ViewModel", suggester.suggest("view", terms).first().text)

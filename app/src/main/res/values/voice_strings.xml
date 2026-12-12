@@ -1,6 +1,11 @@
 <resources>
     <string name="voice_note_cancelled">Cancelled</string>
-    <string name="voice_note_failed">Dictation failed · %1$s</string>
+    <string name="voice_note_failed">Dictation failed. Retry.</string>
+    <string name="voice_note_allow_mic">Allow mic access</string>
+    <string name="voice_note_mic_unavailable">Mic unavailable</string>
+    <string name="voice_note_check_model">Check speech model</string>
+    <string name="voice_note_interrupted">Dictation interrupted</string>
+    <string name="voice_setup_step_title">Step %1$d. %2$s</string>
     <string name="voice_note_ready_to_type">Ready to type</string>
     <string name="voice_note_crash_named">%1$s stopped unexpectedly last time. Use the microphone to try again.</string>
     <string name="voice_note_crash">The model stopped unexpectedly last time. Use the microphone to try again.</string>
@@ -44,4 +49,6 @@
     <string name="voice_entry">Switch to voice typing</string>
     <string name="voice_entry_no_model">No model selected</string>
     <string name="voice_entry_ready">Ready</string>
+    <string name="voice_recovery_no_limit">Keep dictation recovery without a time limit</string>
+    <string name="voice_recovery_no_limit_hint">Applies to new recoveries. Uninserted text stays in memory until you insert or discard it, start another dictation, or Android closes Lowkey. It isn’t saved or copied.</string>
 </resources>

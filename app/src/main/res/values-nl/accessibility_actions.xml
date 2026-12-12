@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_keyboard_position">Klembord %1$d van %2$d</string>
+    <string name="clip_keyboard_controls">Pijlen om te kiezen, Enter om te plakken, Esc om te sluiten</string>
+    <string name="clip_keyboard_empty">Hier kan niets uit het klembord worden geplakt</string>
+    <string name="clip_choose_item">Kies een klemborditem</string>
+    <string name="clip_choose_text">Acties voor gekopieerde tekst: %1$s</string>
+    <string name="clip_choose_image">Acties voor gekopieerde afbeelding</string>
+    <string name="clip_choose_screenshot">Acties voor schermafbeelding</string>
+    <string name="tools_last_message">Laatste melding tonen</string>
+    <string name="tools_hide_last_message">Laatste melding verbergen</string>
+    <string name="voice_panel_listening">Aan het luisteren</string>
+    <string name="crop_adjust_buttons">Uitsnede aanpassen met knoppen</string>
+    <string name="crop_adjust_hint">Posities worden gemeten vanaf de boven- of linkerkant van de oorspronkelijke afbeelding.</string>
+    <string name="crop_edge_left">Linkerrand</string>
+    <string name="crop_edge_top">Bovenrand</string>
+    <string name="crop_edge_right">Rechterrand</string>
+    <string name="crop_edge_bottom">Onderrand</string>
+    <string name="crop_edge_value">%1$s: %2$d px</string>
+    <string name="adjust_increase_named">Vergroten: %1$s</string>
+    <string name="adjust_decrease_named">Verkleinen: %1$s</string>
+    <string name="resize_use_buttons">Aanpassen met knoppen</string>
+    <string name="resize_use_drag">Sleepgrepen tonen</string>
+    <string name="resize_choose_adjustment">Aanpassing: %1$s. Tik om te wisselen</string>
+    <string name="resize_horizontal">Horizontale positie</string>
+    <string name="resize_vertical">Verticale positie</string>
+    <string name="ime_view_full_text">Volledige tekst bekijken</string>
+    <string name="ime_full_text">Volledige tekst</string>
+    <string name="ime_close_text_preview">Tekstvoorbeeld sluiten</string>
+</resources>

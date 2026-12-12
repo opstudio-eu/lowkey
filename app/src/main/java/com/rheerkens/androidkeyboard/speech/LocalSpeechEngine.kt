@@ -1,7 +1,10 @@
 package com.rheerkens.androidkeyboard.speech
 
 import com.rheerkens.androidkeyboard.models.ModelInfo
+import com.rheerkens.androidkeyboard.models.DeleteResult
+import com.rheerkens.androidkeyboard.models.ModelStore
 import com.rheerkens.androidkeyboard.settings.ModelRetention
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -17,11 +20,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -60,7 +66,10 @@ class LocalSpeechEngine(
     private val housekeeping = CoroutineScope(SupervisorJob() + native)
 
     /** Stop signals are registered in [start] so a Stop before collection begins isn't lost. */
-    private val stopSignals = ConcurrentHashMap<Long, CompletableDeferred<Unit>>()
+    private val stopSignals = MutableStateFlow<Map<Long, CompletableDeferred<Unit>>>(emptyMap())
+
+    /** Includes the interval when the microphone is open but the recognizer is still loading. */
+    internal val sessionActive = stopSignals.map { it.isNotEmpty() }.distinctUntilChanged()
 
     // Confined to the native thread.
     private var recognizer: Recognizer? = null
@@ -98,13 +107,17 @@ class LocalSpeechEngine(
 
     override fun start(sessionId: Long): Flow<SpeechEvent> {
         val stopSignal = CompletableDeferred<Unit>()
-        stopSignals[sessionId] = stopSignal
+        stopSignals.update { it + (sessionId to stopSignal) }
         return channelFlow {
             try {
                 val audio = Channel<FloatArray>(MAX_QUEUED_CHUNKS, BufferOverflow.DROP_OLDEST)
                 val queued = AtomicInteger(0)
                 val capture = launch {
-                    audioSource().chunks().collect { chunk ->
+                    audioSource().chunks().catch { cause ->
+                        if (cause !is Exception || cause is CancellationException) throw cause
+                        val failure = if (cause is SecurityException) SpeechFailure.PERMISSION else SpeechFailure.MICROPHONE
+                        throw SpeechException(failure, cause)
+                    }.collect { chunk ->
                         send(SpeechEvent.Level(sessionId, levelOf(chunk)))
                         audio.send(chunk)
                         queued.updateAndGet { minOf(it + 1, MAX_QUEUED_CHUNKS) }
@@ -122,7 +135,13 @@ class LocalSpeechEngine(
                 var changed = false
                 var failure: Throwable? = null
                 val rec = withContext(native) {
-                    val r = ensureLoaded()
+                    val r = try {
+                        ensureLoaded()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw SpeechException(SpeechFailure.MODEL, e)
+                    }
                     coroutineContext.ensureActive() // cancelled while loading: don't open a stream
                     openStream(r, sessionId, { id, text -> lines[id] = text; changed = true }, { failure = it })
                     r
@@ -148,7 +167,7 @@ class LocalSpeechEngine(
                 }
                 stopSignal.await()
                 val text = withContext(native) {
-                    if (streamOwner != sessionId) throw IllegalStateException("Speech stream was interrupted")
+                    if (streamOwner != sessionId) throw SpeechException(SpeechFailure.INTERRUPTED)
                     rec.finish()
                     closeStream(sessionId)
                     failure?.let { throw it }
@@ -156,7 +175,7 @@ class LocalSpeechEngine(
                 }
                 send(SpeechEvent.Final(sessionId, text))
             } finally {
-                stopSignals.remove(sessionId)
+                stopSignals.update { it - sessionId }
                 withContext(NonCancellable + native) {
                     if (streamOwner == sessionId) {
                         runCatching { recognizer?.abort() }
@@ -172,12 +191,12 @@ class LocalSpeechEngine(
     }
 
     override fun stop(sessionId: Long) {
-        stopSignals[sessionId]?.complete(Unit)
+        stopSignals.value[sessionId]?.complete(Unit)
     }
 
     override fun cancel(sessionId: Long) {
         // The caller cancels collection; the flow's finally block aborts this session's stream.
-        stopSignals.remove(sessionId)
+        stopSignals.update { it - sessionId }
     }
 
     /** Frees the loaded model; the next capture loads it again. Deferred while a stream is open. */
@@ -188,6 +207,19 @@ class LocalSpeechEngine(
     }
 
     override fun release() = unload()
+
+    /**
+     * Serialize removal with loads (including warm-up) and close any cached native model first.
+     * A session registers before loading and keeps its stop signal through final transcription.
+     */
+    suspend fun deleteWhenIdle(store: ModelStore, id: String, confirmActive: Boolean): DeleteResult {
+        if (stopSignals.value.isNotEmpty()) return DeleteResult.InUse
+        return withContext(native) {
+            if (streamOwner != null || stopSignals.value.isNotEmpty()) return@withContext DeleteResult.InUse
+            if (loadedId?.substringBefore('|') == id) closeLoaded()
+            store.delete(id, confirmActive)
+        }
+    }
 
     private fun openStream(r: Recognizer, sessionId: Long, onLine: (Long, String) -> Unit, onError: (Throwable) -> Unit) {
         if (streamOwner != null) runCatching { r.abort() } // a stale stream from a cancelled session

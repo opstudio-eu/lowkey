@@ -33,15 +33,17 @@
     <string name="updates_install_generic">Mise à jour de Lowkey</string>
     <string name="updates_completed">Lowkey a été mis à jour vers la version %1$s</string>
     <string name="updates_tap_open">Touchez pour ouvrir Lowkey.</string>
-    <string name="updates_error_invalid">Les informations de mise à jour ne sont pas valides.</string>
+    <string name="updates_error_invalid">Informations de mise à jour invalides. Réessayez plus tard ou consultez les versions sur GitHub.</string>
     <string name="updates_error_check">Impossible de rechercher les mises à jour. Vérifiez votre connexion et réessayez.</string>
     <string name="updates_error_checksum">Le téléchargement est endommagé. Réessayez.</string>
     <string name="updates_error_download_space">Espace insuffisant pour la mise à jour (environ %1$d Mo).</string>
     <string name="updates_error_download">Le téléchargement a échoué. Vérifiez votre connexion et réessayez.</string>
     <string name="updates_error_no_installer">Le programme d’installation Android ne s’est pas ouvert. Réessayez.</string>
     <string name="updates_error_install_space">Espace insuffisant pour installer la mise à jour.</string>
-    <string name="updates_error_mismatch">Android a refusé la mise à jour : elle ne correspond pas à l’application installée.</string>
-    <string name="updates_error_blocked">Android a bloqué la mise à jour.</string>
+    <string name="updates_error_mismatch">La mise à jour ne correspond pas à cette installation. Cherchez une version compatible auprès de la source d’origine.</string>
+    <string name="updates_error_blocked">Android a bloqué la mise à jour. Vérifiez les autorisations d’installation de Lowkey.</string>
     <string name="updates_error_install">Impossible d’installer la mise à jour. Réessayez.</string>
     <string name="updates_checked_now">Vérifié à l’instant</string>
+    <string name="updates_notifications_retry">Les notifications restent désactivées. Choisissez Autoriser pour réessayer ou vérifiez les mises à jour ici.</string>
+    <string name="updates_notifications_settings">Les notifications sont désactivées. Activez-les dans les paramètres Android ou vérifiez les mises à jour ici.</string>
 </resources>

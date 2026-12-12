@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.companion.screens
 
+import com.rheerkens.androidkeyboard.models.label
+
 import com.rheerkens.androidkeyboard.settings.BottomKey
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
@@ -90,91 +92,105 @@ fun LanguagesScreen(modifier: Modifier) {
         )
     }
 
+    // Announce transitions, not every change in the percentage.
+    var previousInstalled by remember { mutableStateOf(packs.installed) }
+    var finished by remember { mutableStateOf<KeyboardLanguage?>(null) }
+    androidx.compose.runtime.LaunchedEffect(packs.installed) {
+        finished = all.firstOrNull { it.id in packs.installed && it.id !in previousInstalled }
+        previousInstalled = packs.installed
+    }
     val list = rememberLazyListState()
     RevealSettingHighlight(list)
-    LazyColumn(modifier.fillMaxWidth(), state = list) {
-        item(key = "summary") { PageSummary(stringResource(R.string.languages_typing_in, current.fullLabel)) }
-        item(key = "yours") {
-            val anyLast = onPhone.any { language -> isLastLanguage(language, installed, s.enabledKeyboards) }
-            val layoutsOn = usableIds.count { it in s.enabledKeyboards }
-            val hints = listOfNotNull(
-                stringResource(R.string.languages_tap).takeIf { onPhone.size > 1 },
-                stringResource(R.string.languages_keep_one).takeIf { anyLast },
-                stringResource(R.string.languages_layout_info),
-                stringResource(if (s.bottomKey == BottomKey.EMOJI) R.string.languages_switch_emoji else R.string.languages_switch_globe).takeIf { layoutsOn > 1 },
-            )
-            SettingsGroup(stringResource(R.string.languages_yours), footer = hints.joinToString(" ")) {
-                onPhone.forEachIndexed { index, language ->
-                    val options = installed.filter { it.language.id == language.id }
-                    val enabled = options.any { it.id in s.enabledKeyboards }
-                    val inUse = current.language.id == language.id
-                    if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    InstalledLanguageRow(
-                        language = language,
-                        enabled = enabled,
-                        inUse = inUse,
-                        last = isLastLanguage(language, installed, s.enabledKeyboards),
-                        layoutLabel = current.layoutLabel,
-                        onUse = {
-                            // As before: the current layout, else the first one that's on, else its own.
-                            val preferred = current.takeIf { it.language.id == language.id }
-                                ?: options.firstOrNull { it.id in s.enabledKeyboards } ?: options.firstOrNull()
-                            if (preferred != null) AppGraph.settings.update { it.selectKeyboard(preferred.id, usableIds) }
-                        },
-                        onEnabled = { on -> AppGraph.settings.update { it.setLanguageEnabled(language.id, on, usableIds) } },
-                        onRemove = { removing = language },
-                    )
-                    // A language written in the Latin alphabet also offers the other letter layouts.
-                    if (enabled && options.size > 1) {
-                        LayoutChips(
-                            language, options, s.enabledKeyboards, onlyOneOn = layoutsOn == 1,
-                            // A search for layouts lands on those of the language you type in.
-                            modifier = if (inUse) settingHighlight("Layouts") else Modifier,
-                        ) { keyboard -> AppGraph.settings.update { it.tapLayout(keyboard.id, usableIds) } }
+    // Keep completion composed even when a download was started far down the catalog.
+    Column(modifier.fillMaxWidth()) {
+        finished?.let { language ->
+            Note(stringResource(R.string.languages_ready, language.localizedName()),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        LazyColumn(Modifier.fillMaxWidth().weight(1f), state = list) {
+            item(key = "summary") { PageSummary(stringResource(R.string.languages_typing_in, current.fullLabel)) }
+            item(key = "yours") {
+                val anyLast = onPhone.any { language -> isLastLanguage(language, installed, s.enabledKeyboards) }
+                val layoutsOn = usableIds.count { it in s.enabledKeyboards }
+                val hints = listOfNotNull(
+                    stringResource(R.string.languages_tap).takeIf { onPhone.size > 1 },
+                    stringResource(R.string.languages_keep_one).takeIf { anyLast },
+                    stringResource(R.string.languages_layout_info),
+                    stringResource(if (s.bottomKey == BottomKey.EMOJI) R.string.languages_switch_emoji else R.string.languages_switch_globe).takeIf { layoutsOn > 1 },
+                )
+                SettingsGroup(stringResource(R.string.languages_yours), footer = hints.joinToString(" ")) {
+                    onPhone.forEachIndexed { index, language ->
+                        val options = installed.filter { it.language.id == language.id }
+                        val enabled = options.any { it.id in s.enabledKeyboards }
+                        val inUse = current.language.id == language.id
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        InstalledLanguageRow(
+                            language = language,
+                            enabled = enabled,
+                            inUse = inUse,
+                            last = isLastLanguage(language, installed, s.enabledKeyboards),
+                            layoutLabel = current.layoutLabel,
+                            onUse = {
+                                // As before: the current layout, else the first one that's on, else its own.
+                                val preferred = current.takeIf { it.language.id == language.id }
+                                    ?: options.firstOrNull { it.id in s.enabledKeyboards } ?: options.firstOrNull()
+                                if (preferred != null) AppGraph.settings.update { it.selectKeyboard(preferred.id, usableIds) }
+                            },
+                            onEnabled = { on -> AppGraph.settings.update { it.setLanguageEnabled(language.id, on, usableIds) } },
+                            onRemove = { removing = language },
+                        )
+                        // A language written in the Latin alphabet also offers the other letter layouts.
+                        if (enabled && options.size > 1) {
+                            LayoutChips(
+                                language, options, s.enabledKeyboards, onlyOneOn = layoutsOn == 1,
+                                // A search for layouts lands on those of the language you type in.
+                                modifier = if (inUse) settingHighlight("Layouts") else Modifier,
+                            ) { keyboard -> AppGraph.settings.update { it.tapLayout(keyboard.id, usableIds) } }
+                        }
                     }
                 }
             }
-        }
-        if (active.isNotEmpty() && !catalogOpen) {
-            item(key = "active") {
-                SettingsGroup(stringResource(R.string.languages_downloads)) { active.forEach { DownloadRow(it, packs) } }
-            }
-        }
-        if (available.isNotEmpty()) {
-            if (!catalogOpen) {
-                item(key = "add") {
-                    MainAction(stringResource(R.string.languages_add), { catalogOpen = true }, icon = SlimIcons.Plus)
+            if (active.isNotEmpty() && !catalogOpen) {
+                item(key = "active") {
+                    SettingsGroup(stringResource(R.string.languages_downloads)) { active.forEach { DownloadRow(it, packs) } }
                 }
-            } else {
-                item(key = "catalog") {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        GroupTitle(stringResource(R.string.languages_add), Modifier.weight(1f))
-                        TextButton(
-                            onClick = { catalogOpen = false },
-                            modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.ui_done)) }
+            }
+            if (available.isNotEmpty()) {
+                if (!catalogOpen) {
+                    item(key = "add") {
+                        MainAction(stringResource(R.string.languages_add), { catalogOpen = true }, icon = SlimIcons.Plus)
                     }
-                    SettingsGroup {
-                        available.forEach { DownloadRow(it, packs) }
-                        TextButton(
-                            onClick = { catalogOpen = false },
-                            modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
-                        ) { Text(stringResource(R.string.ui_done)) }
+                } else {
+                    item(key = "catalog") {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            GroupTitle(stringResource(R.string.languages_add), Modifier.weight(1f))
+                            TextButton(
+                                onClick = { catalogOpen = false },
+                                modifier = Modifier.padding(end = 8.dp).heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.ui_done)) }
+                        }
+                        SettingsGroup {
+                            available.forEach { DownloadRow(it, packs) }
+                            TextButton(
+                                onClick = { catalogOpen = false },
+                                modifier = Modifier.padding(horizontal = 8.dp).heightIn(min = 48.dp),
+                            ) { Text(stringResource(R.string.ui_done)) }
+                        }
                     }
                 }
             }
-        }
-        item(key = "about") {
-            SettingsGroup {
-                DisclosureRow(stringResource(R.string.languages_about), aboutOpen, { aboutOpen = !aboutOpen })
-                if (aboutOpen) {
-                    GroupText(
-                        stringResource(R.string.languages_about_info),
-                    )
+            item(key = "about") {
+                SettingsGroup {
+                    DisclosureRow(stringResource(R.string.languages_about), aboutOpen, { aboutOpen = !aboutOpen })
+                    if (aboutOpen) {
+                        GroupText(
+                            stringResource(R.string.languages_about_info),
+                        )
+                    }
                 }
             }
+            item(key = "end") { Text("", Modifier.padding(8.dp)) }
         }
-        item(key = "end") { Text("", Modifier.padding(8.dp)) }
     }
 }
 
@@ -338,17 +354,19 @@ private fun DownloadRow(language: KeyboardLanguage, packs: LanguagePackState) {
         }
         error?.let {
             Text(
-                stringResource(R.string.voice_download_failed, it),
+                stringResource(R.string.voice_download_failed, it.label()),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
         }
         if (progress != null) {
+            Note(stringResource(R.string.languages_started, name),
+                Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp),
             ) {
                 LinearProgressIndicator(progress = { progress }, modifier = Modifier.weight(1f))
                 Text(

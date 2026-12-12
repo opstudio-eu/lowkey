@@ -49,6 +49,8 @@ internal val settingLabelResources = mapOf(
     "Resize and move" to R.string.settings_resize,
     "Split on large screens" to R.string.settings_split,
     "Reset size and position" to R.string.settings_geometry_reset,
+    "App language" to R.string.settings_app_language,
+    "Keyboard shortcuts" to R.string.settings_shortcuts,
     "Show with a physical keyboard" to R.string.settings_show_physical,
     "Voice typing" to R.string.tab_voice,
     "Dictate from the keys" to R.string.voice_from_keys,
@@ -57,6 +59,7 @@ internal val settingLabelResources = mapOf(
     "Keep dictating" to R.string.voice_continue,
     "Show words as you speak" to R.string.voice_live_text,
     "Stop after silence" to R.string.voice_stop_silence,
+    "Dictation recovery without a time limit" to R.string.voice_recovery_no_limit,
     "Voice language" to R.string.voice_language_label,
     "Keep model loaded" to R.string.voice_memory_keep,
     "Match the spelling of my words" to R.string.dictionary_match_case,
@@ -71,6 +74,18 @@ internal val settingLabelResources = mapOf(
     "Import words and settings" to R.string.settings_import,
     "Layouts" to R.string.search_layouts_label,
     "Updates" to R.string.updates_title,
+    "Diagnostics" to R.string.diagnostics_title,
+    "Dictation audio" to R.string.diagnostics_audio_input,
+    "AI on the keyboard" to R.string.experimental_keyboard,
+    "AI service" to R.string.experimental_service,
+    "OpenAI API key" to R.string.experimental_key_title,
+    "Access token" to R.string.experimental_token_title,
+    "Server address" to R.string.experimental_address_title,
+    "Image model" to R.string.experimental_image_model,
+    "Server model" to R.string.experimental_server_model,
+    "Text model" to R.string.experimental_text_model,
+    "Image quality" to R.string.experimental_quality,
+    "Save to Gallery" to R.string.experimental_gallery,
     "Check for updates automatically" to R.string.updates_auto,
     "Custom" to R.string.theme_custom_option,
     "Colors" to R.string.theme_colors,
@@ -131,6 +146,7 @@ val settingsIndex: List<SettingEntry> = listOfNotNull(
     row("Resize and move", Destination.SETTINGS_KEYBOARD, "size", "height", "width", "position", "bigger", "smaller", "one-handed", "floating"),
     row("Split on large screens", Destination.SETTINGS_KEYBOARD, "split keyboard", "tablet", "foldable"),
     row("Reset size and position", Destination.SETTINGS_KEYBOARD, "default size", "restore"),
+    row("Keyboard shortcuts", Destination.SETTINGS_KEYBOARD, "ctrl", "alt", "sneltoets", "raccourci"),
     row("Show with a physical keyboard", Destination.SETTINGS_KEYBOARD, "hardware keyboard", "bluetooth", "external keyboard", "minimized"),
     // Languages
     page("Languages & layouts", Destination.LANGUAGES, "keyboard languages", "add a language", "download", "remove", "word list", "dictionary"),
@@ -179,6 +195,7 @@ val settingsIndex: List<SettingEntry> = listOfNotNull(
     row("Keep dictating", Destination.SETTINGS_VOICE, "continuous dictation", "continuous", "voice mode"),
     row("Show words as you speak", Destination.SETTINGS_VOICE, "live text", "preview", "provisional", "underline"),
     row("Stop after silence", Destination.SETTINGS_VOICE, "auto stop", "silence", "timeout", "pause"),
+    row("Dictation recovery without a time limit", Destination.SETTINGS_VOICE, "recover", "timeout", "discard"),
     row("Voice language", Destination.SETTINGS_VOICE, "speech language", "dictation language", "same as keyboard"),
     row("Keep model loaded", Destination.SETTINGS_VOICE, "memory", "ram", "unload", "model memory", "speed", "faster", "performance"),
     // Dictionary
@@ -186,6 +203,7 @@ val settingsIndex: List<SettingEntry> = listOfNotNull(
     row("Match the spelling of my words", Destination.DICTIONARY, "capitals", "case", "dictation", "spelling").copy(section = "My words"),
     row("Use speech rules", Destination.DICTIONARY, "speech rules", "replace", "phrase", "replacement", "dictation").copy(section = "Speech rules"),
     // App
+    row("App language", Destination.SETTINGS, "locale", "app language", "taal", "langue"),
     page("Try it", Destination.TRY_IT, "test", "test typing", "test dictation", "test fields"),
     page("Learn the gestures", Destination.TOUR, "tour", "tutorial", "help", "how to", "tips", "move the cursor", "select text",
         "delete words", "slide", "swipe", "trackpad"),
@@ -205,48 +223,67 @@ val settingsIndex: List<SettingEntry> = listOfNotNull(
 fun searchResultRoute(destination: Destination): List<Destination> =
     if (destination == Destination.SETTINGS) listOf(destination) else listOf(Destination.SETTINGS, destination)
 
-/** Lowercase, without accents, and with punctuation as spaces: "Auto-capitalize" → "auto capitalize". */
+private val combiningMarks = Regex("\\p{Mn}+")
+private val separators = Regex("[^\\p{L}\\p{N}]+")
+
+/** Lowercase, without accents, and with punctuation as spaces. */
 internal fun normalizeForSearch(text: String): String =
     Normalizer.normalize(text, Normalizer.Form.NFD)
-        .replace(Regex("\\p{Mn}+"), "")
-        .lowercase()
-        .replace('&', ' ')
-        .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
-        .trim()
+        .replace(combiningMarks, "").lowercase().replace(separators, " ").trim()
 
-/** Matches when [token] starts a word of [text], or occurs in it with the spaces taken out ("autocap"). */
-private fun matchesToken(text: String, token: String): Boolean =
-    text.split(' ').any { it.startsWith(token) } || token.length >= 3 && text.replace(" ", "").contains(token)
+internal data class SettingResult(val entry: SettingEntry, val label: String, val location: String)
 
-/**
- * Settings that match [query], best first. Every word of the query must start a word of the
- * title, a keyword or the page it's on, so "dark" finds Theme and "key vib" finds Vibrate on key
- * press. Title matches rank above keyword matches, which rank above page matches.
- */
-fun searchSettings(
-    query: String,
+/** Build once per UI language. No resource lookups or keyword normalization while typing. */
+internal class SettingsSearchIndex(
     entries: List<SettingEntry> = settingsIndex,
     labelOf: (SettingEntry) -> String = { it.title },
     locationOf: (SettingEntry) -> String = { it.location },
     extraKeywordsOf: (SettingEntry) -> List<String> = { emptyList() },
-): List<SettingEntry> {
-    val q = normalizeForSearch(query)
-    if (q.isEmpty()) return emptyList()
-    val tokens = q.split(' ')
-    return entries.mapIndexedNotNull { index, entry ->
-        val title = normalizeForSearch(labelOf(entry))
-        val keywords = (entry.keywords + entry.title + extraKeywordsOf(entry)).map(::normalizeForSearch)
-        val location = normalizeForSearch(locationOf(entry))
-        val fields = listOf(title) + keywords + location
-        if (!tokens.all { token -> fields.any { matchesToken(it, token) } }) return@mapIndexedNotNull null
-        val score = when {
-            title == q -> 6
-            title.startsWith(q) -> 5
-            tokens.all { matchesToken(title, it) } -> 4
-            keywords.any { it == q || it.startsWith(q) } -> 3
-            tokens.all { token -> (listOf(title) + keywords).any { matchesToken(it, token) } } -> 2
-            else -> 1
+) {
+    private class Field(raw: String) {
+        val text = normalizeForSearch(raw)
+        private val joined = text.replace(" ", "")
+        fun matches(token: String) = text.startsWith(token) || text.contains(" $token") ||
+            (token.length >= 3 && joined.contains(token))
+    }
+
+    private class Row(val result: SettingResult, aliases: List<String>) {
+        private val title = Field(result.label)
+        private val location = Field(result.location)
+        private val keywords = aliases.map(::Field)
+
+        fun score(query: String, tokens: List<String>): Int {
+            if (title.text == query) return 6
+            if (title.text.startsWith(query)) return 5
+            var titleOnly = true
+            var needsLocation = false
+            for (token in tokens) {
+                if (title.matches(token)) continue
+                titleOnly = false
+                if (keywords.any { it.matches(token) }) continue
+                if (!location.matches(token)) return 0
+                needsLocation = true
+            }
+            return when {
+                titleOnly -> 4
+                keywords.any { it.text.startsWith(query) } -> 3
+                needsLocation -> 1
+                else -> 2
+            }
         }
-        Triple(score, index, entry)
-    }.sortedWith(compareByDescending<Triple<Int, Int, SettingEntry>> { it.first }.thenBy { it.second }).map { it.third }
+    }
+
+    private val rows = entries.map {
+        Row(SettingResult(it, labelOf(it), locationOf(it)), it.keywords + it.title + extraKeywordsOf(it))
+    }
+
+    fun search(query: String): List<SettingResult> {
+        val normalized = normalizeForSearch(query)
+        if (normalized.isEmpty()) return emptyList()
+        val tokens = normalized.split(' ')
+        return rows.mapNotNull { row ->
+            val score = row.score(normalized, tokens)
+            if (score == 0) null else score to row.result
+        }.sortedByDescending { it.first }.map { it.second }
+    }
 }

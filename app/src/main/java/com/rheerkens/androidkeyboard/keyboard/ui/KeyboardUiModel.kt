@@ -116,14 +116,17 @@ data class StripState(
     val addPrompt: String? = null,
     val note: StripNote? = null,
     val enabled: Boolean = true,
+    /** One message, kept for review only within this input view. Never written to disk. */
+    val lastNote: StripNote? = null,
 )
 
 /** History is filtered for private editors by the service, independently of word suggestions. */
 internal fun StripState.showsClipHistory(hasClips: Boolean): Boolean =
     note == null && addPrompt == null && !typingWord && hasClips
 
-/** A clipboard-history item in the minimized bar; images are dimmed where the editor refuses them. */
+/** A clipboard-history item; image actions remain available even where paste is unsupported. */
 data class ClipChip(val entry: ClipEntry, val pasteable: Boolean)
+data class ShortcutClipChoice(val entry: ClipEntry, val position: Int, val count: Int)
 
 /** Where a Backspace slide into the editor cuts the text. */
 sealed interface WordAim {
@@ -162,6 +165,8 @@ interface KeyboardActions {
      * a slide that began on the pointing stick (the red dot by G).
      */
     fun onMoveCursor(chars: Int, lines: Int) {}
+    /** A discrete cursor/selection command from the keyboard's tools, without a drag. */
+    fun onStepCursor(chars: Int, lines: Int, extendSelection: Boolean) {}
     /** A slide from the pointing stick (the red dot by G) began to move the cursor ([active]) or ended. */
     fun onCursorSlide(active: Boolean) {}
     fun onEditAction(action: EditAction) {}
@@ -232,6 +237,8 @@ interface KeyboardActions {
     fun onSuggestion(suggestion: Suggestion)
     fun onPasteClipboard(content: ClipboardContent)
     fun onPasteHistory(entry: ClipEntry)
+    fun pasteShortcutClipboard() {}
+    fun closeShortcutClipboard() {}
     /** Clear clips in the full keyboard's strip: what the minimized bar's fan does with Clear clips. */
     fun onClearClipHistory() = onFanCommand(FanCommand.CLEAR_CLIPBOARD)
     /** Undo clear in the full keyboard's strip, while the last clear can still be undone. */

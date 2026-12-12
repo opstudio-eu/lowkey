@@ -35,4 +35,6 @@
     <string name="resize_move_down">Omlaag</string>
     <string name="resize_move_left">Naar links</string>
     <string name="resize_move_right">Naar rechts</string>
+    <string name="tools_cursor">Cursor en selectie</string>
+    <string name="tools_cursor_extend">Selectie uitbreiden</string>
 </resources>

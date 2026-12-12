@@ -33,6 +33,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -120,7 +122,7 @@ fun WelcomeScreen(setup: KeyboardSetupState, onSkip: () -> Unit) {
             }
         }
         // The white system icons must remain legible when large text scrolls the sheet underneath.
-        if (scroll.value > 0) {
+        if (remember(scroll) { derivedStateOf { scroll.value > 0 } }.value) {
             Spacer(Modifier.align(Alignment.TopCenter).fillMaxWidth()
                 .windowInsetsTopHeight(WindowInsets.statusBars)
                 .background(Brand.Deep))
@@ -134,7 +136,7 @@ private fun WelcomeBrand() {
         Icon(painterResource(R.drawable.opstudio_logo_blue), null, Modifier.size(44.dp, 35.dp), tint = Color.White)
         Column {
             Text("Lowkey", style = MaterialTheme.typography.titleLarge.copy(fontSize = 27.sp, lineHeight = 30.sp), color = Color.White)
-            Text("by OpStudio", fontSize = 13.sp, color = Color.White.copy(alpha = .85f))
+            Text(stringResource(R.string.brand_by), fontSize = 13.sp, color = Color.White.copy(alpha = .85f))
         }
     }
 }

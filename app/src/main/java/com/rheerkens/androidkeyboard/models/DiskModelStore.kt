@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
-import java.io.IOException
 import java.io.OutputStream
 import java.net.URL
 import java.security.DigestOutputStream
@@ -83,7 +82,7 @@ class HttpsArtifactFetcher : ArtifactFetcher {
         try {
             withContext(Dispatchers.IO) {
                 val code = connection.responseCode
-                if (code !in 200..299) throw IOException("HTTP $code for ${artifact.name}")
+                if (code !in 200..299) throw TransferException(TransferFailure.Remote(code), "HTTP $code for ${artifact.name}")
                 connection.inputStream.use { input ->
                     val buffer = ByteArray(64 * 1024)
                     while (true) {
@@ -199,7 +198,7 @@ class DiskModelStore(
                     _state.update { it.copy(downloads = it.downloads - id) }
                 } else {
                     _state.update {
-                        it.copy(downloads = it.downloads - id, errors = it.errors + (id to (e.message ?: "Download failed")))
+                        it.copy(downloads = it.downloads - id, errors = it.errors + (id to TransferFailure.from(e)))
                     }
                 }
             } finally {
@@ -212,7 +211,9 @@ class DiskModelStore(
 
     private suspend fun fetchAll(info: ModelInfo) {
         val partial = partialDir(info.id)
-        if (!partial.isDirectory && !partial.mkdirs()) throw IOException("Can't create ${partial.name}")
+        if (!partial.isDirectory && !partial.mkdirs()) {
+            throw TransferException(TransferFailure.Kind.SAVE, "Can't create ${partial.name}")
+        }
         val total = info.installedBytes
         var done = 0L
         var lastReported = -1
@@ -235,7 +236,10 @@ class DiskModelStore(
 
     private fun requireSpace(bytes: Long) {
         val needed = bytes + FREE_SPACE_MARGIN
-        if (freeBytes() in 1 until needed) throw IOException("Not enough storage: ${needed / 1_000_000} MB needed")
+        if (freeBytes() in 1 until needed) {
+            val mb = (needed + 999_999) / 1_000_000
+            throw TransferException(TransferFailure.Storage(mb), "Not enough storage: $mb MB needed")
+        }
     }
 
     /** Streams [artifact] into [target] via a `.tmp` file, verifying size and SHA-256 before the rename. */
@@ -253,15 +257,15 @@ class DiskModelStore(
         }
         if (written != artifact.sizeBytes || digest.digest().toHex() != artifact.sha256) {
             tmp.delete()
-            throw IOException("Checksum mismatch for ${artifact.name}")
+            throw TransferException(TransferFailure.Kind.FILE, "Checksum mismatch for ${artifact.name}")
         }
-        if (!tmp.renameTo(target)) throw IOException("Can't save ${artifact.name}")
+        if (!tmp.renameTo(target)) throw TransferException(TransferFailure.Kind.SAVE, "Can't save ${artifact.name}")
     }
 
     private fun install(info: ModelInfo) {
         val dest = installDir(info.id)
         dest.deleteRecursively()
-        if (!partialDir(info.id).renameTo(dest)) throw IOException("Can't install ${info.name}")
+        if (!partialDir(info.id).renameTo(dest)) throw TransferException(TransferFailure.Kind.SAVE, "Can't install ${info.name}")
         marker(info.id).writeText(fingerprint(info))
     }
 
@@ -276,17 +280,23 @@ class DiskModelStore(
         true
     }
 
-    override fun delete(id: String): DeleteResult = synchronized(commitLock) {
+    override fun delete(id: String, confirmActive: Boolean): DeleteResult = synchronized(commitLock) {
         val s = _state.value
-        when {
-            id !in s.installed -> DeleteResult.NotInstalled
-            id == s.activeId -> DeleteResult.ActiveModelProtected
-            else -> {
-                _state.update { it.copy(installed = it.installed - id) }
-                scope.launch(io) { installDir(id).deleteRecursively() }
-                DeleteResult.Deleted
-            }
+        if (id !in s.installed) return DeleteResult.NotInstalled
+        if (id == s.activeId && !confirmActive) return DeleteResult.ActiveModelProtected
+        // Remove the marker first. A failed removal must never leave a partial model loadable on
+        // the next launch. Finish under the same lock as install so cleanup can't erase a new copy.
+        try {
+            val marker = marker(id)
+            if (marker.exists() && !marker.delete()) return DeleteResult.Failed
+        } catch (_: SecurityException) {
+            return DeleteResult.Failed
         }
+        val removed = try { installDir(id).deleteRecursively() } catch (_: SecurityException) { false }
+        val next = s.activeId?.takeUnless { it == id }
+        if (next != s.activeId) activeSetting.save(next)
+        _state.update { it.copy(installed = it.installed - id, activeId = next) }
+        if (removed) DeleteResult.Deleted else DeleteResult.Failed
     }
 
     override fun modelDir(id: String): File? = if (id in _state.value.installed) installDir(id) else null

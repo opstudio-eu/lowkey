@@ -12,7 +12,7 @@ enum class AiService(val label: String) {
 }
 
 /** An API base URL, or why there is none ([problem], for the user). */
-data class ApiBase(val url: String?, val problem: String?) {
+data class ApiBase(val url: String?, val problem: AiAddressProblem?) {
     /** The endpoint for [path] under this base, such as `images/generations`. */
     fun endpoint(path: String): String? = url?.let { "$it/$path" }
 }
@@ -34,20 +34,20 @@ object AiConnection {
     fun apiBase(service: AiService, serverUrl: String, allowLocalHttp: Boolean = false): ApiBase {
         if (service == AiService.OPENAI) return ApiBase(OPENAI_BASE, null)
         val text = serverUrl.trim()
-        if (text.isEmpty()) return ApiBase(null, "Add your server's address")
-        val uri = try { URI(text) } catch (_: URISyntaxException) { return ApiBase(null, "That isn't a web address") }
+        if (text.isEmpty()) return ApiBase(null, AiAddressProblem.EMPTY)
+        val uri = try { URI(text) } catch (_: URISyntaxException) { return ApiBase(null, AiAddressProblem.MALFORMED) }
         val scheme = uri.scheme?.lowercase()
         val host = uri.host
         if (host.isNullOrEmpty() || (scheme != "https" && scheme != "http")) {
-            return ApiBase(null, "Use a full address, like https://ai.example.net")
+            return ApiBase(null, AiAddressProblem.INCOMPLETE)
         }
         if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) {
             // The address is a setting, so it goes into backups; secrets belong in Access token.
-            return ApiBase(null, "Leave passwords and ?options out; put a token in Access token")
+            return ApiBase(null, AiAddressProblem.HAS_SECRETS)
         }
-        if (uri.port > 65_535) return ApiBase(null, "That port number doesn't exist")
+        if (uri.port > 65_535) return ApiBase(null, AiAddressProblem.BAD_PORT)
         if (scheme == "http" && !(allowLocalHttp && host in LOCAL_HOSTS)) {
-            return ApiBase(null, "Use https://. Lowkey doesn't send prompts over plain http")
+            return ApiBase(null, AiAddressProblem.NOT_HTTPS)
         }
         val path = (uri.rawPath ?: "").trimEnd('/')
         val actionPath = (AiAction.entries.map { it.path } + CHAT_PATH).map { "/$it" }.firstOrNull { path.endsWith(it) }
@@ -56,8 +56,9 @@ object AiConnection {
             path.endsWith("/v1") -> path
             else -> "$path/v1"
         }
-        val port = if (uri.port >= 0) ":${uri.port}" else ""
-        return ApiBase("$scheme://${hostForUrl(host)}$port$base", null)
+        val defaultPort = if (scheme == "https") 443 else 80
+        val port = if (uri.port >= 0 && uri.port != defaultPort) ":${uri.port}" else ""
+        return ApiBase("$scheme://${hostForUrl(host.lowercase())}$port$base", null)
     }
 
     private fun hostForUrl(host: String) = if (':' in host && !host.startsWith("[")) "[$host]" else host
@@ -106,4 +107,5 @@ enum class AiSetup(
     /** The service turned the saved key down (401); it stays so until the key changes. */
     BAD_KEY("key refused", "API key", "Refused", "Fix key", "OpenAI API key"),
     BAD_TOKEN("token refused", "Token", "Refused", "Fix token", "Access token"),
+    REVIEW_TOKEN("check token", "Token", "Check token", "Fix token", "Access token"),
 }

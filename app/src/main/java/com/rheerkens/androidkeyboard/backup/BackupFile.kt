@@ -2,19 +2,25 @@ package com.rheerkens.androidkeyboard.backup
 
 import com.rheerkens.androidkeyboard.dictionary.PersonalTerm
 import com.rheerkens.androidkeyboard.dictionary.PhraseRule
+import com.rheerkens.androidkeyboard.settings.SettingsStore
 import java.io.InputStream
 import java.io.OutputStream
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
-/** What a backup holds: saved words, speech rules, and every setting as stored. */
+/** Saved words, speech rules and transferable keyboard settings. */
 data class BackupContents(
     val terms: List<PersonalTerm>,
     val rules: List<PhraseRule>,
-    /** Stored settings: Boolean, Int, Long, Float, String or a set of strings, by key. */
+    /** Stored settings: Boolean, String or a set of strings, by key. */
     val settings: Map<String, Any>,
 )
+
+internal enum class BackupReadFailure { NOT_BACKUP, INVALID_SETTINGS, TOO_LARGE, NEWER_VERSION }
+
+internal class BackupReadException(val reason: BackupReadFailure, cause: Throwable? = null) :
+    IllegalArgumentException(reason.name, cause)
 
 /**
  * The backup file the user saves and opens with Android's file picker: readable JSON, so it can
@@ -32,11 +38,8 @@ object BackupFile {
     fun write(out: OutputStream, contents: BackupContents, exportedAt: Long) {
         val settings = JSONObject()
         fun group(name: String) = settings.optJSONObject(name) ?: JSONObject().also { settings.put(name, it) }
-        for ((key, value) in contents.settings.toSortedMap()) when (value) {
+        for ((key, value) in SettingsStore.portableSettings(contents.settings).toSortedMap()) when (value) {
             is Boolean -> group("boolean").put(key, value)
-            is Int -> group("int").put(key, value)
-            is Long -> group("long").put(key, value)
-            is Float -> group("float").put(key, value.toDouble())
             is String -> group("string").put(key, value)
             is Set<*> -> group("stringSet").put(key, JSONArray(value.filterIsInstance<String>().sorted()))
         }
@@ -61,13 +64,15 @@ object BackupFile {
             val n = input.read(chunk)
             if (n < 0) break
             buffer.write(chunk, 0, n)
-            require(buffer.size() <= MAX_BYTES) { "This file is too large to be a Lowkey backup" }
+            if (buffer.size() > MAX_BYTES) throw BackupReadException(BackupReadFailure.TOO_LARGE)
         }
         val bytes = buffer.toByteArray()
         try {
             val root = JSONObject(String(bytes, Charsets.UTF_8))
-            require(root.optString("format") == FORMAT) { "This file is not a Lowkey backup" }
-            require(root.optInt("version") in 1..VERSION) { "This backup is from a newer version of Lowkey" }
+            if (root.optString("format") != FORMAT) throw BackupReadException(BackupReadFailure.NOT_BACKUP)
+            val version = root.optInt("version")
+            if (version < 1) throw BackupReadException(BackupReadFailure.NOT_BACKUP)
+            if (version > VERSION) throw BackupReadException(BackupReadFailure.NEWER_VERSION)
             val words = root.optJSONArray("words") ?: JSONArray()
             val terms = List(words.length()) { i ->
                 words.getJSONObject(i).let { PersonalTerm(0, it.getString("text"), it.optLong("addedAt")) }
@@ -76,22 +81,49 @@ object BackupFile {
             val rules = List(spoken.length()) { i ->
                 spoken.getJSONObject(i).let { PhraseRule(0, it.getString("spoken"), it.getString("written"), it.optBoolean("enabled", true)) }
             }
-            val settings = HashMap<String, Any>()
-            root.optJSONObject("settings")?.let { groups ->
-                fun each(name: String, read: (JSONObject, String) -> Any) {
-                    val group = groups.optJSONObject(name) ?: return
-                    for (key in group.keys()) settings[key] = read(group, key)
-                }
-                each("boolean") { o, k -> o.getBoolean(k) }
-                each("int") { o, k -> o.getInt(k) }
-                each("long") { o, k -> o.getLong(k) }
-                each("float") { o, k -> o.getDouble(k).toFloat() }
-                each("string") { o, k -> o.getString(k) }
-                each("stringSet") { o, k -> o.getJSONArray(k).let { a -> List(a.length()) { a.getString(it) }.toSet() } }
-            }
+            val settings = if (root.has("settings")) readSettings(root) else emptyMap()
             return BackupContents(terms, rules, settings)
         } catch (e: JSONException) {
-            throw IllegalArgumentException("This file is not a Lowkey backup", e)
+            throw BackupReadException(BackupReadFailure.NOT_BACKUP, e)
+        }
+    }
+
+    // JSONObject's typed getters can coerce strings, numbers and booleans. Check the original
+    // JSON types before presenting the review, so invalid data can't cause a partial import.
+    private fun readSettings(root: JSONObject): Map<String, Any> {
+        val values = mutableMapOf<String, Any>()
+        try {
+            val groups = root.getJSONObject("settings")
+            for (name in groups.keys()) {
+                val group = groups.getJSONObject(name)
+                for (key in group.keys()) {
+                    require(key !in values)
+                    val raw = group.get(key)
+                    values[key] = when (name) {
+                        "boolean" -> raw.also { require(it is Boolean) }
+                        "string" -> raw.also { require(it is String) }
+                        "stringSet" -> {
+                            require(raw is JSONArray)
+                            buildSet<String> {
+                                for (i in 0 until raw.length()) {
+                                    val item = raw.get(i)
+                                    require(item is String)
+                                    add(item)
+                                }
+                            }
+                        }
+                        // Version 1 also supported numeric preferences.
+                        "int", "long" -> raw.also { require(it is Int || it is Long) }
+                        "float" -> raw.also { require(it is Number && it.toFloat().isFinite()) }
+                        else -> throw JSONException("Unknown settings group")
+                    }
+                }
+            }
+            return SettingsStore.portableSettings(values)
+        } catch (e: JSONException) {
+            throw BackupReadException(BackupReadFailure.INVALID_SETTINGS, e)
+        } catch (e: IllegalArgumentException) {
+            throw BackupReadException(BackupReadFailure.INVALID_SETTINGS, e)
         }
     }
 }

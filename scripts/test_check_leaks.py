@@ -26,7 +26,9 @@ NOREPLY = "1+me" + AT + "users.noreply.github.com"
 
 class LeakCheckTest(unittest.TestCase):
     def setUp(self):
-        self.dir = Path(tempfile.mkdtemp(prefix="leaktest-"))
+        temp = tempfile.TemporaryDirectory(prefix="leaktest-")
+        self.addCleanup(temp.cleanup)  # Git objects can be read-only on Windows.
+        self.dir = Path(temp.name)
         self.denylist = self.dir / "denylist"
         self.denylist.write_text("# test\n" + SECRET + "\n")
         self.repo = self.dir / "repo"
@@ -34,9 +36,6 @@ class LeakCheckTest(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "me")
         self.git("config", "user.email", NOREPLY)
-
-    def tearDown(self):
-        shutil.rmtree(self.dir)
 
     def env(self, **extra):
         env = dict(os.environ, LEAK_DENYLIST=str(self.denylist), GIT_CONFIG_NOSYSTEM="1")
@@ -111,7 +110,7 @@ class LeakCheckTest(unittest.TestCase):
         self.assertLeak(self.check("commits", "HEAD"), "author email contains a private denylist entry")
 
     def test_non_ascii_denylist_entry_in_utf16(self):
-        self.denylist.write_text("Ångström-geheim\n")
+        self.denylist.write_text("Ångström-geheim\n", encoding="utf-8")
         self.commit({"blob.bin": b"\0\1" + "ÅNGSTRÖM-GEHEIM".encode("utf-16-be")})
         self.assertEqual(self.check("allow", "blob.bin")[0], 0)
         code, out = self.check("files")
@@ -174,7 +173,8 @@ class LeakCheckTest(unittest.TestCase):
         self.assertEqual(code, 2)
 
     def hook(self, url, stdin):
-        return subprocess.run(["bash", str(HOOK), "public", str(url)], cwd=self.repo, input=stdin,
+        # Resolve through PATH so Windows can use Git Bash rather than the system WSL launcher.
+        return subprocess.run([shutil.which("bash") or "bash", HOOK.as_posix(), "public", str(url)], cwd=self.repo, input=stdin,
                               capture_output=True, text=True, env=self.env())
 
     def test_pre_push_checks_history_missing_from_destination(self):

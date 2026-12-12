@@ -5,6 +5,14 @@
     <string name="clip_image_unsupported">Image copiée. Ce champ n’accepte pas les images</string>
     <string name="clip_screenshot_unsupported">Capture d’écran. Ce champ n’accepte pas les images</string>
     <string name="clip_preview">Aperçu</string>
+    <string name="clip_actions">Actions du presse-papiers</string>
+    <string name="clip_show_preview">Afficher l’aperçu</string>
+    <string name="clip_hide_preview">Masquer l’aperçu</string>
+    <string name="clip_edit_image">Modifier l’image du presse-papiers</string>
+    <string name="clip_paste_action">Coller cet élément</string>
+    <string name="clip_close_actions">Fermer les actions du presse-papiers</string>
+    <string name="clip_preview_loading">Chargement de l’aperçu…</string>
+    <string name="clip_preview_unavailable">Aperçu indisponible</string>
     <string name="clip_release_edit">Relâchez pour modifier</string>
     <string name="clip_slide_edit">↑ Glissez vers le haut pour modifier</string>
 </resources>

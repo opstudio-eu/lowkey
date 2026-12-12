@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clip_choose_item">Choose a clipboard item</string>
+    <string name="clip_choose_text">Actions for copied text: %1$s</string>
+    <string name="clip_choose_image">Actions for copied image</string>
+    <string name="clip_choose_screenshot">Actions for screenshot</string>
+    <string name="clip_keyboard_position">Clipboard %1$d of %2$d</string>
+    <string name="clip_keyboard_controls">Arrows to choose, Enter to paste, Esc to close</string>
+    <string name="clip_keyboard_empty">No clipboard items can be pasted here</string>
+    <string name="tools_last_message">Show last message</string>
+    <string name="tools_hide_last_message">Hide last message</string>
+    <string name="voice_panel_listening">Listening</string>
+    <string name="crop_adjust_buttons">Adjust crop with buttons</string>
+    <string name="crop_adjust_hint">Positions are measured from the top or left of the original image.</string>
+    <string name="crop_edge_left">Left edge</string>
+    <string name="crop_edge_top">Top edge</string>
+    <string name="crop_edge_right">Right edge</string>
+    <string name="crop_edge_bottom">Bottom edge</string>
+    <string name="crop_edge_value">%1$s: %2$d px</string>
+    <string name="adjust_increase_named">Increase: %1$s</string>
+    <string name="adjust_decrease_named">Decrease: %1$s</string>
+    <string name="resize_use_buttons">Adjust with buttons</string>
+    <string name="resize_use_drag">Show drag handles</string>
+    <string name="resize_choose_adjustment">Adjustment: %1$s. Tap to change</string>
+    <string name="resize_horizontal">Horizontal position</string>
+    <string name="resize_vertical">Vertical position</string>
+    <string name="ime_view_full_text">View full text</string>
+    <string name="ime_full_text">Full text</string>
+    <string name="ime_close_text_preview">Close text preview</string>
+</resources>

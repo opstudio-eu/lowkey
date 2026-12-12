@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -25,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -159,10 +161,15 @@ private fun CommandFanView(spec: FanSpec, hot: FanCommand?) {
 
 @Composable
 private fun FanLabel(icon: ImageVector?, glyph: String?, text: String, ink: Color, modifier: Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
-        else Text(glyph.orEmpty(), color = ink, fontSize = if (glyph == "␣") 18.sp else 15.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
-        Text(text, color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, textAlign = TextAlign.Center)
+    // The wedge must match the drag geometry. Its compact legend can scale up to the space
+    // available; the same commands have full labels in the Backspace accessibility actions.
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f))) {
+        Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
+            else Text(glyph.orEmpty(), color = ink, fontSize = if (glyph == "␣") 18.sp else 15.sp, fontWeight = FontWeight.Bold, lineHeight = 18.sp)
+            Text(text, color = ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, lineHeight = 12.sp, textAlign = TextAlign.Center)
+        }
     }
 }
 

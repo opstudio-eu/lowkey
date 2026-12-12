@@ -8,6 +8,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SettingsSearchTest {
+    private fun searchSettings(
+        query: String,
+        labelOf: (SettingEntry) -> String = { it.title },
+        locationOf: (SettingEntry) -> String = { it.location },
+        extraKeywordsOf: (SettingEntry) -> List<String> = { emptyList() },
+    ) = SettingsSearchIndex(labelOf = labelOf, locationOf = locationOf, extraKeywordsOf = extraKeywordsOf)
+        .search(query).map { it.entry }
+
+    @Test fun localizedLabelsAreResolvedOnceAndTravelWithTheResult() {
+        var reads = 0
+        val index = SettingsSearchIndex(labelOf = { entry ->
+            reads++
+            if (entry.title == "Keyboard shortcuts") "Sneltoetsen" else entry.title
+        })
+        for (prefix in listOf("snel", "sneltoets", "ctrl")) {
+            assertEquals("Sneltoetsen", index.search(prefix).first().label)
+        }
+        assertEquals(settingsIndex.size, reads)
+    }
+
     private fun titles(query: String) = searchSettings(query).map { it.title }
 
     @Test fun blankQueryShowsNothing() {

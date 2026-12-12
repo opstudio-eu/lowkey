@@ -27,4 +27,6 @@
     <string name="languages_size">Download van %1$.1f MB</string>
     <string name="languages_switch_emoji">Houd de emojitoets ingedrukt om van toetsenbord te wisselen.</string>
     <string name="languages_switch_globe">Tik op de wereldboltoets om van toetsenbord te wisselen.</string>
+    <string name="languages_started">%1$s wordt gedownload…</string>
+    <string name="languages_ready">%1$s is klaar voor gebruik.</string>
 </resources>

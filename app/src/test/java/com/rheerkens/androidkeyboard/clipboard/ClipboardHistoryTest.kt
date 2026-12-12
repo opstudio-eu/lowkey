@@ -72,6 +72,18 @@ class ClipboardHistoryTest {
         assertEquals(listOf(ClipboardHistory.MAX_TEXT_CHARS), history.texts().map { it.length })
     }
 
+    @Test fun optingOutHidesCopiesImmediatelyAndClearsThemBeforeReEnabling() {
+        var enabled = true
+        val history = ClipboardHistory(context, keepCopies = { enabled })
+        history.record(text("old"))
+        enabled = false
+        assertEquals(emptyList<String>(), history.shown())
+        history.forgetCopies()
+        history.record(text("new"))
+        enabled = true
+        assertEquals(emptyList<String>(), history.texts())
+    }
+
     @Test
     fun sensitiveClipsAreNotKept() {
         val history = history()

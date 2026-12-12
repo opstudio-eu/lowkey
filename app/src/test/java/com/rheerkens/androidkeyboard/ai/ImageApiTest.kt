@@ -1,5 +1,7 @@
 package com.rheerkens.androidkeyboard.ai
 
+import com.rheerkens.androidkeyboard.R
+
 import com.rheerkens.androidkeyboard.settings.Settings
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -13,7 +15,7 @@ class ImageApiTest {
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3)
 
     /** The Create image endpoint for an own server's address, and why there is none. */
-    private data class Endpoint(val url: String?, val problem: String?)
+    private data class Endpoint(val url: String?, val problem: AiAddressProblem?)
     private fun own(url: String, local: Boolean = false) = AiConnection.apiBase(AiService.OWN_SERVER, url, local)
         .let { Endpoint(it.endpoint(AiAction.CREATE_IMAGE.path), it.problem) }
 
@@ -43,13 +45,23 @@ class ImageApiTest {
 
     @Test
     fun badAddressesSayWhy() {
-        assertEquals("Add your server's address", own("  ").problem)
-        assertTrue(own("images.example.net").problem!!.startsWith("Use a full address"))
-        assertTrue(own("ftp://images.example.net").problem!!.startsWith("Use a full address"))
-        assertTrue(own("https://name:secret@localhost").problem!!.contains("Access token"))
-        assertTrue(own("https://images.example.net/?key=abc").problem!!.contains("Access token"))
-        assertTrue(own("https://images.example.net/#x").problem!!.contains("Access token"))
-        assertEquals("That port number doesn't exist", own("https://images.example.net:99999").problem)
+        assertEquals(AiAddressProblem.EMPTY, own("  ").problem)
+        assertEquals(AiAddressProblem.INCOMPLETE, own("images.example.net").problem)
+        assertEquals(AiAddressProblem.INCOMPLETE, own("ftp://images.example.net").problem)
+        assertEquals(AiAddressProblem.HAS_SECRETS, own("https://name:secret@localhost").problem)
+        assertEquals(AiAddressProblem.HAS_SECRETS, own("https://images.example.net/?key=abc").problem)
+        assertEquals(AiAddressProblem.HAS_SECRETS, own("https://images.example.net/#x").problem)
+        assertEquals(AiAddressProblem.BAD_PORT, own("https://images.example.net:99999").problem)
+        assertEquals(AiAddressProblem.NOT_HTTPS, own("http://images.example.net").problem)
+    }
+
+    @Test
+    fun localizedFailureDoesNotDependOnProviderWording() {
+        val reason = """{"error":{"message":"Untranslated provider message"}}"""
+        val image = ImageApi.parse(429, reason) as ImageReply.Failed
+        val prompt = PromptApi.parse(503, reason) as PromptReply.Failed
+        assertEquals(AiReplyError(R.string.ai_ui_request_limit), image.presentation)
+        assertEquals(AiReplyError(R.string.ai_ui_request_server, 503), prompt.presentation)
     }
 
     @Test
@@ -93,7 +105,8 @@ class ImageApiTest {
     @Test
     fun refusesImagesLargerThanTheHistoryKeeps() {
         val huge = "A".repeat(ImageApi.MAX_IMAGE_BYTES / 3 * 4 + 8)
-        assertEquals(ImageReply.Failed("The image is too large"), ImageApi.parse(200, """{"data":[{"b64_json":"$huge"}]}"""))
+        assertEquals(ImageReply.Failed("The image is too large", presentation = AiReplyError(R.string.ai_ui_image_large)),
+            ImageApi.parse(200, """{"data":[{"b64_json":"$huge"}]}"""))
     }
 
     @Test
@@ -107,12 +120,14 @@ class ImageApiTest {
 
     @Test
     fun errorsArePlain() {
-        assertEquals(ImageReply.Failed("The API key or token was refused", refused = true),
+        assertEquals(ImageReply.Failed("The API key or token was refused", refused = true, presentation = AiReplyError.http(401)),
             ImageApi.parse(401, """{"error":{"message":"Incorrect API key provided: sk-abc."}}"""))
-        assertEquals(ImageReply.Failed("Not done: Your request was rejected by the safety system"),
+        assertEquals(ImageReply.Failed("Not done: Your request was rejected by the safety system", presentation = AiReplyError.http(400)),
             ImageApi.parse(400, """{"error":{"message":"Your request was rejected by the safety system. More text here."}}"""))
-        assertEquals(ImageReply.Failed("Too many requests or no credit left"), ImageApi.parse(429, ""))
-        assertEquals(ImageReply.Failed("The AI service had a problem (502). Try again"), ImageApi.parse(502, "Bad gateway"))
+        assertEquals(ImageReply.Failed("Too many requests or no credit left", presentation = AiReplyError.http(429)),
+            ImageApi.parse(429, ""))
+        assertEquals(ImageReply.Failed("The AI service had a problem (502). Try again", presentation = AiReplyError.http(502)),
+            ImageApi.parse(502, "Bad gateway"))
     }
 
     @Test
@@ -127,25 +142,25 @@ class ImageApiTest {
     @Test
     fun jobNeedsAKeyForOpenAi() {
         val on = Settings(aiKeyboard = true)
-        assertEquals("Add your OpenAI API key in Settings › Experimental", imageJob(on, "cat", { null }, false).problem)
-        val job = imageJob(on, "  cat  ", { "sk-test" }, false).job!!
+        assertEquals(AiSetupProblem.ADD_KEY, imageJob(on, "cat", { _, _ -> Credential(null) }, false).problem)
+        val job = imageJob(on, "  cat  ", { _, _ -> Credential("sk-test") }, false).job!!
         assertEquals("cat", job.prompt)
         assertEquals("sk-test", job.token)
         assertEquals("https://api.openai.com/v1/images/generations", job.endpoint)
         assertEquals(ImageModel.FLARE.id, job.model)
-        assertEquals("Describe the image first", imageJob(on, " ", { "sk-test" }, false).problem)
+        assertEquals(AiSetupProblem.DESCRIBE, imageJob(on, " ", { _, _ -> Credential("sk-test") }, false).problem)
     }
 
     @Test
     fun ownServerTokenIsOptional() {
         val s = Settings(aiKeyboard = true, aiService = AiService.OWN_SERVER, aiServerUrl = "https://img.example")
-        val job = imageJob(s, "cat", { null }, false).job!!
+        val job = imageJob(s, "cat", { _, _ -> Credential(null) }, false).job!!
         assertNull(job.token)
         assertNull(job.model)
         assertTrue(!JSONObject(ImageApi.requestBody("x", null, null)).has("model"))
-        assertEquals("flux", imageJob(s.copy(imageServerModel = " flux "), "cat", { null }, false).job!!.model)
+        assertEquals("flux", imageJob(s.copy(imageServerModel = " flux "), "cat", { _, _ -> Credential(null) }, false).job!!.model)
         assertEquals("https://img.example/v1/images/generations", job.endpoint)
-        assertEquals("Check your server's address in Settings › Experimental",
-            imageJob(s.copy(aiServerUrl = "http://img.example"), "cat", { null }, false).problem)
+        assertEquals(AiSetupProblem.CHECK_ADDRESS,
+            imageJob(s.copy(aiServerUrl = "http://img.example"), "cat", { _, _ -> Credential(null) }, false).problem)
     }
 }

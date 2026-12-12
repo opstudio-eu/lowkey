@@ -6,7 +6,7 @@ data class EditorContext(val before: String) {
     val token: String get() = before.takeLast(96).takeLastWhile { !it.isWhitespace() }
     val wordStartsSentence: Boolean get() {
         val raw = before.takeLast(word.length + 64).dropLast(word.length)
-        val trimmed = raw.trimEnd(' ', '\t', '"', '\'', '(')
+        val trimmed = raw.trimEnd(' ', '\t', '"', '\'', '(', '«', '“', '‘', '\u00A0', '\u202F')
         return if (trimmed.isEmpty()) raw.length < 64 else trimmed.last() in ".!?\n"
     }
 

@@ -19,6 +19,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +30,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -48,6 +55,7 @@ fun RowScope.SuggestionStrip(
     session: Int,
     actions: KeyboardActions,
     undoClear: Boolean = false,
+    onReviewText: (() -> Unit)? = null,
 ) {
     val c = LocalKeyboardColors.current
     Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
@@ -60,7 +68,8 @@ fun RowScope.SuggestionStrip(
                         ClipboardChip(sensitive, strip.imagePasteSupported, actions)
                     }
                 }
-                ClipHistoryRow(clips, session, actions, Modifier.weight(1f).fillMaxHeight(), chipHeight = 34.dp)
+                ClipHistoryRow(clips, session, actions, Modifier.weight(1f).fillMaxHeight(),
+                    chipHeight = (LocalKeyboardTextMetrics.current.stripControls - 10).dp)
                 StripIconButton(SlimIcons.Trash, stringResource(R.string.ime_clipboard_clear), onTap = actions::onClearClipHistory)
             }
             strip.note != null -> Text(
@@ -69,7 +78,7 @@ fun RowScope.SuggestionStrip(
                 fontSize = 13.sp,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
             )
             strip.addPrompt != null -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 PressTarget(
@@ -95,23 +104,51 @@ fun RowScope.SuggestionStrip(
             !strip.enabled -> Spacer(Modifier.fillMaxSize())
             !strip.typingWord && undoClear -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    ClipboardChip(strip.clipboard, strip.imagePasteSupported, actions)
+                    ReviewableClipboardChip(strip.clipboard, strip.imagePasteSupported, actions, onReviewText)
                 }
                 StripIconButton(SlimIcons.Undo, stringResource(R.string.ime_clipboard_undo_clear), onTap = actions::onUndoClearClipHistory)
             }
-            !strip.typingWord -> ClipboardChip(strip.clipboard, strip.imagePasteSupported, actions)
+            !strip.typingWord -> ReviewableClipboardChip(strip.clipboard, strip.imagePasteSupported, actions, onReviewText)
             else -> Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 strip.slots.forEachIndexed { i, s ->
                     if (i > 0) Box(Modifier.width(1.dp).height(20.dp).background(c.chipDivider))
                     SuggestionChip(s, Modifier.weight(1f).fillMaxHeight(), center = i == 1, actions = actions)
                 }
+                // Reserve the same space during typing. Changing widths after text layout moves
+                // the tap targets and schedules another composition for each new suggestion.
+                if (onReviewText != null) ReviewTextButton(actions, onReviewText)
+                else Spacer(Modifier.width(44.dp))
             }
         }
     }
 }
 
 @Composable
-private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, actions: KeyboardActions) {
+private fun ReviewableClipboardChip(content: ClipboardContent?, imageSupported: Boolean,
+    actions: KeyboardActions, onReviewText: (() -> Unit)?) {
+    val text = (content as? ClipboardContent.Text)?.takeUnless { it.sensitive }?.text
+    var overflow by remember(text) { mutableStateOf(false) }
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) {
+            ClipboardChip(content, imageSupported, actions) { overflow = it }
+        }
+        if (text != null && (overflow || text.length > 120 || '\n' in text) && onReviewText != null) {
+            ReviewTextButton(actions, onReviewText)
+        }
+    }
+}
+
+@Composable
+private fun ReviewTextButton(actions: KeyboardActions, open: () -> Unit) {
+    StripIconButton(SlimIcons.Search, stringResource(R.string.ime_view_full_text), onTap = {
+        actions.onKeyDown()
+        open()
+    })
+}
+
+@Composable
+private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, actions: KeyboardActions,
+    onOverflow: (Boolean) -> Unit = {}) {
     val c = LocalKeyboardColors.current
     if (content == null) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -149,7 +186,8 @@ private fun ClipboardChip(content: ClipboardContent?, imageSupported: Boolean, a
             }
             Spacer(Modifier.width(8.dp))
             Text(label, color = if (content is ClipboardContent.Image && !imageSupported) c.muted else c.chipText,
-                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                onTextLayout = { onOverflow(it.hasVisualOverflow) })
         }
     }
 }

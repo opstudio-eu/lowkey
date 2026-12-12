@@ -6,7 +6,10 @@
     <string name="models_delete_title">%1$s verwijderen?</string>
     <string name="models_delete_space">Hiermee maak je %1$s vrij. Je kunt het model later opnieuw downloaden.</string>
     <string name="models_deleted">%1$s verwijderd.</string>
-    <string name="models_protected">Kies een ander model voordat je %1$s verwijdert.</string>
+    <string name="models_protected">%1$s is nu actief. Bevestig opnieuw om het te verwijderen.</string>
+    <string name="models_delete_active_space">Als je het actieve model verwijdert, komt er %1$s vrij. Kies of download een model om weer te dicteren.</string>
+    <string name="models_delete_in_use">Rond het dicteren af voordat je een model verwijdert.</string>
+    <string name="models_delete_failed">Niet alle bestanden van %1$s konden worden verwijderd. Probeer het later opnieuw.</string>
     <string name="models_hide_details">Details verbergen</string>
     <string name="models_show_details">Details tonen</string>
     <string name="models_active">Actief</string>
@@ -18,5 +21,6 @@
     <string name="models_download">%1$s downloaden, %2$s</string>
     <string name="models_retry">%1$s opnieuw proberen, %2$s</string>
     <string name="models_source">%1$s. %2$s. Licentie: %3$s.</string>
-    <string name="models_active_info">Met dit model dicteer je nu. Kies een ander model voordat je het verwijdert.</string>
+    <string name="models_active_info">Met dit model dicteer je nu.</string>
+    <string name="models_delete_retry">Het model is behouden. Je kunt het nu opnieuw proberen te verwijderen.</string>
 </resources>

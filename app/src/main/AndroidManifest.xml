@@ -63,6 +63,7 @@
              the app the user was typing in. Keeps edits across fold/rotate instead of recreating. -->
         <activity
             android:name=".editor.ImageEditorActivity"
+            android:label="@string/image_edit_title"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode"
             android:excludeFromRecents="true"
             android:exported="false"

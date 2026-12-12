@@ -139,6 +139,7 @@ object SlimIcons {
     )
     val Back = stroke("back", "M19 12H5M11 6l-6 6 6 6")
     val ChevronRight = stroke("chevronRight", "M9.5 6l6 6 -6 6")
+    val ChevronLeft = stroke("chevronLeft", "M14.5 6l-6 6 6 6")
     val ChevronDown = stroke("chevronDown", "M6.5 9.5l5.5 5.5 5.5 -5.5", width = 2f)
     val ChevronUp = stroke("chevronUp", "M6.5 14.5l5.5 -5.5 5.5 5.5", width = 2f)
     val More = stroke("more", filled = circle(12f, 5.5f, 1.6f) + circle(12f, 12f, 1.6f) + circle(12f, 18.5f, 1.6f))

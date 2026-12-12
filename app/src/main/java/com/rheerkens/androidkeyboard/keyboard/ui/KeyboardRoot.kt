@@ -15,34 +15,42 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.Dp
+import com.rheerkens.androidkeyboard.clipboard.ClipboardContent
 import com.rheerkens.androidkeyboard.keyboard.KeyboardLayout
 import com.rheerkens.androidkeyboard.keyboard.KeyboardState
 import com.rheerkens.androidkeyboard.keyboard.KEYBOARD_GRIP_SPACE_DP
 import com.rheerkens.androidkeyboard.models.ModelStoreState
 import com.rheerkens.androidkeyboard.settings.InputMode
+import com.rheerkens.androidkeyboard.ui.SlimIcons
 import com.rheerkens.androidkeyboard.voice.VoiceState
 import com.rheerkens.androidkeyboard.voice.ui.ModelPicker
-import com.rheerkens.androidkeyboard.voice.ui.VOICE_ROW_DP
 import com.rheerkens.androidkeyboard.voice.ui.VoiceRow
-
-/** Height of the minimized keyboard, the slim bar shown with a physical keyboard. */
-const val MINIMIZED_BAR_DP = 48 + KEYBOARD_GRIP_SPACE_DP
 
 /** Everything the keyboard UI renders. Produced by the input method service. */
 data class KeyboardUiState(
@@ -64,6 +72,7 @@ data class KeyboardUiState(
     val showExpandHint: Boolean = false,
     /** Recent clips and screenshots, newest first: the slim bar, and the strip when no word is typed. */
     val clipHistory: List<ClipChip> = emptyList(),
+    val shortcutClip: ShortcutClipChoice? = null,
     /** Changes each time the keyboard opens; the clip row then scrolls back to the newest item. */
     val inputSession: Int = 0,
     /** What the minimized bar's Backspace fan offers in this editor. */
@@ -118,11 +127,19 @@ internal fun KeyboardContent(
     drawBackground: Boolean = true,
 ) {
     val colors = state.colors
+    val text = LocalKeyboardTextMetrics.current
     val minimizeLabel = stringResource(R.string.ime_keyboard_minimize)
     val languageMenu = remember { LanguageMenuState() }
+    val strip = state.strip
+    val reviewTexts = if (state.mode != InputMode.KEYS || state.minimized || state.emojiOpen || state.toolsOpen ||
+        state.shortcutClip != null || state.canRecoverDictation || !strip.enabled || strip.note != null ||
+        strip.addPrompt != null || strip.showsClipHistory(state.clipHistory.isNotEmpty())) emptyList()
+    else if (strip.typingWord) strip.slots.mapNotNull { it?.takeIf { s -> s.emojiName == null }?.text }
+    else listOfNotNull((strip.clipboard as? ClipboardContent.Text)?.takeUnless { it.sensitive }?.text)
+    var reviewing by remember(state.inputSession, reviewTexts) { mutableStateOf(false) }
     // A new editor, another panel or a changed keyboard closes the emoji key's language menu.
     LaunchedEffect(state.inputSession, state.mode, state.minimized, state.toolsOpen, state.emojiOpen,
-        state.keyboard.keyboard, state.keyboard.layer, state.keyboards, state.pickerOpen) {
+        state.keyboard.keyboard, state.keyboard.layer, state.keyboards, state.pickerOpen, state.shortcutClip != null) {
         languageMenu.close()
     }
     val more = { actions.onDismissExpandHint(); languageMenu.close(); actions.onOpenTools() }
@@ -149,8 +166,13 @@ internal fun KeyboardContent(
                 }
                 if (state.minimized) {
                     MinimizedBar(state, actions, talk, more, moreLabel, showHint = state.showExpandHint)
+                } else if (reviewing && reviewTexts.isNotEmpty()) {
+                    StripTextReview(reviewTexts,
+                        (text.stripControls + KEYBOARD_GRIP_SPACE_DP + state.keyRows * state.rowHeightDp + 4).dp) {
+                        reviewing = false
+                    }
                 } else if (state.mode == InputMode.KEYS) {
-                    Box(Modifier.fillMaxWidth().height((44 + KEYBOARD_GRIP_SPACE_DP).dp)
+                    Box(Modifier.fillMaxWidth().height((text.stripControls + KEYBOARD_GRIP_SPACE_DP).dp)
                         .keyboardBarSwipe(minimized = false) { actions.onSetMinimized(true) }
                         .semantics {
                             customActions = listOf(CustomAccessibilityAction(minimizeLabel) {
@@ -158,14 +180,22 @@ internal fun KeyboardContent(
                             })
                         }) {
                         val search = state.emojiSearch.takeIf { state.emojiOpen && !state.toolsOpen }
-                        if (search != null) {
+                        if (state.shortcutClip != null) {
+                            ShortcutClipBar(state.shortcutClip, actions,
+                                Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp))
+                        } else if (search != null) {
                             EmojiSearchBar(search.query, actions,
                                 Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp))
                         } else Row(Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp), verticalAlignment = Alignment.CenterVertically) {
                             VoiceEntryButton(state.voice, actions, talk, more, moreLabel)
                             if (state.canRecoverDictation) {
                                 RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
-                            } else SuggestionStrip(state.strip, state.clipHistory, state.inputSession, actions, undoClear = state.fan.undoClear)
+                            } else SuggestionStrip(strip, state.clipHistory, state.inputSession, actions,
+                                undoClear = state.fan.undoClear,
+                                onReviewText = if (reviewTexts.isEmpty()) null else ({
+                                    languageMenu.close()
+                                    reviewing = true
+                                }))
                             if (state.ai.available) {
                                 AiButton(state.ai.tasks.size, actions)
                                 // In line with the cards' buttons above it, not on the screen's edge.
@@ -196,10 +226,10 @@ internal fun KeyboardContent(
                     }
                 } else {
                     if (state.pickerOpen) {
-                        val keysHeight = 44 + KEYBOARD_GRIP_SPACE_DP + state.keyRows * state.rowHeightDp + 4 // strip + rows + bottom padding
-                        ModelPicker(state.models, (keysHeight - VOICE_ROW_DP).dp, actions)
+                        val keysHeight = text.stripControls + KEYBOARD_GRIP_SPACE_DP + state.keyRows * state.rowHeightDp + 4
+                        ModelPicker(state.models, (keysHeight - text.voiceControls).coerceAtLeast(1).dp, actions)
                     }
-                    Row(Modifier.fillMaxWidth().height(VOICE_ROW_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(text.voiceControls.dp), verticalAlignment = Alignment.CenterVertically) {
                         VoiceRow(state.voice, state.models, state.pickerOpen, clock, actions,
                             widthDp = state.contentWidthDp, fan = state.fan, onMore = more,
                             moreLabel = moreLabel, canRecoverDictation = state.canRecoverDictation)
@@ -211,6 +241,32 @@ internal fun KeyboardContent(
     }
 }
 
+/** Replaces, rather than covers, the active keys. Previewing never calls the editor. */
+@Composable
+private fun StripTextReview(texts: List<String>, height: Dp, close: () -> Unit) {
+    val colors = LocalKeyboardColors.current
+    val title = stringResource(R.string.ime_full_text)
+    // Measure one bounded page at a time for very large system clipboard items.
+    val groups = remember(texts) { texts.map(::previewTextPages) }
+    Column(Modifier.fillMaxWidth().height(height).background(colors.popup).semantics { paneTitle = title }) {
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = colors.keyText, fontSize = 16.sp)
+            StripIconButton(SlimIcons.Close, stringResource(R.string.ime_close_text_preview), onTap = close)
+        }
+        HorizontalDivider(color = colors.popupBorder)
+        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            groups.forEachIndexed { index, pages ->
+                if (index > 0) item { HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = colors.popupBorder) }
+                itemsIndexed(pages) { page, value ->
+                    Text(value, Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        .padding(top = if (page == 0) 8.dp else 0.dp, bottom = if (page == pages.lastIndex) 8.dp else 0.dp),
+                        color = colors.keyText, fontSize = 16.sp)
+                }
+            }
+        }
+    }
+}
+
 /**
  * Two fixed controls: microphone and Backspace. Swipe up or use quick settings to expand.
  */
@@ -218,26 +274,32 @@ internal fun KeyboardContent(
 private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk: () -> Unit,
     more: () -> Unit, moreLabel: String, showHint: Boolean) {
     val c = LocalKeyboardColors.current
+    val barHeight = LocalKeyboardTextMetrics.current.minimizedControls
     val showKeyboardLabel = stringResource(R.string.ime_keyboard_show)
-    Box(Modifier.fillMaxWidth().height(MINIMIZED_BAR_DP.dp)
+    Box(Modifier.fillMaxWidth().height((barHeight + KEYBOARD_GRIP_SPACE_DP).dp)
         .keyboardBarSwipe(minimized = true) { actions.onSetMinimized(false) }
         .semantics {
             customActions = listOf(CustomAccessibilityAction(showKeyboardLabel) {
                 actions.onSetMinimized(false); true
             })
         }) {
-        Row(Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp), verticalAlignment = Alignment.CenterVertically) {
+        val content = Modifier.fillMaxSize().padding(top = KEYBOARD_GRIP_SPACE_DP.dp)
+        if (state.shortcutClip != null) ShortcutClipBar(state.shortcutClip, actions, content)
+        else Row(content, verticalAlignment = Alignment.CenterVertically) {
             VoiceEntryButton(state.voice, actions, talk, more, moreLabel)
             val note = state.strip.note
             if (state.canRecoverDictation) {
                 RecoverDictationButton(actions, Modifier.weight(1f).fillMaxHeight())
             } else if (note != null) {
                 Text(note.text, color = if (note.warn) c.amber else c.muted,
-                    fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                    fontSize = 13.sp, maxLines = if (barHeight > 48) 2 else 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                        .semantics {
+                            if (state.voice !is VoiceState.Listening) liveRegion = LiveRegionMode.Polite
+                        })
             } else {
                 ClipHistoryRow(state.clipHistory, state.inputSession, actions,
-                    Modifier.weight(1f).height(48.dp), chipHeight = 36.dp)
+                    Modifier.weight(1f).height(barHeight.dp), chipHeight = (barHeight - 12).dp)
             }
             BackspaceKey(actions, Modifier.padding(end = 6.dp).size(width = 56.dp, height = 48.dp),
                 sliderInPopup = true, fan = state.fan)
@@ -259,13 +321,14 @@ private fun MinimizedBar(state: KeyboardUiState, actions: KeyboardActions, talk:
 @Composable
 internal fun RecoverDictationButton(actions: KeyboardActions, modifier: Modifier) {
     val colors = LocalKeyboardColors.current
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
         PressTarget(stringResource(R.string.ime_dictation_insert_spoken), Modifier.weight(1f).fillMaxHeight(),
             onTap = actions::onRecoverDictation) { pressed ->
             Box(Modifier.fillMaxSize().background(if (pressed) colors.keyPressed else colors.popup),
                 contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.ime_dictation_insert), color = colors.keyText, fontSize = 14.sp,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    maxLines = if (LocalKeyboardTextMetrics.current.minimumRow > 32f) 2 else 1,
+                    overflow = TextOverflow.Ellipsis)
             }
         }
         StripIconButton(com.rheerkens.androidkeyboard.ui.SlimIcons.Close, stringResource(R.string.ime_dictation_discard),

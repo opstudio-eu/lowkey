@@ -42,7 +42,18 @@ object Corrector {
         limit: Double = Double.MAX_VALUE,
         keys: KeyGrid = KeyGrid.QWERTY,
         folding: AccentFolding = AccentFolding.QWERTY,
-    ): Double = distance(a, b, limit, Array(3) { DoubleArray(b.length + 1) }, keys, folding)
+    ): Double {
+        if (abs(a.length - b.length) * INSERT_DELETE > limit + 2) return limit + 1
+        return distance(a, b, limit, Array(4) { DoubleArray(b.length + 1) }, keys, folding)
+    }
+
+    private fun substitutionCost(a: Char, b: Char, keys: KeyGrid, folding: AccentFolding): Double = when {
+        a == b -> 0.0
+        folding.fold(a) == folding.fold(b) -> ACCENT
+        // A neighbour, or a letter whose accent has a key of its own ('u' for 'ü' in German).
+        keys.adjacent(a, b) || KeyGrid.sameBaseLetter(a, b) -> ADJACENT
+        else -> SUBSTITUTE
+    }
 
     private fun distance(
         a: String,
@@ -51,29 +62,33 @@ object Corrector {
         rows: Array<DoubleArray>,
         keys: KeyGrid,
         folding: AccentFolding,
+        latinCosts: Array<DoubleArray>? = null,
     ): Double {
         val n = a.length
         val m = b.length
-        if (abs(n - m) * INSERT_DELETE > limit + 2) return limit + 1
         var prev2 = rows[0]
         var prev = rows[1]
         prev[0] = 0.0
-        for (j in 1..m) prev[j] = prev[j - 1] + insertCost(b, j - 1)
+        val insertions = rows[3]
+        for (j in 1..m) {
+            insertions[j] = insertCost(b, j - 1)
+            prev[j] = prev[j - 1] + insertions[j]
+        }
+        // Reaching a longer candidate requires at least m-n insertions. If none are
+        // discounted, even a perfect match of the other letters cannot clear this limit.
+        if (m - n > limit && prev[m] == m * INSERT_DELETE) return limit + 1
         var cur = rows[2]
         for (i in 1..n) {
-            cur[0] = prev[0] + insertCost(a, i - 1)
+            val ca = a[i - 1]
+            val costs = latinCosts?.get(i - 1)
+            val deletion = insertCost(a, i - 1)
+            cur[0] = prev[0] + deletion
             var rowMin = cur[0]
             for (j in 1..m) {
-                val ca = a[i - 1]
                 val cb = b[j - 1]
-                val sub = when {
-                    ca == cb -> 0.0
-                    folding.fold(ca) == folding.fold(cb) -> ACCENT
-                    // A neighbour, or a letter whose accented form has a key of its own (`u` for `ü` in German).
-                    keys.adjacent(ca, cb) || KeyGrid.sameBaseLetter(ca, cb) -> ADJACENT
-                    else -> SUBSTITUTE
-                }
-                var v = minOf(prev[j - 1] + sub, prev[j] + deleteCost(a, i - 1), cur[j - 1] + insertCost(b, j - 1))
+                val sub = if (costs != null && cb in 'a'..'z') costs[cb - 'a']
+                    else substitutionCost(ca, cb, keys, folding)
+                var v = minOf(prev[j - 1] + sub, prev[j] + deletion, cur[j - 1] + insertions[j])
                 if (i > 1 && j > 1 && ca == b[j - 2] && a[i - 2] == cb) v = minOf(v, prev2[j - 2] + TRANSPOSE)
                 cur[j] = v
                 if (v < rowMin) rowMin = v
@@ -90,8 +105,6 @@ object Corrector {
         i > 0 && s[i] == s[i - 1] -> DOUBLE_LETTER
         else -> INSERT_DELETE
     }
-
-    private fun deleteCost(s: String, i: Int): Double = insertCost(s, i)
 
     /** Maximum distance worth considering for a typed word of [length] letters. */
     fun maxDistance(length: Int): Double = when {
@@ -110,23 +123,30 @@ object Corrector {
         if (max <= 0.0) return emptyList()
         val span = kotlin.math.ceil(max).toInt()
         val out = ArrayList<Correction>()
-        // All candidates fit these rows. Reuse them instead of allocating three arrays per word.
-        val rows = Array(3) { DoubleArray(t.length + span + 1) }
+        // Three distance rows and one row of insertion costs, reused for all candidates.
+        val rows = Array(4) { DoubleArray(t.length + span + 1) }
         val folding = lexicon.folding
         val folded = folding.fold(t)
+        // The same typed letters are compared to thousands of candidate letters. Cache the
+        // common substitutions for this layout and language, bounded even for pasted text.
+        val latinCosts = if (t.length <= 64) Array(t.length) { i ->
+            DoubleArray(26) { substitutionCost(t[i], 'a' + it, keys, folding) }
+        } else null
+        // A shorter word can only use the last length bucket if a deletion is discounted.
+        val deletions = if (t.indices.any { insertCost(t, it) < INSERT_DELETE }) span else max.toInt()
         lexicon.forEachCandidate(
-            (t.length - span).coerceAtLeast(1)..t.length + span,
+            (t.length - deletions).coerceAtLeast(1)..t.length + span,
             checkActive = checkActive,
             accept = { it != t && plausibleStart(folded, it, keys, folding) },
         ) { word, lower, freq ->
-            val d = distance(t, lower, max, rows, keys, folding)
+            val d = distance(t, lower, max, rows, keys, folding, latinCosts)
             if (d <= max) out += Correction(word, d, freq / FREQUENCY_SCALE - DISTANCE_WEIGHT * d)
         }
         // The same word with accents (`dziekuje` → `dziękuję`) counts even when it is too rare
         // for the candidate pool, as inflected Polish forms often are.
         lexicon.forEachAccentedForm(folded) { word, lower, freq ->
             if (lower != t && out.none { it.word == word }) {
-                val d = distance(t, lower, max, rows, keys, folding)
+                val d = distance(t, lower, max, rows, keys, folding, latinCosts)
                 if (d <= max) out += Correction(word, d, freq / FREQUENCY_SCALE - DISTANCE_WEIGHT * d)
             }
         }

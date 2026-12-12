@@ -3,7 +3,9 @@ package com.rheerkens.androidkeyboard.keyboard.ui
 import com.rheerkens.androidkeyboard.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,15 +13,22 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rheerkens.androidkeyboard.keyboard.PlacementMode
@@ -40,12 +49,33 @@ internal fun KeyboardTools(state: KeyboardUiState, actions: KeyboardActions) {
         }
     }
     val panelHeight = state.keyRows * state.rowHeightDp + 4
-    // The editing row takes a slim strip; the three rows of tiles share the rest.
-    val rowHeight = ((panelHeight - 12 - EDIT_ROW_DP) / 3f).coerceAtLeast(50f).dp
+    var cursorTools by remember(state.inputSession) { mutableStateOf(false) }
+    val textRoom = LocalKeyboardTextMetrics.current.stripControls - 44
+    val editHeight = (44 + textRoom).dp
+    // At normal text sizes the editing strip leaves room for three rows of tiles.
+    // At large sizes all editing and placement commands share the scrollable panel.
+    val rowHeight = ((panelHeight - 12 - editHeight.value) / 3f).coerceAtLeast(50f + 3 * textRoom).dp
     Column(Modifier.height(panelHeight.dp).verticalScroll(rememberScrollState()).padding(6.dp)) {
-        EditRow(actions)
-        val rows = listOf(
+        EditCommands(actions, editHeight, largeText = textRoom > 0)
+        if (cursorTools) {
+            CursorTools(actions, close = { cursorTools = false })
+            return@Column
+        }
+        state.strip.lastNote?.let { note ->
+            val colors = LocalKeyboardColors.current
+            var expanded by remember(note.id) { mutableStateOf(false) }
+            val status = stringResource(if (expanded) R.string.tools_hide_last_message else R.string.tools_last_message)
+            val expansion = stringResource(if (expanded) R.string.ui_expanded else R.string.ui_collapsed)
+            Text(status, color = colors.keyText, fontSize = 14.sp,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { expanded = !expanded }
+                    .semantics { stateDescription = expansion }.padding(10.dp))
+            if (expanded) Text(note.text, color = if (note.warn) colors.amber else colors.keyText,
+                fontSize = 14.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp))
+        }
+        val tools = listOf(
             listOf(Tool(stringResource(R.string.tools_size), SlimIcons.Resize, tap = actions::onResizeKeyboard),
+                Tool(stringResource(R.string.tools_cursor), SlimIcons.Arrow) { cursorTools = true },
                 modeTool(stringResource(R.string.tools_one_handed), SlimIcons.OneHand, PlacementMode.ONE_HANDED),
                 modeTool(stringResource(R.string.tools_floating), SlimIcons.Floating, PlacementMode.FLOATING)),
             listOf(modeTool(stringResource(R.string.tools_split), SlimIcons.Split, PlacementMode.SPLIT),
@@ -62,11 +92,51 @@ internal fun KeyboardTools(state: KeyboardUiState, actions: KeyboardActions) {
                     tap = actions::onOpenVoicePicker),
                 Tool(stringResource(R.string.voice_settings), SlimIcons.Mic, tap = actions::onOpenVoiceSettings),
             ),
-        )
-        rows.forEach { row ->
+        ).flatten()
+        val columns = if (textRoom > 0) 2 else 3
+        tools.chunked(columns).forEach { row ->
             Row(Modifier.height(rowHeight)) {
                 row.forEach { tool ->
                     ToolTile(tool, Modifier.weight(1f).fillMaxHeight())
+                }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CursorTools(actions: KeyboardActions, close: () -> Unit) {
+    val c = LocalKeyboardColors.current
+    var extend by remember { mutableStateOf(false) }
+    val title = stringResource(R.string.tools_cursor)
+    val label = stringResource(R.string.tools_cursor_extend)
+    Column(Modifier.fillMaxWidth().semantics { paneTitle = title }.padding(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, color = c.keyText, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(6.dp))
+            val done = stringResource(R.string.ui_done)
+            PressTarget(done, Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp), onTap = close) {
+                Text(done, color = c.keyText, fontSize = 13.sp, modifier = Modifier.align(Alignment.Center).padding(8.dp))
+            }
+        }
+        Text(label, color = c.keyText, fontSize = 13.sp,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                .background(if (extend) c.keyOn else c.keyMod, RoundedCornerShape(8.dp))
+                .toggleable(value = extend, role = Role.Switch, onValueChange = { extend = it })
+                .padding(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            for ((labelRes, icon, delta) in listOf(
+                Triple(R.string.ime_stick_move_left, SlimIcons.ChevronLeft, -1 to 0),
+                Triple(R.string.ime_stick_move_right, SlimIcons.ChevronRight, 1 to 0),
+                Triple(R.string.ime_stick_move_up, SlimIcons.ChevronUp, 0 to -1),
+                Triple(R.string.ime_stick_move_down, SlimIcons.ChevronDown, 0 to 1),
+            )) {
+                PressTarget(stringResource(labelRes), Modifier.weight(1f).height(48.dp).padding(2.dp),
+                    onTap = { actions.onStepCursor(delta.first, delta.second, extend) }) { pressed ->
+                    Box(Modifier.fillMaxSize().background(if (pressed) c.keyPressed else c.key, RoundedCornerShape(8.dp)),
+                        contentAlignment = Alignment.Center) {
+                        Icon(icon, null, tint = c.keyText, modifier = Modifier.size(22.dp))
+                    }
                 }
             }
         }
@@ -78,39 +148,48 @@ internal fun KeyboardTools(state: KeyboardUiState, actions: KeyboardActions) {
  * Copy; Paste; Undo.
  */
 @Composable
-private fun EditRow(actions: KeyboardActions) {
+private fun EditCommands(actions: KeyboardActions, minHeight: Dp, largeText: Boolean) {
     val c = LocalKeyboardColors.current
-    Row(Modifier.fillMaxWidth().height(EDIT_ROW_DP.dp)) {
-        for (action in EditAction.entries) {
-            val icon = when (action) {
-                EditAction.SELECT_ALL -> SlimIcons.SelectAll
-                EditAction.CUT -> SlimIcons.Cut
-                EditAction.COPY -> SlimIcons.Copy
-                EditAction.PASTE -> SlimIcons.Clipboard
-                EditAction.UNDO -> SlimIcons.Undo
-            }
-            val label = stringResource(when (action) {
-                EditAction.SELECT_ALL -> R.string.tools_select_all
-                EditAction.CUT -> R.string.tools_cut
-                EditAction.COPY -> R.string.tools_copy
-                EditAction.PASTE -> R.string.tools_paste
-                EditAction.UNDO -> R.string.tools_undo
-            })
-            PressTarget(label, Modifier.weight(1f).fillMaxHeight().padding(3.dp), onDown = actions::onKeyDown,
-                onTap = { actions.onEditAction(action) }) { pressed ->
-                Column(
-                    Modifier.fillMaxSize().background(if (pressed) c.keyPressed else c.keyMod, RoundedCornerShape(10.dp)),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    Icon(icon, null, tint = c.keyText, modifier = Modifier.size(18.dp))
-                    Text(label, fontSize = 10.sp, lineHeight = 12.sp, color = c.keyText, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    val columns = if (largeText) 2 else EditAction.entries.size
+    for (row in EditAction.entries.chunked(columns)) {
+        val height = if (largeText) Modifier.heightIn(min = minHeight).height(IntrinsicSize.Min)
+            else Modifier.height(minHeight)
+        Row(Modifier.fillMaxWidth().then(height)) {
+            for (action in row) {
+                val icon = when (action) {
+                    EditAction.SELECT_ALL -> SlimIcons.SelectAll
+                    EditAction.CUT -> SlimIcons.Cut
+                    EditAction.COPY -> SlimIcons.Copy
+                    EditAction.PASTE -> SlimIcons.Clipboard
+                    EditAction.UNDO -> SlimIcons.Undo
+                }
+                val label = stringResource(when (action) {
+                    EditAction.SELECT_ALL -> R.string.tools_select_all
+                    EditAction.CUT -> R.string.tools_cut
+                    EditAction.COPY -> R.string.tools_copy
+                    EditAction.PASTE -> R.string.tools_paste
+                    EditAction.UNDO -> R.string.tools_undo
+                })
+                PressTarget(label, Modifier.weight(1f).fillMaxHeight().padding(3.dp), onDown = actions::onKeyDown,
+                    onTap = { actions.onEditAction(action) }) { pressed ->
+                    Column(
+                        Modifier.fillMaxSize().background(if (pressed) c.keyPressed else c.keyMod, RoundedCornerShape(10.dp)),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(icon, null, tint = c.keyText, modifier = Modifier.size(18.dp))
+                        if (largeText) {
+                            Text(label, color = c.keyText, fontSize = 10.sp, textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+                        } else {
+                            FittedKeyLabel(label, c.keyText, 10, androidx.compose.ui.text.font.FontWeight.Normal, wrap = true)
+                        }
+                    }
                 }
             }
+            repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 }
-
-private const val EDIT_ROW_DP = 44
 
 private data class Tool(val label: String, val icon: ImageVector, val selected: Boolean = false,
     val enabled: Boolean = true, val status: String? = null, val restoresNormal: Boolean = false, val tap: () -> Unit)

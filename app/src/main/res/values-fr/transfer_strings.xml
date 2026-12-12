@@ -1,0 +1,10 @@
+<resources>
+    <string name="transfer_unknown">Impossible de télécharger le fichier. Vérifiez la connexion ou réessayez plus tard.</string>
+    <string name="transfer_connection">Aucune connexion. Reconnectez-vous, puis réessayez.</string>
+    <string name="transfer_timeout">Le délai de connexion a expiré. Réessayez avec une connexion stable.</string>
+    <string name="transfer_remote">Le serveur n’a pas pu fournir le fichier (HTTP %1$d). Réessayez plus tard.</string>
+    <string name="transfer_file">Le fichier téléchargé ne correspond pas au fichier attendu. Téléchargez-le à nouveau.</string>
+    <string name="transfer_storage">Espace de stockage insuffisant. Libérez au moins %1$d Mo, puis réessayez.</string>
+    <string name="transfer_save">Impossible d’enregistrer le fichier. Vérifiez l’espace disponible, puis réessayez.</string>
+    <string name="transfer_memory">Mémoire insuffisante pour préparer le fichier. Fermez d’autres applications, puis réessayez.</string>
+</resources>
