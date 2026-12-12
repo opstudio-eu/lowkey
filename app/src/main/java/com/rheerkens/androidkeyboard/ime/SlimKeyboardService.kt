@@ -338,6 +338,8 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
     /** Images in the clipboard history and recent screenshots, for the window's + tray. */
     private val recentImagesFlow = MutableStateFlow<List<ClipEntry>>(emptyList())
     private var nextPromptImage = 0L
+    /** A capture still encoding when the user left Read must stay discarded even if they return. */
+    private var discardedScreenThrough = 0L
     /** Pictures still being read; they count toward the limit already. */
     private var promptImagesLoading = 0
     /** Counts each new prompt: a picture still being read for an older one is dropped. */
@@ -2496,7 +2498,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             }
             // Sent or closed meanwhile: it was for an older prompt.
             if (epoch != promptImagesEpoch) return@launch
-            if (image?.fromScreen == true && aiPromptAction.value != AiAction.READ_TEXT) return@launch
+            if (image?.fromScreen == true && id <= discardedScreenThrough) return@launch
             // In the order they were added (ids count up), however long each took to read.
             if (image == null) showNote(keyboardString(R.string.ai_ui_picture_add_failed), warn = true)
             else promptImagesFlow.value = (promptImagesFlow.value + image).sortedBy { it.id }
@@ -2543,7 +2545,10 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
         aiPromptEmpty.value = empty
         aiPromptImproving.value = improving
         if (aiPromptAction.value != action) {
-            if (action != AiAction.READ_TEXT) promptImagesFlow.value = promptImagesFlow.value.withoutScreenCaptures()
+            if (action != AiAction.READ_TEXT) {
+                discardedScreenThrough = nextPromptImage
+                promptImagesFlow.value = promptImagesFlow.value.withoutScreenCaptures()
+            }
             aiPromptAction.value = action
             refreshClipChips()
             refreshClipboard()

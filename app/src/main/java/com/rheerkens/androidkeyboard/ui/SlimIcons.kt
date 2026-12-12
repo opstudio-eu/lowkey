@@ -52,11 +52,12 @@ object SlimIcons {
     }
     /** Lines of text with a pen: Rewrite, which changes the text in the field. */
     val Rewrite by lazy { stroke("rewrite", "M4 6h13M4 10.5h10M4 15h5", "M12 20.5l.8 -3.3 6.2 -6.2 2.5 2.5 -6.2 6.2z") }
-    /** A stack of photos: the system's photo picker. */
+    /** A phone inside capture corners. */
     val Screenshot by lazy {
         stroke("screenshot", "M8 3H4v4M16 3h4v4M4 17v4h4M16 21h4v-4",
             "M8 6.5h8v11H8zM11 14.5h2")
     }
+    /** A stack of photos: the system's photo picker. */
     val Photos by lazy {
         stroke("photos", "M7 7.5h12.5v12H7z", "M4.5 16.5V4.5h12", "M7 17l3.5 -3.5 3 3 2 -2 4 4")
     }

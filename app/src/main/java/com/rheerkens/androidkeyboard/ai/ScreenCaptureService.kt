@@ -84,7 +84,10 @@ class ScreenCaptureService : Service() {
             }
             val service = Intent(activity, ScreenCaptureService::class.java).putExtra(READY, signal)
             return try {
-                activity.startForegroundService(service) ?: return null
+                // This activity is in the foreground. Start normally so cancellation before
+                // onStartCommand cannot leave an outstanding foreground-start deadline. The
+                // service promotes itself before signalling that projection can begin.
+                activity.startService(service) ?: return null
                 if (!ready.await() || !activity.hasWindowFocus() || activity.isFinishing) return null
                 val projection = manager.getMediaProjection(Activity.RESULT_OK, grant) ?: return null
                 try {

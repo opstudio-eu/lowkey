@@ -135,20 +135,33 @@ class AiPromptActivity : ComponentActivity() {
         }
         captureJob = lifecycleScope.launch {
             val bitmap = withTimeoutOrNull(8_000L) {
-                // Let the system dialog finish sliding away. Do not capture another app on focus loss.
                 focused.first { hasFocus -> hasFocus }
-                delay(300)
-                val insets = ViewCompat.getRootWindowInsets(window.decorView)
-                if (!hasWindowFocus() || insets?.isVisible(WindowInsetsCompat.Type.ime()) != false) return@withTimeoutOrNull null
-                ScreenCaptureService.capture(this@AiPromptActivity, grant)
+                captureFrame(grant)
             }
             captureJob = null
             if (bitmap == null) endCapture(failed = true) else screenPreview = bitmap
         }
     }
 
+    private suspend fun captureFrame(grant: Intent): Bitmap? {
+        // Before Android 13 the only way to exclude the preview from task snapshots is a secure
+        // window. Clear it only while our own window is empty so a second capture can see the app.
+        val legacy = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+        if (legacy) window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        try {
+            delay(300) // Wait for the consent dialog to finish sliding away.
+            val insets = ViewCompat.getRootWindowInsets(window.decorView)
+            if (!hasWindowFocus() || insets?.isVisible(WindowInsetsCompat.Type.ime()) != false) return null
+            return ScreenCaptureService.capture(this, grant)
+        } finally {
+            if (legacy) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Excluding the task from Recents alone doesn't prevent Android from saving a task image.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(false)
         AppGraph.init(this)
         val host = AiComposerLink.host
         if (host == null) {
@@ -195,9 +208,11 @@ class AiPromptActivity : ComponentActivity() {
                 screenPreview?.let { bitmap ->
                     CompositionLocalProvider(LocalKeyboardColors provides colors) {
                         ScreenshotPreview(bitmap, onCancel = { endCapture() }, onUse = {
-                            host.addPromptScreenshot(bitmap, session)
-                            trayOpen = false
-                            endCapture()
+                            if (screenPreview === bitmap) {
+                                host.addPromptScreenshot(bitmap, session)
+                                trayOpen = false
+                                endCapture()
+                            }
                         })
                     }
                 }
@@ -242,7 +257,7 @@ class AiPromptActivity : ComponentActivity() {
                     // Not while Improve rewrites the words (Create shows dimmed): the old words would go. Not
                     // while Read or Rewrite works either: its button is Stop, Enter waits.
                     override fun onSubmit() = when {
-                        submitted || improving || textRunning -> Unit
+                        submitted || improving || textRunning || captureOpen -> Unit
                         action.text -> runText(host)
                         else -> submit(host) {
                             if (AppGraph.settings.current.vibrateOnKeyPress) ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)

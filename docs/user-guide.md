@@ -205,7 +205,7 @@ Your own server receives `POST <address>/v1/images/generations` with JSON `promp
 
 Open the field where you want to reply, tap ✨ and choose **Read text**. Tap the picture button if the tray is closed.
 
-- **Screenshot** hides the keyboard and prompt. Android asks to share the screen each time. Allow it to take one picture of the screen behind Lowkey. Sharing stops before the preview appears. Check the whole picture for private details, then choose **Use screenshot** or **Discard**. Some apps block capture, so part or all of a picture may be blank.
+- **Screenshot** hides the keyboard and prompt. Lowkey requests permission from Android each time. Approve screen sharing if asked to take one picture of the screen behind Lowkey. Sharing stops before the preview appears. Check the whole picture for private details, then choose **Use screenshot** or **Discard**. Some apps block capture, so part or all of a picture may be blank.
 - **Photos** lets you choose an existing image. You can also add a picture from the clipboard row or recent screenshots.
 
 Leave the instruction blank to extract all the text, ask for a detail such as “just the code”, or try “Draft a short reply accepting the invitation”. Tap **Read** to send the attached pictures and instruction to your chosen AI service. Check the answer, then tap **Insert** to put it at the cursor or **Copy** to copy it. Lowkey leaves sending the message to you.

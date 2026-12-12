@@ -46,10 +46,8 @@ class AiPromptFieldTest {
     }
 
     @Test
-    fun `one typed line break is Enter, a pasted one is not`() {
-        assertTrue(typedLineBreak("a cat", "a cat\n"))
-        assertTrue(typedLineBreak("a cat", "a\n cat"))
-        assertFalse(typedLineBreak("a cat", "a cat\nin a hat"))
-        assertFalse(typedLineBreak("a cat", "a cats"))
+    fun `a single committed newline is a space even with no other instruction`() {
+        assertEquals(TextFieldValue(" ", TextRange(1)), flattenPrompt(TextFieldValue("\n", TextRange(1))))
+        assertEquals("just the code", flattenPrompt(TextFieldValue("just\nthe code")).text)
     }
 }

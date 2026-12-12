@@ -11,6 +11,8 @@ import com.rheerkens.androidkeyboard.ai.valueResource
 import com.rheerkens.androidkeyboard.R
 
 import android.graphics.Bitmap
+import android.view.KeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -352,13 +354,9 @@ internal fun flattenPrompt(next: TextFieldValue): TextFieldValue {
     return TextFieldValue(text, TextRange(at(next.selection.start), at(next.selection.end)))
 }
 
-/** A line break was typed (one more break and one more character than before): Enter, from a physical keyboard. */
-internal fun typedLineBreak(before: String, after: String): Boolean =
-    after.length == before.length + 1 && after.count { it == '\n' } == before.count { it == '\n' } + 1
-
 /**
- * The prompt: a text field like any app's, marked ([AiComposerLink.PROMPT_FIELD]) so the keyboard
- * shows Create on Enter. A typed line break creates the image too; pasted ones become spaces.
+ * The prompt submits only on an explicit action or physical Enter. Newlines committed by the
+ * clipboard, dictation or the Backspace fan are edits and must never send an attachment.
  */
 @Composable
 private fun PromptField(
@@ -368,14 +366,7 @@ private fun PromptField(
     val c = LocalKeyboardColors.current
     BasicTextField(
         value = value,
-        onValueChange = { next ->
-            when {
-                typedLineBreak(value.text, next.text) -> actions.onSubmit()
-                // Typing (or dictating) while Improve works stops it (the window does): the words typed win.
-                // Not readOnly instead: that ends the input session, the keyboard hides, and with it the window.
-                else -> onChange(flattenPrompt(next))
-            }
-        },
+        onValueChange = { next -> onChange(flattenPrompt(next)) },
         textStyle = TextStyle(color = c.keyText, fontSize = 16.sp, lineHeight = 22.sp),
         cursorBrush = SolidColor(c.enter),
         maxLines = maxLines,
@@ -386,6 +377,14 @@ private fun PromptField(
         ),
         keyboardActions = TextKeyboardActions(onGo = { actions.onSubmit() }),
         modifier = modifier.focusRequester(focus)
+            .onPreviewKeyEvent { event ->
+                val key = event.nativeKeyEvent
+                if (!key.hasNoModifiers() || (key.keyCode != KeyEvent.KEYCODE_ENTER && key.keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                    return@onPreviewKeyEvent false
+                }
+                if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) actions.onSubmit()
+                true
+            }
             .semantics { contentDescription = description },
         decorationBox = { inner ->
             // Outlined like a focused text box, as it is; a little faded while Improve rewrites it, still readable.
