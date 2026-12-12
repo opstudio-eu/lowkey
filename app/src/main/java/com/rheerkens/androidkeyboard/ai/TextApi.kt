@@ -103,14 +103,17 @@ object TextApi {
                 refused = code == 401)
         }
         val choice = json?.optJSONArray("choices")?.optJSONObject(0)
-        // Cut at the length limit: Replace would drop the rest of the text. Text read from a picture can stay partial.
-        if (original != null && choice?.opt("finish_reason") == "length") return TextReply.Failed("The answer was cut off. Try a shorter text")
+        // Never offer a partial rewrite for Replace, including a reply above our own limit.
+        if (choice?.opt("finish_reason") == "content_filter") return TextReply.Failed("The AI service filtered the answer")
         val message = choice?.optJSONObject("message")
         val text = when (val content = message?.opt("content")) {
             is String -> content
             // Some servers answer with parts: [{"type": "text", "text": "…"}].
             is JSONArray -> (0 until content.length()).mapNotNull { content.optJSONObject(it)?.opt("text") as? String }.joinToString("")
             else -> null
+        }
+        if (original != null && (choice?.opt("finish_reason") == "length" || (text?.length ?: 0) > MAX_REPLY_CHARS)) {
+            return TextReply.Failed("The answer was cut off. Try a shorter text")
         }
         val clean = text?.let { clean(it, original) }?.takeIf { it.isNotEmpty() }
             ?: return TextReply.Failed("The AI service sent no text")

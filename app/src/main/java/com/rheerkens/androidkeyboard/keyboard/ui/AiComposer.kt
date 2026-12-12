@@ -91,6 +91,7 @@ import com.rheerkens.androidkeyboard.ai.ImageApi
 import com.rheerkens.androidkeyboard.ai.ImageModel
 import com.rheerkens.androidkeyboard.ai.ImageQuality
 import com.rheerkens.androidkeyboard.ai.PromptApi
+import com.rheerkens.androidkeyboard.ai.TextApi
 import com.rheerkens.androidkeyboard.clipboard.ClipEntry
 import com.rheerkens.androidkeyboard.ui.SlimIcons
 import kotlinx.coroutines.Dispatchers
@@ -274,7 +275,7 @@ internal fun AiPromptCard(
                         val result = ai.textResult
                         if (result != null) TextResult("Suggestion", result, "Replace", ai.textRunning, actions)
                         else FieldTextPanel(ai.field)
-                        if (!ai.field?.source.isNullOrBlank()) RewritePresets(ai.textRunning || ai.setup != null, actions)
+                        if (canRun(ai, prompt.text)) RewritePresets(ai.textRunning || ai.setup != null, actions)
                     }
                     else -> Unit
                 }
@@ -448,7 +449,7 @@ private fun ImproveButton(improving: Boolean, undo: Boolean, hasText: Boolean, a
  */
 internal fun canRun(ai: AiUi, words: String): Boolean = when (ai.action) {
     AiAction.READ_TEXT -> ai.images.isNotEmpty()
-    AiAction.REWRITE -> ai.textResult != null || !ai.field?.source.isNullOrBlank()
+    AiAction.REWRITE -> (ai.textResult ?: ai.field?.source).let { !it.isNullOrBlank() && it.length <= TextApi.MAX_REWRITE_CHARS }
     else -> words.isNotBlank()
 }
 
@@ -469,7 +470,7 @@ private fun RunButton(ai: AiUi, canRun: Boolean, actions: AiComposerActions) {
             ai.improving -> "$button, available after Improve finishes or is stopped"
             setup != null -> "${setup.action}, in the AI settings"
             !canRun && ai.action == AiAction.READ_TEXT -> "$button, available once a picture is added"
-            !canRun && ai.action == AiAction.REWRITE -> "$button, available once the text box has text"
+            !canRun && ai.action == AiAction.REWRITE -> "$button, choose up to ${TextApi.MAX_REWRITE_CHARS} characters"
             else -> button
         },
         Modifier.height(48.dp).then(if (ready) Modifier else Modifier.semantics { disabled() }),
@@ -602,10 +603,10 @@ private fun TextResult(title: String, text: String, use: String, running: Boolea
             modifier = Modifier.fillMaxWidth().padding(end = 8.dp).semantics { liveRegion = LiveRegionMode.Polite })
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically) {
-            CardButton("Copy", "Copy the text", primary = false, onTap = actions::onCopyResult)
+            CardButton("Copy", "Copy the text", primary = false, onTap = if (running) null else actions::onCopyResult)
             Spacer(Modifier.width(6.dp))
             CardButton(use, if (use == "Replace") "Replace your text with the suggestion" else "Insert the text in the text box",
-                primary = true, onTap = actions::onUseResult)
+                primary = true, onTap = if (running) null else actions::onUseResult)
         }
     }
 }
@@ -614,11 +615,14 @@ private fun TextResult(title: String, text: String, use: String, running: Boolea
 @Composable
 private fun FieldTextPanel(field: com.rheerkens.androidkeyboard.ai.FieldText?) {
     val c = LocalKeyboardColors.current
-    val source = field?.source?.trim()
-    if (source.isNullOrEmpty()) {
+    val source = field?.source
+    if (source.isNullOrBlank() || source.length > TextApi.MAX_REWRITE_CHARS) {
         Text(
-            if (field == null) "This text is too long to rewrite whole. Close this, select a part, then tap ✨ again"
-            else "The text box is empty. Close this, type something, then tap ✨ again",
+            when {
+                field == null -> "Couldn't read the text. Close this, select the words you want, then tap ✨ again"
+                source.isNullOrBlank() -> "The text box is empty. Close this, type something, then tap ✨ again"
+                else -> "Select up to ${TextApi.MAX_REWRITE_CHARS} characters in the app, then tap ✨ again"
+            },
             color = c.amber, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
@@ -630,7 +634,7 @@ private fun FieldTextPanel(field: com.rheerkens.androidkeyboard.ai.FieldText?) {
     ) {
         Text(if (field.hasSelection) "Selected text" else "Your text", color = c.muted, fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold, maxLines = 1)
-        Text(source, color = c.keyText, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(source.trim(), color = c.keyText, fontSize = 14.sp, lineHeight = 20.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -1046,9 +1050,9 @@ private fun HeaderPill(label: String, description: String, onTap: () -> Unit) {
 }
 
 @Composable
-private fun CardButton(label: String, description: String, primary: Boolean, onTap: () -> Unit) {
+private fun CardButton(label: String, description: String, primary: Boolean, onTap: (() -> Unit)?) {
     val c = LocalKeyboardColors.current
-    PressTarget(description, Modifier.height(48.dp), onTap = onTap) { pressed ->
+    PressTarget(description, Modifier.height(48.dp).semantics { if (onTap == null) disabled() }, onTap = onTap) { pressed ->
         Box(
             Modifier.fillMaxHeight().padding(vertical = 4.dp)
                 .background(

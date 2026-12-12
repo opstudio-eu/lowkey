@@ -92,6 +92,8 @@ class AiPromptActivity : ComponentActivity() {
 
     /** What the window does, picked on its action chip. */
     private var action by mutableStateOf(AiAction.CREATE_IMAGE)
+    /** Keep each action's words separate while switching back and forth in the window. */
+    private val drafts = mutableMapOf<AiAction, TextFieldValue>()
     private var actionsOpen by mutableStateOf(false)
     /** The app field's text when ✨ opened, for Rewrite. */
     private var field: FieldText? = null
@@ -127,6 +129,18 @@ class AiPromptActivity : ComponentActivity() {
         action = intent.getStringExtra(EXTRA_ACTION)?.let { name -> AiAction.CHOICES.firstOrNull { it.name == name } }
             ?: AiAction.CREATE_IMAGE
         field = host.fieldText(session)
+        trayOpen = action == AiAction.READ_TEXT && host.promptImages.value.isEmpty()
+        // The tray, the photo picker and the keyboard's clipboard row all change this list.
+        // A read belongs only to those pictures, including while its reply is still on the way.
+        lifecycleScope.launch {
+            host.promptImages.collect {
+                if (action == AiAction.READ_TEXT) {
+                    stopText()
+                    result = null
+                    note = null
+                }
+            }
+        }
         val start = intent.getStringExtra(EXTRA_PROMPT).orEmpty().take(ImageApi.MAX_PROMPT_CHARS)
         prompt = TextFieldValue(start, TextRange(start.length))
         setContent {
@@ -178,7 +192,7 @@ class AiPromptActivity : ComponentActivity() {
                     // Not while Improve rewrites the words (Create shows dimmed): the old words would go. Not
                     // while Read or Rewrite works either: its button is Stop, Enter waits.
                     override fun onSubmit() = when {
-                        improving || textRunning -> Unit
+                        submitted || improving || textRunning -> Unit
                         action.text -> runText(host)
                         else -> submit(host) {
                             if (AppGraph.settings.current.vibrateOnKeyPress) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
@@ -387,6 +401,8 @@ class AiPromptActivity : ComponentActivity() {
         stopText()
         result = null
         note = null
+        drafts[action] = prompt.copy(composition = null)
+        prompt = drafts[next] ?: TextFieldValue("")
         action = next
         // Read text needs a picture: the tray opens to add one.
         trayOpen = next == AiAction.READ_TEXT && host.promptImages.value.isEmpty()
@@ -397,8 +413,12 @@ class AiPromptActivity : ComponentActivity() {
      * suggestion), as the words in the box say. The answer shows in the window, with Insert or Replace.
      */
     private fun runText(host: AiComposerHost) {
-        if (textRunning) return
+        if (submitted || textRunning) return
         val settings = AppGraph.settings.current
+        if (!settings.aiKeyboard) {
+            note = StripNote("AI on the keyboard is off", warn = true)
+            return
+        }
         aiSetupOf(settings, AppGraph.secrets.saved.value) { AppGraph.secrets.isRefused(it) }?.let {
             openSettings(it.setting)
             return
@@ -410,6 +430,7 @@ class AiPromptActivity : ComponentActivity() {
                     note = StripNote("Wait a moment, a picture is still being added", warn = true)
                     return
                 }
+                result = null
                 TextRequest.Read(words, host.promptImages.value.map { it.image })
             }
             else -> TextRequest.Rewrite(words, result ?: field?.source.orEmpty())
@@ -433,7 +454,7 @@ class AiPromptActivity : ComponentActivity() {
                 is TextReply.Text -> {
                     result = reply.text
                     // The words stay to show what was asked; selected, so the next instruction replaces them.
-                    prompt = TextFieldValue(prompt.text, TextRange(0, prompt.text.length))
+                    if (prompt.text == words) prompt = TextFieldValue(words, TextRange(0, words.length))
                 }
                 is TextReply.Failed -> note = StripNote(
                     (if (running == AiAction.READ_TEXT) "Couldn't read the text: " else "Couldn't rewrite: ") +
@@ -452,8 +473,8 @@ class AiPromptActivity : ComponentActivity() {
 
     /** Insert or Replace: the keyboard puts the answer into the app's field once it is back, and the window closes. */
     private fun useResult(host: AiComposerHost) {
+        if (submitted || textRunning) return
         val text = result ?: return
-        stopText()
         val problem = host.deliverText(text, action, session)
         if (problem != null) {
             note = StripNote(problem, warn = true)

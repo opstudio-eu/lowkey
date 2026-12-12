@@ -101,6 +101,15 @@ class TextActionsTest {
     }
 
     @Test
+    fun neverOffersAPartialRewriteForReplacement() {
+        val long = "x".repeat(TextApi.MAX_REPLY_CHARS + 1)
+        assertTrue(TextApi.parse(200, answer(long), "hello") is TextReply.Failed)
+        val filtered = """{"choices":[{"finish_reason":"content_filter","message":{"content":"Only the start"}}]}"""
+        assertTrue(TextApi.parse(200, filtered, "hello") is TextReply.Failed)
+        assertEquals(TextReply.Text(long.dropLast(1)), TextApi.parse(200, answer(long.dropLast(1)), "hello"))
+    }
+
+    @Test
     fun quotationMarksAroundTheAnswerGoUnlessTheTextHadThem() {
         assertEquals("Could you send it, please?", TextApi.clean("\"Could you send it, please?\"", original = "send it"))
         assertEquals("Could you send it?", TextApi.clean("“Could you send it?”", original = "can u send it"))

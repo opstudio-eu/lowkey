@@ -215,13 +215,29 @@ class EditorBridge(private val connection: () -> InputConnection?) {
     }
 
     /**
-     * What Rewrite works on: the selection, or the field's whole text; null when that can't be read whole.
-     * [cursor]: the selection's start as the editor last reported it, or -1.
+     * Prefer a single snapshot of the selection. If the editor reports a selection but withholds
+     * its contents, never offer the surrounding (unselected) text to Rewrite instead.
      */
-    fun fieldText(cursor: Int): FieldText? {
+    fun fieldText(lastStart: Int, lastEnd: Int): FieldText? {
         val c = ic ?: return null
-        return FieldText.of(c.getTextBeforeCursor(FieldText.READ_LIMIT, 0), c.getSelectedText(0),
-            c.getTextAfterCursor(FieldText.READ_LIMIT, 0), cursor)
+        val snapshot = c.getExtractedText(ExtractedTextRequest(), 0)
+        val (a, b) = snapshot?.takeIf { it.selectionStart >= 0 && it.selectionEnd >= 0 }?.let {
+            val from = minOf(it.selectionStart, it.selectionEnd)
+            val to = maxOf(it.selectionStart, it.selectionEnd)
+            val text = it.text
+            if (from != to && text != null && to <= text.length) {
+                return FieldText(text.subSequence(from, to).toString(), it.startOffset + from, hasSelection = true)
+            }
+            (it.startOffset + from) to (it.startOffset + to)
+        } ?: (minOf(lastStart, lastEnd) to maxOf(lastStart, lastEnd))
+        val selected = c.getSelectedText(0)
+        if ((selected?.length ?: 0) != b - a) return null
+        if (a != b) return FieldText.of(null, selected, null, a)
+        val before = c.getTextBeforeCursor(FieldText.READ_LIMIT, 0) ?: return null
+        val after = c.getTextAfterCursor(FieldText.READ_LIMIT, 0) ?: return null
+        val field = FieldText.of(before, null, after, a) ?: return null
+        if (snapshot?.text != null && (snapshot.startOffset != 0 || snapshot.text.toString() != field.source)) return null
+        return field
     }
 
     /**
