@@ -29,8 +29,15 @@ class BackupFileTest {
             "[]",
         )) {
             val error = assertThrows(invalid, BackupReadException::class.java) { readSettings(invalid) }
-            assertEquals(BackupReadFailure.NOT_BACKUP, error.reason)
+            assertEquals(BackupReadFailure.INVALID_SETTINGS, error.reason)
         }
+    }
+
+    @Test fun unrelatedFilesDoNotSuggestRepairingSettings() {
+        val error = assertThrows(BackupReadException::class.java) {
+            BackupFile.read("""{"format":"unrelated","settings":[]}""".byteInputStream())
+        }
+        assertEquals(BackupReadFailure.NOT_BACKUP, error.reason)
     }
 
     @Test fun legacyLayoutKeysStillWorkAndUnknownKeysAreIgnored() {

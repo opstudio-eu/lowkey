@@ -7,7 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.HapticFeedbackConstants
+import androidx.core.view.HapticFeedbackConstantsCompat
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -156,7 +156,7 @@ class AiPromptActivity : ComponentActivity() {
                 object : AiComposerActions {
                     // Not while Improve rewrites the words (Create shows dimmed): the old words would go.
                     override fun onSubmit() = if (improving) Unit else submit(host) {
-                        if (AppGraph.settings.current.vibrateOnKeyPress) view.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                        if (AppGraph.settings.current.vibrateOnKeyPress) ViewCompat.performHapticFeedback(view, HapticFeedbackConstantsCompat.CONFIRM)
                     }
                     override fun onClose() = finish()
                     override fun onStop(id: Long) = host.stopImage(id)

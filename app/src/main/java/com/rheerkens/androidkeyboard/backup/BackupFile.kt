@@ -17,7 +17,7 @@ data class BackupContents(
     val settings: Map<String, Any>,
 )
 
-internal enum class BackupReadFailure { NOT_BACKUP, TOO_LARGE, NEWER_VERSION }
+internal enum class BackupReadFailure { NOT_BACKUP, INVALID_SETTINGS, TOO_LARGE, NEWER_VERSION }
 
 internal class BackupReadException(val reason: BackupReadFailure, cause: Throwable? = null) :
     IllegalArgumentException(reason.name, cause)
@@ -81,7 +81,7 @@ object BackupFile {
             val rules = List(spoken.length()) { i ->
                 spoken.getJSONObject(i).let { PhraseRule(0, it.getString("spoken"), it.getString("written"), it.optBoolean("enabled", true)) }
             }
-            val settings = if (root.has("settings")) readSettings(root.getJSONObject("settings")) else emptyMap()
+            val settings = if (root.has("settings")) readSettings(root) else emptyMap()
             return BackupContents(terms, rules, settings)
         } catch (e: JSONException) {
             throw BackupReadException(BackupReadFailure.NOT_BACKUP, e)
@@ -90,9 +90,10 @@ object BackupFile {
 
     // JSONObject's typed getters can coerce strings, numbers and booleans. Check the original
     // JSON types before presenting the review, so invalid data can't cause a partial import.
-    private fun readSettings(groups: JSONObject): Map<String, Any> {
+    private fun readSettings(root: JSONObject): Map<String, Any> {
         val values = mutableMapOf<String, Any>()
         try {
+            val groups = root.getJSONObject("settings")
             for (name in groups.keys()) {
                 val group = groups.getJSONObject(name)
                 for (key in group.keys()) {
@@ -119,8 +120,10 @@ object BackupFile {
                 }
             }
             return SettingsStore.portableSettings(values)
+        } catch (e: JSONException) {
+            throw BackupReadException(BackupReadFailure.INVALID_SETTINGS, e)
         } catch (e: IllegalArgumentException) {
-            throw BackupReadException(BackupReadFailure.NOT_BACKUP, e)
+            throw BackupReadException(BackupReadFailure.INVALID_SETTINGS, e)
         }
     }
 }

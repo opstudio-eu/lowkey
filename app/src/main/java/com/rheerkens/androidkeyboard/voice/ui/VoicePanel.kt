@@ -8,7 +8,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -173,11 +175,15 @@ private fun VoiceOutcomeNote(outcome: VoiceOutcome) {
             Icon(SlimIcons.Check, null, tint = c.green, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(5.dp))
         }
-        BasicText(
-            VoiceNotes.outcome(LocalResources.current, outcome),
-            style = TextStyle(color = if (warn) c.amber else c.muted, fontSize = 13.sp),
-            maxLines = 2, autoSize = TextAutoSize.StepBased(8.sp, 13.sp, 1.sp),
-        )
+        // Preserve the user's font scale. In a narrow row the full outcome can scroll,
+        // while the parent still exposes the complete message to screen readers.
+        key(outcome) {
+            BasicText(
+                VoiceNotes.outcome(LocalResources.current, outcome),
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                style = TextStyle(color = if (warn) c.amber else c.muted, fontSize = 13.sp),
+            )
+        }
     }
 }
 

@@ -31,5 +31,5 @@
     <string name="settings_backup">Back-up</string>
     <string name="settings_export">Woorden en instellingen exporteren</string>
     <string name="settings_import">Woorden en instellingen importeren</string>
-    <string name="settings_backup_info">Bewaar je woorden, dicteerregels en toetsenbordinstellingen. Je keuzes voor privacy, AI en opnames blijven op dit toestel. Woordenlijsten en modellen download je opnieuw.</string>
+    <string name="settings_backup_info">Bewaar je woorden, dicteerregels en toetsenbordinstellingen. Je keuzes voor privacy, AI, opnames, klembord en updates blijven op dit toestel. Woordenlijsten en modellen download je opnieuw.</string>
 </resources>

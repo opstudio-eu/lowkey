@@ -31,5 +31,5 @@
     <string name="settings_backup">Sauvegarde</string>
     <string name="settings_export">Exporter les mots et les réglages</string>
     <string name="settings_import">Importer les mots et les réglages</string>
-    <string name="settings_backup_info">Enregistrez vos mots, vos règles de dictée et les réglages du clavier. Vos choix de confidentialité, d’IA et d’enregistrement restent sur cet appareil. Les listes de mots et les modèles sont à télécharger de nouveau.</string>
+    <string name="settings_backup_info">Enregistrez vos mots, vos règles de dictée et les réglages du clavier. Vos choix de confidentialité, d’IA, d’enregistrement, de presse-papiers et de mises à jour restent sur cet appareil. Les listes de mots et les modèles sont à télécharger de nouveau.</string>
 </resources>

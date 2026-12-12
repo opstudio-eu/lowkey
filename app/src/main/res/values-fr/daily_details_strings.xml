@@ -26,4 +26,5 @@
     <string name="backup_not_format">Ce fichier n’est pas une sauvegarde Lowkey. Choisissez un fichier exporté depuis Lowkey.</string>
     <string name="backup_too_large">Ce fichier est trop volumineux pour une sauvegarde Lowkey. Choisissez un autre fichier de sauvegarde.</string>
     <string name="backup_newer_version">Cette sauvegarde a été créée avec une version plus récente de Lowkey. Mettez Lowkey à jour avant de l’importer.</string>
+    <string name="backup_invalid_settings">Les réglages de cette sauvegarde sont invalides. Rien n’a été modifié. Choisissez une autre sauvegarde ou créez-en une nouvelle.</string>
 </resources>

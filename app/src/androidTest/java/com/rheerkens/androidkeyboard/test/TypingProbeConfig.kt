@@ -121,7 +121,7 @@ object TypingProbeConfig {
         val reasonTests = listOf(
             """{"format":"not a backup"}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NOT_BACKUP,
             """{"format":"lowkey-backup","version":1,"settings":{"string":{"number_row":"yes"}}}""" to
-                com.rheerkens.androidkeyboard.backup.BackupReadFailure.NOT_BACKUP,
+                com.rheerkens.androidkeyboard.backup.BackupReadFailure.INVALID_SETTINGS,
             """{"format":"lowkey-backup","version":2}""" to com.rheerkens.androidkeyboard.backup.BackupReadFailure.NEWER_VERSION,
             " ".repeat((4 shl 20) + 1) to com.rheerkens.androidkeyboard.backup.BackupReadFailure.TOO_LARGE,
         )

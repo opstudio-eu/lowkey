@@ -24,6 +24,8 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
+import androidx.core.view.HapticFeedbackConstantsCompat
+import androidx.core.view.ViewCompat
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -2664,7 +2666,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             // The card (with Try again) only in the field the prompt was written for; elsewhere a note says why.
             inputViewActive && !bridge.isSensitiveField && editor == bridge.editorKey() -> {
                 showAiCard(null, card)
-                if (settings.current.vibrateOnKeyPress) composeView?.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                if (settings.current.vibrateOnKeyPress) composeView?.let { ViewCompat.performHapticFeedback(it, HapticFeedbackConstantsCompat.REJECT) }
             }
             else -> announce(reason, warn = true)
         }
@@ -2724,7 +2726,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             if (editor != null && editor == composerEditor) pendingAiCard = PendingAiCard(editor, ready = AiReady(entry, false, onClipboard))
             showNote(keyboardString(if (gallery && !saved) R.string.ai_ui_gallery_failed else R.string.ai_ui_image_ready),
                 warn = gallery && !saved)
-            if (settings.current.vibrateOnKeyPress) composeView?.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+            if (settings.current.vibrateOnKeyPress) composeView?.let { ViewCompat.performHapticFeedback(it, HapticFeedbackConstantsCompat.CONFIRM) }
             return true
         }
         if (!bridge.isSensitiveField) {
@@ -2733,7 +2735,7 @@ class SlimKeyboardService : InputMethodService(), KeyboardActions, AiComposerHos
             showAiCard(AiReady(entry, sameField && bridge.acceptsImage(entry.mimeType), onClipboard), null)
         }
         if (gallery && !saved) showNote(keyboardString(R.string.ai_ui_gallery_failed), warn = true)
-        if (settings.current.vibrateOnKeyPress) composeView?.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+        if (settings.current.vibrateOnKeyPress) composeView?.let { ViewCompat.performHapticFeedback(it, HapticFeedbackConstantsCompat.CONFIRM) }
         return true
     }
 

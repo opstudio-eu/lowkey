@@ -666,6 +666,7 @@ private fun BackupSettings() {
     val readErrors = BackupReadFailure.entries.associateWith { reason ->
         stringResource(when (reason) {
             BackupReadFailure.NOT_BACKUP -> R.string.backup_not_format
+            BackupReadFailure.INVALID_SETTINGS -> R.string.backup_invalid_settings
             BackupReadFailure.TOO_LARGE -> R.string.backup_too_large
             BackupReadFailure.NEWER_VERSION -> R.string.backup_newer_version
         })
